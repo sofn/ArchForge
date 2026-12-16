@@ -227,7 +227,7 @@ dependencies {
 }
 
 // jlink: 生成最小化 JRE (Spring Boot Web + Actuator + JPA 所需模块)
-val buildMinimalJre by tasks.registering(Exec::class) {
+val buildMinimalJre = tasks.register<Exec>("buildMinimalJre") {
     group = "build"
     description = "Builds a minimal JRE using jlink for this Spring Boot application"
 
