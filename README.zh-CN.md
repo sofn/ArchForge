@@ -7,9 +7,9 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Java-25-blue?logo=openjdk" alt="Java 25" />
-    <img src="https://img.shields.io/badge/Spring%20Boot-4.1.0-green?logo=springboot" alt="Spring Boot 4.1" />
+    <img src="https://img.shields.io/badge/Spring%20Boot-4.2.0-green?logo=springboot" alt="Spring Boot 4.2" />
     <img src="https://github.com/sofn/ArchForge/actions/workflows/ci.yml/badge.svg" alt="CI" />
-    <img src="https://img.shields.io/badge/Auth-sa--token%201.45-red" alt="sa-token" />
+    <img src="https://img.shields.io/badge/Auth-sa--token%201.46-red" alt="sa-token" />
     <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
   </p>
 </div>
@@ -112,7 +112,7 @@ FILE_STORAGE_TYPE=local ./gradlew :archforge-server-admin:bootRun
 
 ## 🔐 认证与安全
 
-- **sa-token 1.45.0**，不是 Spring Security JWT Filter。
+- **sa-token 1.46.0**，不是 Spring Security JWT Filter。
 - 管理端：`StpAdminUtil` + 类级 `@SaCheckLogin` + 写操作 `@SaCheckPermission("resource:action")`。
 - C 端：`StpWebUtil` + `WebAuthInterceptor`，refresh-token 单次轮换。
 - 登录限流：5 次/分钟/IP（`@RateLimit`）。
@@ -186,10 +186,10 @@ Windows：使用 `archforge.bat`，命令相同（`archforge --help`、`archforg
 
 | 层 | 选型 |
 |----|------|
-| 运行时 | Java 25（preview）、Spring Boot **4.1.0**、Gradle **9.5.1** |
-| 认证 | sa-token **1.45.0**（`StpAdminUtil` / `StpWebUtil`） |
-| 数据 | PostgreSQL 17、Flyway **12.4.0**、dynamic-datasource、Redis 7 |
-| 可观测 | Micrometer + OpenTelemetry **1.62.0** |
+| 运行时 | Java 25（preview）、Spring Boot **4.2.0**、Gradle **9.9.3** |
+| 认证 | sa-token **1.46.0**（`StpAdminUtil` / `StpWebUtil`） |
+| 数据 | PostgreSQL 17、Flyway **12.11.0**、dynamic-datasource、Redis 7 |
+| 可观测 | Micrometer + OpenTelemetry **1.68.0** |
 | 存储 | 本地目录或 AWS S3 SDK 2.46.x |
 | 风格 | Spotless + Eclipse formatter、JSpecify `@NullMarked` |
 

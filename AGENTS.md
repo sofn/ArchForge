@@ -48,6 +48,12 @@ Read before touching the affected area; each entry links the record.
 - **`IpUtil.getRealIpAddr` is gone** — the request filter resolves the client IP once (trusted proxies only); read it
   with `ScopedValueContext.getClientIp()`. Clearing an audit log needs `monitor:operlog:remove` /
   `monitor:logininfor:remove`.
+- **Spring Boot 4.2 / sa-token 1.46**: a type stored in a sa-token session must be listed in
+  `META-INF/satoken/sa-json-type.list` (infrastructure lists `BaseLoginUser`, `RoleInfo`, `LoginInfo`), otherwise the
+  session cannot be read back (admin login answered 10132).
+- **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
+  (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
+  is set on `Config`, not `SingleServerConfig`.
 
 ## AI Asset Map
 
@@ -81,26 +87,26 @@ gates, cross-module contracts) must be recorded in `docs/adr/` — see
 
 Five layers run automatically — you never invoke them separately:
 
-- **Error Prone** (2.50.0) hooks into javac: every `compileJava` /
+- **Error Prone** (2.53.0) hooks into javac: every `compileJava` /
   `compileTestJava` is analyzed for bug patterns. ERROR-severity findings
   fail the compile. See the wiring in the root `build.gradle.kts`
-  (`net.ltgt.errorprone` 5.1.1); severity downgrades live there and must
+  (`net.ltgt.errorprone` 5.2.0); severity downgrades live there and must
   carry a reason.
-- **Checkstyle** (10.26.1) gates style on the semantic side (import
+- **Checkstyle** (14.5.0) gates style on the semantic side (import
   hygiene, naming, control-flow traps — formatting stays with Spotless).
   `checkstyleMain`/`checkstyleTest` run **before `test`** and as part of
   `check`/`build`. Config: `config/checkstyle/checkstyle.xml`,
   suppressions: `config/checkstyle/checkstyle-suppressions.xml`
   (tests keep snake_case method names by convention).
-- **SpotBugs** (4.10.4) scans bytecode after compilation: NP (null deref),
+- **SpotBugs** (4.10.5) scans bytecode after compilation: NP (null deref),
   RV (ignored return values), DL (String locks), resource leaks and more fail
   `spotbugsMain`/`spotbugsTest` (part of `check`). Exclusions live in
   `config/spotbugs/spotbugs-exclude.xml` (main) and `spotbugs-exclude-test.xml`
   (test — mirrors the main ruleset plus test allowances); every entry needs a
-  reason. **NullAway** (0.14.1) extends Error Prone with null-safety analysis
+  reason. **NullAway** (0.14.4) extends Error Prone with null-safety analysis
   over the jspecify `@NullMarked` base — enforced at ERROR severity on all
   source sets; any nullness violation fails the compile.
-- **Forbidden APIs** (3.10) bans by signature: `System.out/err` (cli and test
+- **Forbidden APIs** (3.11) bans by signature: `System.out/err` (cli and test
   sources exempt — MCP stdio / debug prints), `Runtime.exec`, `Thread.sleep`,
   `java.util.Date/Calendar/SimpleDateFormat`, internal JDK APIs. Rules:
   `config/forbiddenapis/forbidden-signatures.txt` (+ test variant).

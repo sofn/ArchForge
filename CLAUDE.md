@@ -49,7 +49,7 @@ ArchForge/
 - **Pattern Matching**: switch expressions with type patterns throughout error handling and JSON utils
 - **MapStruct**: `@Mapper` interfaces for Entity→DTO conversion (under `server-admin/.../mapper/`)
 - **Multi-datasource**: `dynamic-datasource-spring-boot4-starter` with master/slave + `GroupDataSourceProxy` for JPA
-- **Auth**: sa-token 1.45.0 via `StpAdminUtil` (admin) and `StpWebUtil` (web); `@SaCheckLogin` / `@SaCheckPermission`
+- **Auth**: sa-token 1.46.0 via `StpAdminUtil` (admin) and `StpWebUtil` (web); `@SaCheckLogin` / `@SaCheckPermission`
 - **File storage**: `FileStorageService` interface with Local and S3 implementations
 - **Problem Details**: RFC 9457 `ProblemDetail` for error responses
 - **Observation API**: Micrometer `Observation` in `RequestLogFilter` for metrics/tracing
@@ -88,7 +88,7 @@ ArchForge/
 
 ## Testing
 
-- **Spock 2.4** (Groovy 5.x) for BDD tests — `src/test/groovy/`
+- **Spock 2.5** (Groovy 5.x) for BDD tests — `src/test/groovy/`
 - **JUnit 6** (Jupiter) for unit tests — `src/test/java/`
 - **RestClient integration tests** — `RestClientIntegrationTest.java` (15 API tests)
 - **Testcontainers** — `AbstractIntegrationTest` (`src/test`) starts PostgreSQL 17 + Redis 7 once per JVM;
@@ -99,9 +99,9 @@ ArchForge/
 ## Dependencies
 
 All versions centrally managed in `archforge-dependencies/build.gradle.kts`:
-- Spring Boot 4.1.0, Gradle 9.5.1, PostgreSQL 42.7.11
-- OpenTelemetry 1.62.0, Flyway 12.4.0, sa-token 1.45.0
-- JSpecify 1.0.0, MapStruct 1.6.3, Lombok 1.18.46
-- Testcontainers 2.0.5, Spock 2.4, JUnit 6.0.3
+- Spring Boot 4.2.0, Gradle 9.9.3, PostgreSQL 42.7.14
+- OpenTelemetry 1.68.0, Flyway 12.11.0, sa-token 1.46.0
+- JSpecify 1.0.1, MapStruct 1.6.3, Lombok 1.18.48
+- Testcontainers 2.0.5, Spock 2.5, JUnit 6.1.3
 
 

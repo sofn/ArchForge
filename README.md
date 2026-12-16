@@ -7,10 +7,10 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Java-25-blue?logo=openjdk" alt="Java 25" />
-    <img src="https://img.shields.io/badge/Spring%20Boot-4.1.0-green?logo=springboot" alt="Spring Boot 4.1" />
-    <img src="https://img.shields.io/badge/Gradle-9.5.1-02303A?logo=gradle" alt="Gradle 9.5.1" />
+    <img src="https://img.shields.io/badge/Spring%20Boot-4.2.0-green?logo=springboot" alt="Spring Boot 4.2" />
+    <img src="https://img.shields.io/badge/Gradle-9.9.3-02303A?logo=gradle" alt="Gradle 9.9.3" />
     <img src="https://github.com/sofn/ArchForge/actions/workflows/ci.yml/badge.svg" alt="CI" />
-    <img src="https://img.shields.io/badge/Auth-sa--token%201.45-red" alt="sa-token" />
+    <img src="https://img.shields.io/badge/Auth-sa--token%201.46-red" alt="sa-token" />
     <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
   </p>
 </div>
@@ -116,7 +116,7 @@ Default admin login is `admin / admin123` (captcha is on in `dev`). C-end API:
 
 ## 🔐 Auth and security
 
-- **sa-token 1.45.0**, not Spring Security JWT filters.
+- **sa-token 1.46.0**, not Spring Security JWT filters.
 - Admin: `StpAdminUtil` + class-level `@SaCheckLogin` + write `@SaCheckPermission("resource:action")`.
 - Web: `StpWebUtil` + `WebAuthInterceptor`, refresh-token flow with single-use rotation.
 - Login rate limit: 5 requests / minute / IP (`@RateLimit`).
@@ -186,10 +186,10 @@ Windows: run `archforge.bat` instead — same commands (`archforge --help`, `arc
 
 | Layer | Choice |
 |-------|--------|
-| Runtime | Java 25 (preview), Spring Boot **4.1.0**, Gradle **9.5.1** |
-| Auth | sa-token **1.45.0** (`StpAdminUtil` / `StpWebUtil`) |
-| Data | PostgreSQL 17, Flyway **12.4.0**, dynamic-datasource, Redis 7 |
-| Observability | Micrometer + OpenTelemetry **1.62.0** |
+| Runtime | Java 25 (preview), Spring Boot **4.2.0**, Gradle **9.9.3** |
+| Auth | sa-token **1.46.0** (`StpAdminUtil` / `StpWebUtil`) |
+| Data | PostgreSQL 17, Flyway **12.11.0**, dynamic-datasource, Redis 7 |
+| Observability | Micrometer + OpenTelemetry **1.68.0** |
 | Storage | Local dir or AWS S3 SDK 2.46.x |
 | Style | Spotless + Eclipse formatter, JSpecify `@NullMarked` |
 
