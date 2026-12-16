@@ -97,7 +97,7 @@ api("org.lionsoul:ip2region:3.3.8")
         api("org.flywaydb:flyway-database-postgresql:12.11.0")
 
         // Oshi (系统监控)
-        api("com.github.oshi:oshi-core:6.8.1")
+        api("com.github.oshi:oshi-core:7.8.2")
 
         // AWS S3 SDK (文件存储)
         api("software.amazon.awssdk:s3:2.60.3")
