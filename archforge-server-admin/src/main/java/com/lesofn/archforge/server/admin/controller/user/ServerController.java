@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.annotation.SaCheckRole;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "服务器监控")
 @SaCheckLogin(type = StpAdminUtil.TYPE)
-@SaCheckRole(value = "ADMIN", type = StpAdminUtil.TYPE)
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/admin/server")

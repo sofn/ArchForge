@@ -2,7 +2,6 @@ package com.lesofn.archforge.server.admin.controller.monitor;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.session.SaSession;
 import com.lesofn.archforge.common.auth.LoginInfo;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
@@ -36,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "系统监控")
 @SaCheckLogin(type = StpAdminUtil.TYPE)
-@SaCheckRole(value = "ADMIN", type = StpAdminUtil.TYPE)
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/admin/monitor")

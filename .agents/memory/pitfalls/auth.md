@@ -13,6 +13,9 @@
 - **sa-token keeps its DAO in a static**, overwritten by each Spring test context that starts; Spring Framework 7 *pauses*
   idle cached contexts (stops SmartLifecycle beans such as `LettuceConnectionFactory`). A plain unit test touching
   `StpAdminUtil` can therefore inherit a stopped Redis connection — give it its own `SaTokenDaoDefaultImpl` and restore.
+  The same static broke integration tests by class order alone (a context created earlier, resumed later, talked to
+  another context's stopped Redis: every login answered 10132). server-admin tests rebind the DAO on every context
+  start (`SaTokenDaoRebinder` in `src/test`); server-web has no such rebinder yet.
 - **An interceptor that needs the cached body must walk the wrapper chain** (`WebUtils.getNativeRequest(request,
   RepeatableRequestWrapper.class)`): the request-log filter wraps the caching wrapper again, so `instanceof` misses it
   (broke API signatures and the repeat-submit fingerprint).

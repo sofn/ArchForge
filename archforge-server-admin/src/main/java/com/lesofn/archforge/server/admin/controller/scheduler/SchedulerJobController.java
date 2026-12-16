@@ -2,7 +2,6 @@ package com.lesofn.archforge.server.admin.controller.scheduler;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.annotation.SaCheckRole;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.infrastructure.annotation.Log;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
@@ -44,7 +43,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "定时任务管理", description = "db-scheduler 反射调度任务管理")
 @SaCheckLogin(type = StpAdminUtil.TYPE)
-@SaCheckRole(value = "ADMIN", type = StpAdminUtil.TYPE)
 @RestController
 @RequestMapping("/admin/scheduler-job")
 @RequiredArgsConstructor

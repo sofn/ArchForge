@@ -57,6 +57,12 @@ Read before touching the affected area; each entry links the record.
 - **JSON bodies over `arch-forge.security.max-json-body-bytes` (2 MiB) get 413**; `TRUSTED_PROXIES` must name the
   reverse proxy (addresses or CIDR) — see `docs/specs/security.md`.
 - **`GET /web/operation-logs` returns the caller's own entries only**, never the back office's.
+- **Admin controllers are no longer gated on the `ADMIN` role**: each handler's `@SaCheckPermission` decides, so a
+  role's permissions and data scope take effect. A new handler without a permission fails
+  `AdminPermissionCoverageTest`.
+- **A password change or reset ends every session of that user** (both realms, refresh tokens included —
+  `UserSessionRevoker`); `POST /web/user/change-password` therefore logs the caller out too.
+- **`arch-forge.scheduler.allowed-job-beans` empty means no bean is allowed** (it used to mean every bean).
 - **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
   (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
   is set on `Config`, not `SingleServerConfig`.

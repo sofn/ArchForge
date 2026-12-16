@@ -2,7 +2,6 @@ package com.lesofn.archforge.server.admin.controller.file;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.annotation.SaCheckRole;
 import com.lesofn.archforge.common.error.system.SystemException;
 import com.lesofn.archforge.infrastructure.annotation.Log;
 import com.lesofn.archforge.infrastructure.annotation.RepeatSubmit;
@@ -55,7 +54,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 @Tag(name = "文件管理", description = "文件上传、下载、删除接口")
 @SaCheckLogin(type = StpAdminUtil.TYPE)
-@SaCheckRole(value = "ADMIN", type = StpAdminUtil.TYPE)
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/admin/file")

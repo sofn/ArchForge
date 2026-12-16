@@ -20,9 +20,13 @@ Login / refresh endpoints are public. Everything else requires login unless expl
 
 ## SaCheckPermission / role
 
-Admin controllers currently gate with `@SaCheckRole(value = "ADMIN", type = StpAdminUtil.TYPE)`.
+What an admin account may do is decided by the permissions of its role, handler by handler. Every admin handler
+carries its own **permission annotation**; no controller is gated on the super-admin role (that gate made roles, the
+permission matrix and data scope unable to grant anything). `AdminPermissionCoverageTest` fails for a handler without
+a permission and for a class-level `@SaCheckRole`; the only handlers without one are listed there (login, the
+caller's own profile and routes). `RolePermissionIntegrationTest` logs in with a role that holds one permission.
 
-Finer-grained checks use **sa-token permission annotations**:
+The task module's `task:*` permissions have no menu row yet, so only the super admin can use `/admin/task`.
 
 ```java
 @SaCheckPermission(value = "system:user:add", type = StpAdminUtil.TYPE)
