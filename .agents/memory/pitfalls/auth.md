@@ -28,4 +28,4 @@
   `META-INF/satoken/sa-json-type.list` (infrastructure). The failure only shows in a test that logs in over HTTP.
 - **A repository method that returns an entity type in a `@NullMarked` package never returns null** — Spring Data
   throws `EmptyResultDataAccessException: Result must not be null`. `SysUserRepository.findByUsername` does this, so
-  a login with an unknown account is a 500 on server-web (open, see the 2026-12-16 audit report, finding 2).
+  a login with an unknown account was a 500 on server-web (fixed 2026-12-16: the finders return `Optional`).

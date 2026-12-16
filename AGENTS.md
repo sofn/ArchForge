@@ -51,6 +51,12 @@ Read before touching the affected area; each entry links the record.
 - **Spring Boot 4.2 / sa-token 1.46**: a type stored in a sa-token session must be listed in
   `META-INF/satoken/sa-json-type.list` (infrastructure lists `BaseLoginUser`, `RoleInfo`, `LoginInfo`), otherwise the
   session cannot be read back (admin login answered 10132).
+- **`sys_user.username` and `email` are unique** (Flyway V29, soft-deleted rows included). V29 stops on existing
+  duplicates and names them; create / rename answer `ACCOUNT_EXISTS`. The user finders return `Optional`.
+- **An unknown account answers like a wrong password** (admin: 10101, no longer 10132; web: no longer HTTP 500).
+- **JSON bodies over `arch-forge.security.max-json-body-bytes` (2 MiB) get 413**; `TRUSTED_PROXIES` must name the
+  reverse proxy (addresses or CIDR) — see `docs/specs/security.md`.
+- **`GET /web/operation-logs` returns the caller's own entries only**, never the back office's.
 - **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
   (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
   is set on `Config`, not `SingleServerConfig`.

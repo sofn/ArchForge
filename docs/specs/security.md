@@ -54,7 +54,12 @@ Auth failures: HTTP 401 / 403 ProblemDetail (`AdminAuthExceptionHandler`).
 | `IP` | client IP |
 | `USER` | login id |
 
-Required on login, register, verification-code, password-reset. Exceeded → `SystemErrorCode.E_RATE_LIMIT_EXCEEDED`.
+Required on login, register, verification-code, password-reset — `WebAuthRateLimitCoverageTest` fails when one of
+them loses the annotation. A verification code also dies after five wrong guesses (`VerificationCodeService.verify`),
+and it is never written to a log.
+
+An unknown, disabled or role-less account answers exactly like a wrong password on both servers (same status, same
+body) — the login must not tell whether an account exists. Exceeded → `SystemErrorCode.E_RATE_LIMIT_EXCEEDED`.
 
 ## XssFilter
 
@@ -164,6 +169,16 @@ and then the client is the right-most `X-Forwarded-For` entry that is not a trus
 address. The request log, the operation and login logs and the online-user list all read that value
 (`ScopedValueContext.getClientIp()`) — never the headers. `ClientIpIntegrationTest` checks it through the assembled
 application with a forged header. Clearing an audit log needs `monitor:operlog:remove` / `monitor:logininfor:remove`.
+
+`trusted-proxies` takes single addresses and CIDR networks. Every shipped shape sets it through `TRUSTED_PROXIES`
+(prod / staging profiles; compose defaults to Docker's `172.16.0.0/12`, all-in-one to loopback) — without it every
+client behind the proxy shares one address, one login limit and one audit IP. An empty list outside dev/test logs a
+warning at start; `TrustedProxyDeploymentTest` keeps the profiles and compose files in step.
+
+## Request body size
+
+JSON bodies are buffered whole, before authentication (request log, repeat-submit, signatures). A body larger than
+`arch-forge.security.max-json-body-bytes` (default 2 MiB) is refused with 413 and never read.
 
 ## Login password
 
