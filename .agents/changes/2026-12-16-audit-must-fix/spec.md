@@ -1,6 +1,6 @@
 # Spec: fix the eight must-fix findings of the 2026-12-16 audit
 
-Date: 2026-12-16 · Status: approved 2026-12-16
+Date: 2026-12-16 · Status: done 2026-12-16 (approved the same day)
 
 ## Background & Goals
 
@@ -33,8 +33,8 @@ The dev database has no duplicate usernames or emails.
 3. A verification code dies after 5 wrong guesses (counter in Redis, same lifetime as the code). `@RateLimit` by IP
    on the four endpoints: send / forgot-password 5 per minute, register / reset-password 10 per minute.
 4. The code leaves that log line.
-5. Flyway `V29`: partial unique indexes `uq_sys_user_username (username) WHERE deleted = 0` and
-   `uq_sys_user_email (email) WHERE deleted = 0 AND email <> ''`. The migration first counts duplicates and aborts
+5. Flyway `V29`: partial unique indexes `uq_sys_user_username (username)` and
+   `uq_sys_user_email (email) WHERE email <> ''` — soft-deleted rows included, because the finders read them too (amended in T5). The migration first counts duplicates and aborts
    with a message naming them — it never deletes or renames a row. Admin create / rename check first and answer with
    a business error; a lost race surfaces as the same error, not a 500. Web registration likewise.
 6. `IpUtil.isTrustedProxy` understands CIDR (IPv4 and IPv6). `arch-forge.security.trusted-proxies` gets a value in
