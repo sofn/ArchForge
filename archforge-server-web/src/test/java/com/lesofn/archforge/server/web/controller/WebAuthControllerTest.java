@@ -2,6 +2,7 @@ package com.lesofn.archforge.server.web.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.server.web.dto.WebSendVerificationCodeRequest;
@@ -49,7 +51,8 @@ class WebAuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new WebAuthController(sysUserService, passwordEncoderPort, webRefreshTokenService, verificationCodeService, new ArchForgeProperties());
+        controller = new WebAuthController(sysUserService, passwordEncoderPort, webRefreshTokenService, mock(
+                UserSessionRevoker.class), verificationCodeService, new ArchForgeProperties());
     }
 
     @Test

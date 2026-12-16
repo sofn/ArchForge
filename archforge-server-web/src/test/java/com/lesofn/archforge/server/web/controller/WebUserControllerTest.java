@@ -32,7 +32,8 @@ class WebUserControllerTest {
 
     @BeforeEach
     void setUp() {
-        WebUserController controller = new WebUserController(sysUserService, passwordEncoderPort);
+        WebUserController controller = new WebUserController(sysUserService, passwordEncoderPort, org.mockito.Mockito.mock(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         LoginContext.setWebUser(7L, "alice");
     }

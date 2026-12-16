@@ -1,5 +1,6 @@
 package com.lesofn.archforge.server.web.controller;
 
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.server.web.dto.WebChangePasswordRequest;
 import com.lesofn.archforge.server.web.dto.WebUserProfileResponse;
@@ -21,6 +22,7 @@ public class WebUserController {
 
     private final SysUserService sysUserService;
     private final PasswordEncoder passwordEncoderPort;
+    private final UserSessionRevoker userSessionRevoker;
 
     @GetMapping("/profile")
     public WebUserProfileResponse profile() {
@@ -36,9 +38,8 @@ public class WebUserController {
 
     @PostMapping("/change-password")
     public Boolean changePassword(@RequestBody @Valid WebChangePasswordRequest request) {
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new com.lesofn.archforge.user.api.errors.AdminUserException("两次输入的新密码不一致");
-        }
+        // the same rule as registration and reset
+        WebAuthController.validatePassword(request.getNewPassword(), request.getConfirmPassword());
         SysUser user = sysUserService.findById(java.util.Objects.requireNonNull(LoginContext.getWebUserId()))
                 .orElseThrow(() -> new com.lesofn.archforge.user.api.errors.AdminUserException("用户不存在"));
         if (!passwordEncoderPort.matches(request.getOldPassword(), user.getPassword())) {
@@ -46,6 +47,8 @@ public class WebUserController {
         }
         String encoded = passwordEncoderPort.encode(request.getNewPassword());
         sysUserService.updatePassword(user.getUserId(), encoded);
+        // every session goes, this one included: the client logs in again with the new password
+        userSessionRevoker.revokeAll(user.getUserId());
         return true;
     }
 }

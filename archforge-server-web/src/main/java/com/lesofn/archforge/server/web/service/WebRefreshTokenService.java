@@ -3,8 +3,8 @@ package com.lesofn.archforge.server.web.service;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.user.api.errors.AdminUserException;
 import java.time.Duration;
-import java.util.Set;
 import java.util.UUID;
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,8 +17,8 @@ public class WebRefreshTokenService {
     private final StringRedisTemplate redisTemplate;
     private final ArchForgeProperties properties;
 
-    private static final String REFRESH_TOKEN_KEY_PREFIX = "web-refresh-token:";
-    private static final String USER_TOKENS_KEY_PREFIX = "web-refresh-tokens:";
+    private static final String REFRESH_TOKEN_KEY_PREFIX = UserSessionRevoker.WEB_REFRESH_TOKEN_KEY_PREFIX;
+    private static final String USER_TOKENS_KEY_PREFIX = UserSessionRevoker.WEB_USER_REFRESH_TOKENS_KEY_PREFIX;
 
     public String createRefreshToken(Long userId) {
         String refreshToken = UUID.randomUUID().toString().replace("-", "");
@@ -46,15 +46,6 @@ public class WebRefreshTokenService {
         } catch (NumberFormatException e) {
             throw new AdminUserException("refresh token 无效或已过期");
         }
-    }
-
-    /** Drops every refresh token of the user — after a password change or reset. */
-    public void revokeAll(Long userId) {
-        Set<String> tokens = redisTemplate.opsForSet().members(USER_TOKENS_KEY_PREFIX + userId);
-        if (tokens != null) {
-            tokens.forEach(token -> redisTemplate.delete(REFRESH_TOKEN_KEY_PREFIX + token));
-        }
-        redisTemplate.delete(USER_TOKENS_KEY_PREFIX + userId);
     }
 
     public void removeRefreshToken(String refreshToken) {

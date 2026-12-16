@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.common.auth.RoleInfo;
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
 import com.lesofn.archforge.server.admin.dto.CurrentLoginUserResponse;
 import com.lesofn.archforge.server.admin.dto.request.UserCreateRequest;
@@ -54,6 +55,8 @@ class AdminUserServiceTest {
     private RedisUtil redisUtil;
     @Mock
     private DataScopeSpecification dataScopeSpecification;
+    @Mock
+    private UserSessionRevoker userSessionRevoker;
 
     @InjectMocks
     private AdminUserServiceImpl service;
@@ -144,6 +147,8 @@ class AdminUserServiceTest {
 
         assertTrue(service.resetPassword(request));
         verify(sysUserService).resetPassword(3L, "{bcrypt}new");
+        // the old password's sessions must not outlive it
+        verify(userSessionRevoker).revokeAll(3L);
     }
 
     // ===================== assignRole =====================

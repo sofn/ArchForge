@@ -1,5 +1,6 @@
 package com.lesofn.archforge.server.web.controller;
 
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpWebUtil;
@@ -49,6 +50,7 @@ public class WebAuthController {
     private final SysUserService sysUserService;
     private final PasswordEncoder passwordEncoderPort;
     private final WebRefreshTokenService webRefreshTokenService;
+    private final UserSessionRevoker userSessionRevoker;
     private final VerificationCodeService verificationCodeService;
     private final ArchForgeProperties archForgeConfig;
 
@@ -162,6 +164,7 @@ public class WebAuthController {
                 .orElseThrow(() -> new WebAuthException(WebAuthErrorCode.EMAIL_NOT_REGISTERED));
         String encodedPassword = passwordEncoderPort.encode(request.getNewPassword());
         sysUserService.updatePassword(user.getUserId(), encodedPassword);
+        userSessionRevoker.revokeAll(user.getUserId());
         return true;
     }
 
@@ -176,7 +179,7 @@ public class WebAuthController {
         }
     }
 
-    private void validatePassword(String password, String confirmPassword) {
+    static void validatePassword(String password, String confirmPassword) {
         if (password == null || !PASSWORD_PATTERN.matcher(password).matches()) {
             throw new WebAuthException(WebAuthErrorCode.PASSWORD_WEAK);
         }

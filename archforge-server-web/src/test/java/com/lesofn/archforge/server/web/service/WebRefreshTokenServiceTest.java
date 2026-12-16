@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import java.time.Duration;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,15 +60,5 @@ class WebRefreshTokenServiceTest {
         when(valueOps.getAndDelete("web-refresh-token:abc")).thenReturn("7");
 
         assertEquals(7L, service.validateRefreshToken("abc"));
-    }
-
-    @Test
-    void revokingAUserDropsEveryRefreshTokenTheyHold() {
-        when(setOps.members("web-refresh-tokens:7")).thenReturn(Set.of("abc"));
-
-        service.revokeAll(7L);
-
-        verify(redisTemplate).delete("web-refresh-token:abc");
-        verify(redisTemplate).delete("web-refresh-tokens:7");
     }
 }

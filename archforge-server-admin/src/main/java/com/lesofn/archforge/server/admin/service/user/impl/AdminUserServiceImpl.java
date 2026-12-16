@@ -3,6 +3,7 @@ package com.lesofn.archforge.server.admin.service.user.impl;
 import com.lesofn.archforge.common.utils.query.QueryHelp;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
 import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
 import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
@@ -60,6 +61,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final PasswordEncoder passwordEncoder;
     private final RedisUtil redisUtil;
     private final DataScopeSpecification dataScopeSpecification;
+    private final UserSessionRevoker userSessionRevoker;
 
     @Override
     public CurrentLoginUserResponse getLoginUserInfo(SystemLoginUser loginUser) {
@@ -187,6 +189,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     public Boolean resetPassword(UserPasswordRequest request) {
         sysUserService.resetPassword(request.getId(), passwordEncoder.encode(request.getNewPwd()));
+        userSessionRevoker.revokeAll(request.getId());
         return true;
     }
 
