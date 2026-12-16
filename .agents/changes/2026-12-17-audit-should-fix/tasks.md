@@ -11,11 +11,11 @@ Each behaviour task: failing test first, then the fix, then the module floor. On
 | T5 | 13 — scheduler allow-list fails closed | `SysScheduledJobServiceImpl.validateInput`, `ReflectionJobHandler.run`; tests for the empty list and the run-time check | `:archforge-builtin:archforge-admin-user:test :archforge-server-admin:test --tests '*Scheduler*'` | done |
 | T6 | 14 — page size and per-row queries | `WebCmsController`, `FileController`, CMS service batch lookups; tests: `pageSize=100000` → 100 rows max, `pageSize=0` → 200 | `:archforge-server-web:test :archforge-server-admin:test :archforge-module-cms:test` | done |
 | T7 | 18 — log levels | `ErrorExceptionHandle`, `DbSchedulerJobRuntime.cancelSchedule`; `ErrorExceptionHandleTest` (captured log level) | `:archforge-infrastructure:test :archforge-server-admin:test` | done |
-| T8 | 12 — as chosen | A: `AdminPermissionCoverageTest` (every admin handler has `@SaCheckPermission` or is on an explicit public/self list), then remove the 20 class annotations; integration test "role with `system:user:list` lists users, without it 403"; B: `docs/specs/security.md` only | `:archforge-server-admin:test` | in_progress |
-| T9 | 15 — as chosen | `ChatAiService` (+ Redis store for B), README; `ChatAiServiceTest` | `:archforge-server-admin:test --tests '*Chat*'` | pending |
-| T10 | 17 — as chosen | A: Dockerfiles + compose + `DeploymentArtifactsConsistencyTest`; B: zone property + call sites | `:archforge-server-admin:test --tests '*Deployment*'` (A) / `./gradlew test -PexcludeTags=slow` (B) | pending |
-| T11 | 20 — `ServerMonitorServiceTest` | new test | `:archforge-server-admin:test --tests '*ServerMonitor*'` | pending |
-| T12 | 19 — documents and one Boot version | README ×2, `docs/architecture.md`, `CLAUDE.md`, `standard.md`, `repos.yaml`, `gradle.properties` + 8 build files + CLI template | `./gradlew help`; `rg` for the old statements; scaffold gate | pending |
-| T13 | Full gates, smoke, close-out | `execution-log.md`, audit report status | `./gradlew verify`; `generateOpenApi` + diff; both jars boot (dev); push; CI green | pending |
+| T8 | 12 — as chosen | A: `AdminPermissionCoverageTest` (every admin handler has `@SaCheckPermission` or is on an explicit public/self list), then remove the 20 class annotations; integration test "role with `system:user:list` lists users, without it 403"; B: `docs/specs/security.md` only | `:archforge-server-admin:test` | done |
+| T9 | 15 — as chosen | `ChatAiService` (+ Redis store for B), README; `ChatAiServiceTest` | `:archforge-server-admin:test --tests '*Chat*'` | done |
+| T10 | 17 — as chosen | A: Dockerfiles + compose + `DeploymentArtifactsConsistencyTest`; B: zone property + call sites | `:archforge-server-admin:test --tests '*Deployment*'` (A) / `./gradlew test -PexcludeTags=slow` (B) | done |
+| T11 | 20 — `ServerMonitorServiceTest` | new test | `:archforge-server-admin:test --tests '*ServerMonitor*'` | done |
+| T12 | 19 — documents and one Boot version | README ×2, `docs/architecture.md`, `CLAUDE.md`, `standard.md`, `repos.yaml`, `gradle.properties` + 8 build files + CLI template | `./gradlew help`; `rg` for the old statements; scaffold gate | done |
+| T13 | Full gates, smoke, close-out | `execution-log.md`, audit report status | `./gradlew verify`; `generateOpenApi` + diff; both jars boot (dev); push; CI green | done |
 
 Status values: `pending` / `in_progress` / `done` / `blocked(<reason>)`

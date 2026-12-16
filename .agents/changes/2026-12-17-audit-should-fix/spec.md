@@ -1,6 +1,6 @@
 # Spec: fix the should-fix findings (9–20) of the 2026-12-16 audit
 
-Date: 2026-12-16 · Status: approved 2026-12-16
+Date: 2026-12-16 · Status: done 2026-12-17 (approved 2026-12-16)
 
 ## Background & Goals
 
