@@ -4,6 +4,9 @@ import com.lesofn.archforge.common.enums.common.GenderEnum;
 import com.lesofn.archforge.common.enums.common.UserStatusEnum;
 import com.lesofn.archforge.user.internal.dao.SysUserRepository;
 import com.lesofn.archforge.user.api.domain.SysUser;
+import org.springframework.dao.DataIntegrityViolationException;
+import com.lesofn.archforge.user.api.errors.AdminUserException;
+import com.lesofn.archforge.user.api.errors.AdminUserErrorCode;
 import com.lesofn.archforge.user.api.domain.query.SysUserQuery;
 import com.lesofn.archforge.user.api.service.SysUserService;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -184,6 +187,9 @@ public class SysUserServiceImpl implements SysUserService {
                 if (!USERNAME_PATTERN.matcher(username).matches()) {
                     throw new IllegalArgumentException("Username must be 2-64 characters and only contain letters, digits, underscore, dot or hyphen");
                 }
+                if (!username.equals(user.getUsername()) && userRepository.existsByUsername(username)) {
+                    throw new AdminUserException(AdminUserErrorCode.ACCOUNT_EXISTS);
+                }
                 user.setUsername(username);
             }
             if (phoneNumber != null && !phoneNumber.isBlank() && !PHONE_PATTERN.matcher(phoneNumber).matches()) {
@@ -269,8 +275,16 @@ public class SysUserServiceImpl implements SysUserService {
         if (user.getUserId() != null) {
             userRepository.findById(user.getUserId())
                     .ifPresent(existing -> mergePreservedFields(user, existing));
+        } else if (userRepository.existsByUsername(user.getUsername()) || (user.getEmail() != null && !user.getEmail()
+                .isBlank() && userRepository.existsByEmail(user.getEmail()))) {
+            throw new AdminUserException(AdminUserErrorCode.ACCOUNT_EXISTS);
         }
-        return userRepository.save(user);
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            // lost a race against uq_sys_user_username / uq_sys_user_email
+            throw new AdminUserException(AdminUserErrorCode.ACCOUNT_EXISTS);
+        }
     }
 
     private void mergePreservedFields(SysUser target, SysUser source) {

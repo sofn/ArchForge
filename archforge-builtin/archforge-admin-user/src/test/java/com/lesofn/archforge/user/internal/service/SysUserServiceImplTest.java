@@ -90,12 +90,12 @@ class SysUserServiceImplTest {
         SysUser badPhone = newUser("bob");
         badPhone.setPhoneNumber("123");
         assertThrows(IllegalArgumentException.class, () -> sysUserService.create(badPhone));
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     @Test
     void createFillsDefaults() {
-        when(userRepository.save(any(SysUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(SysUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         SysUser bob = new SysUser();
         bob.setUsername("bob");
         bob.setPassword("hash");
@@ -113,7 +113,7 @@ class SysUserServiceImplTest {
         existing.setAvatar("a.png");
         existing.setRemark("keep me");
         when(userRepository.findById(5L)).thenReturn(Optional.of(existing));
-        when(userRepository.save(any(SysUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(SysUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         SysUser incoming = user(5L, "carol");
         incoming.setNickname(" ");
 
