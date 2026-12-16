@@ -1,12 +1,17 @@
 package com.lesofn.archforge.server.web.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
+import com.lesofn.archforge.server.web.dto.WebSendVerificationCodeRequest;
 import com.lesofn.archforge.server.web.dto.WebLoginRequest;
 import com.lesofn.archforge.server.web.service.VerificationCodeService;
 import com.lesofn.archforge.server.web.service.WebRefreshTokenService;
@@ -92,6 +97,16 @@ class WebAuthControllerTest {
         assertEquals("john_test", controller.generateUsername("john+test@example.com"));
         assertEquals("a_", controller.generateUsername("a@example.com"));
         assertEquals("plain.name", controller.generateUsername("plain.name@example.com"));
+    }
+
+    /** "Not registered" tells anyone which addresses are customers. Unknown addresses get the same answer, no mail. */
+    @Test
+    void forgotPasswordDoesNotSayWhetherTheAddressIsRegistered() {
+        WebSendVerificationCodeRequest request = new WebSendVerificationCodeRequest("nobody@example.com", "reset_password");
+
+        assertEquals(true, controller.forgotPassword(request));
+        assertEquals(true, controller.sendVerificationCode(request));
+        verify(verificationCodeService, never()).send(anyString(), any());
     }
 
     @Test

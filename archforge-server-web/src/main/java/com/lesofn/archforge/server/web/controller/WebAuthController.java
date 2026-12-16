@@ -111,7 +111,8 @@ public class WebAuthController {
             throw new WebAuthException(WebAuthErrorCode.EMAIL_ALREADY_REGISTERED);
         }
         if (purpose == VerificationCodePurpose.RESET_PASSWORD && !sysUserService.existsByEmail(request.getEmail())) {
-            throw new WebAuthException(WebAuthErrorCode.EMAIL_NOT_REGISTERED);
+            // same answer as for a registered address, no mail: the endpoint must not list who is a customer
+            return true;
         }
         return verificationCodeService.send(request.getEmail(), purpose);
     }
@@ -146,7 +147,7 @@ public class WebAuthController {
     @RateLimit(key = "web-forgot-password", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
     public Boolean forgotPassword(@RequestBody @Valid WebSendVerificationCodeRequest request) {
         if (!sysUserService.existsByEmail(request.getEmail())) {
-            throw new WebAuthException(WebAuthErrorCode.EMAIL_NOT_REGISTERED);
+            return true;
         }
         return verificationCodeService.send(request.getEmail(), VerificationCodePurpose.RESET_PASSWORD);
     }
