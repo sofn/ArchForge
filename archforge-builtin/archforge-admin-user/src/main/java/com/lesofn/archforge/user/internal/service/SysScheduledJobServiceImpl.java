@@ -184,11 +184,17 @@ public class SysScheduledJobServiceImpl implements SysScheduledJobService {
         });
     }
 
+    @Override
+    public boolean isAllowedJobBean(String beanName) {
+        // an empty list allows nothing: any bean's public method would be callable otherwise
+        return allowedJobBeans.contains(beanName);
+    }
+
     /** Reflective dispatch is only permitted for allowlisted beans with a public declared method. */
     private void validateInput(SysScheduledJob input) {
         String beanName = input.getBeanName();
         String methodParams = input.getMethodParams();
-        if (!allowedJobBeans.isEmpty() && !allowedJobBeans.contains(beanName)) {
+        if (!isAllowedJobBean(beanName)) {
             throw new SystemException("Scheduled job bean is not allowlisted: " + beanName);
         }
         if (!applicationContext.containsBean(beanName)) {

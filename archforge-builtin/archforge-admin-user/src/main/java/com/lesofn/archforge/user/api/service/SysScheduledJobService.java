@@ -31,6 +31,9 @@ public interface SysScheduledJobService {
 
     SysScheduledJob get(Long id);
 
+    /** Whether jobs may call this bean (`arch-forge.scheduler.allowed-job-beans`). */
+    boolean isAllowedJobBean(String beanName);
+
     /** Validates a cron expression against the scheduler runtime. */
     boolean validateCron(@Nullable String cron);
 

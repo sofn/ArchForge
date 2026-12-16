@@ -79,6 +79,18 @@ class SysScheduledJobServiceImplTest {
         verify(jobRepository, never()).save(any());
     }
 
+    /** A missing or emptied setting must not turn "these beans" into "every bean": jdbcTemplate#execute is a bean too. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void anEmptyAllowListAllowsNothing() {
+        ObjectProvider<SchedulerJobRuntime> provider = mock(ObjectProvider.class);
+        SysScheduledJobServiceImpl unconfigured = new SysScheduledJobServiceImpl(jobRepository, logRepository, provider, context, "");
+
+        SystemException e = assertThrows(SystemException.class, () -> unconfigured.add(job("reportJob", "run", null)));
+
+        assertTrue(String.valueOf(e.getMessage()).contains("not allowlisted"), e.getMessage());
+    }
+
     @Test
     void theMethodMustExistWithTheGivenArity() {
         assertThrows(SystemException.class, () -> service.add(job("reportJob", "nope", null)));

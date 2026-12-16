@@ -1,6 +1,7 @@
 package com.lesofn.archforge.server.admin.service.scheduler;
 
 import com.lesofn.archforge.user.api.service.SysJobLogService;
+import com.lesofn.archforge.user.api.service.SysScheduledJobService;
 import com.lesofn.archforge.user.api.domain.SysJobLog;
 import com.lesofn.archforge.user.api.domain.SysScheduledJob;
 import java.lang.reflect.InvocationTargetException;
@@ -18,8 +19,8 @@ import org.springframework.stereotype.Component;
  * persisting a per-run audit log — the same contract the former QuartzReflectionJob had.
  *
  * <p>
- * Runs on db-scheduler worker threads; the allowlist check happens at admin write time (see
- * SysScheduledJobService), keeping this path lean.
+ * Runs on db-scheduler worker threads; the allowlist is checked at admin write time and again before every
+ * run (see SysScheduledJobService).
  *
  * @author sofn
  */
@@ -28,10 +29,13 @@ import org.springframework.stereotype.Component;
 public class ReflectionJobHandler {
 
     private final SysJobLogService jobLogService;
+    private final SysScheduledJobService jobService;
     private final ApplicationContext applicationContext;
 
-    public ReflectionJobHandler(SysJobLogService jobLogService, ApplicationContext applicationContext) {
+    public ReflectionJobHandler(SysJobLogService jobLogService, SysScheduledJobService jobService,
+            ApplicationContext applicationContext) {
         this.jobLogService = jobLogService;
+        this.jobService = jobService;
         this.applicationContext = applicationContext;
     }
 
@@ -51,6 +55,10 @@ public class ReflectionJobHandler {
         long startMs = System.currentTimeMillis();
         LocalDateTime startedAt = LocalDateTime.now(ZoneId.systemDefault());
         try {
+            // checked again here: the stored job may predate a tightened list, or never have passed the admin API
+            if (!jobService.isAllowedJobBean(beanName)) {
+                throw new IllegalStateException("Scheduled job bean is not allowlisted: " + beanName);
+            }
             Object bean = applicationContext.getBean(beanName);
             Object[] args = parseParams(methodParams);
             Method method = findMethod(bean.getClass(), methodName, args.length);
