@@ -7,6 +7,7 @@ import com.lesofn.archforge.server.web.dto.WebNoticeResponse;
 import com.lesofn.archforge.server.web.dto.WebOperationLogResponse;
 import com.lesofn.archforge.user.api.service.SysNoticeService;
 import com.lesofn.archforge.user.api.service.SysOperLogService;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.user.api.domain.SysNotice;
 import com.lesofn.archforge.user.api.domain.SysOperLog;
 import java.time.LocalDateTime;
@@ -48,6 +49,28 @@ class WebNoticeServiceTest {
         assertEquals(2, notices.get(0).getNoticeType());
     }
 
+    /** The operation log is the back office's audit trail: a C-end user sees their own entries, nobody else's. */
+    @Test
+    void latestOperationLogsOnlyShowsTheCallersOwnEntries() {
+        SysOperLog adminLog = new SysOperLog();
+        adminLog.setOperId(1L);
+        adminLog.setUsername("admin");
+        SysOperLog ownLog = new SysOperLog();
+        ownLog.setOperId(2L);
+        ownLog.setUsername("alice");
+        when(operLogService.latest(20)).thenReturn(List.of(adminLog, ownLog));
+
+        LoginContext.setWebUser(3L, "alice");
+        try {
+            List<WebOperationLogResponse> logs = service.latestOperationLogs();
+
+            assertEquals(1, logs.size());
+            assertEquals(2L, logs.get(0).getId());
+        } finally {
+            LoginContext.clearWebUser();
+        }
+    }
+
     @Test
     void latestOperationLogsMapsEntityFields() {
         SysOperLog log = new SysOperLog();
@@ -58,7 +81,13 @@ class WebNoticeServiceTest {
         log.setOperatingTime(LocalDateTime.of(2026, 9, 12, 11, 0));
         when(operLogService.latest(20)).thenReturn(List.of(log));
 
-        List<WebOperationLogResponse> logs = service.latestOperationLogs();
+        LoginContext.setWebUser(3L, "alice");
+        List<WebOperationLogResponse> logs;
+        try {
+            logs = service.latestOperationLogs();
+        } finally {
+            LoginContext.clearWebUser();
+        }
 
         assertEquals(1, logs.size());
         assertEquals(9L, logs.get(0).getId());

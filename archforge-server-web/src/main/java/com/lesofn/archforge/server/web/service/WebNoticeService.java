@@ -2,6 +2,7 @@ package com.lesofn.archforge.server.web.service;
 
 import com.lesofn.archforge.server.web.dto.WebNoticeResponse;
 import com.lesofn.archforge.server.web.dto.WebOperationLogResponse;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.user.api.service.SysNoticeService;
 import com.lesofn.archforge.user.api.service.SysOperLogService;
 import java.util.List;
@@ -35,9 +36,13 @@ public class WebNoticeService {
     }
 
     public List<WebOperationLogResponse> latestOperationLogs() {
+        // The operation log is the back office's audit trail: a C-end user gets their own entries only.
+        // shortcut: filters the latest 20 of everybody, upgrade to a by-username query once C-end actions are logged
+        String username = LoginContext.getWebUsername();
         return operLogService
                 .latest(LATEST_LIMIT)
                 .stream()
+                .filter(l -> username != null && username.equals(l.getUsername()))
                 .map(
                         l -> WebOperationLogResponse.builder()
                                 .id(l.getOperId())

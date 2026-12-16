@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.server.web.dto.WebDashboardMetricsResponse;
@@ -31,6 +33,18 @@ class WebDashboardServiceTest {
 
     @InjectMocks
     private WebDashboardService service;
+
+    /** Counting sessions lists every session key in Redis; any logged-in user can ask for it as often as they like. */
+    @Test
+    void theOnlineCountIsNotRecountedOnEveryCall() {
+        WebDashboardService spied = spy(service);
+        doReturn(7L).when(spied).onlineSessions();
+
+        spied.metrics();
+        spied.metrics();
+
+        verify(spied, times(1)).onlineSessions();
+    }
 
     @Test
     void metricsAggregatesModuleCounts() {
