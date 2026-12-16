@@ -47,7 +47,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (username == null || !USERNAME_PATTERN.matcher(username).matches()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(userRepository.findByUsername(username));
+        return userRepository.findByUsername(username);
     }
 
     @Override
@@ -55,7 +55,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (email == null || email.isBlank() || !EMAIL_PATTERN.matcher(email).matches()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(userRepository.findByEmail(email));
+        return userRepository.findByEmail(email);
     }
 
     @Override
@@ -66,7 +66,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (!PHONE_PATTERN.matcher(phoneNumber).matches()) {
             throw new IllegalArgumentException("Invalid phone number: " + phoneNumber);
         }
-        return Optional.ofNullable(userRepository.findByPhoneNumber(phoneNumber));
+        return userRepository.findByPhoneNumber(phoneNumber);
     }
 
     @Override

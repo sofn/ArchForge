@@ -15,6 +15,8 @@ import com.google.code.kaptcha.Producer;
 import com.lesofn.archforge.common.encrypt.RsaEncrypter;
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
+import com.lesofn.archforge.user.api.errors.AdminUserErrorCode;
+import com.lesofn.archforge.user.api.errors.AdminUserException;
 import com.lesofn.archforge.infrastructure.auth.service.LoginAttemptService;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
@@ -133,6 +135,24 @@ class LoginServiceTest {
                 AdminAuthErrorCode.USERNAME_PASSWORD_ERROR.getCode(),
                 exception.getErrorInfo().getCode());
         verify(loginAttemptService).recordFailure("admin");
+    }
+
+    /** An unknown (or disabled, or role-less) account must not be told apart from a wrong password. */
+    @Test
+    void login_UnknownAccount_AnswersLikeAWrongPassword() {
+        appForgeConfig.getCaptcha().setEnabled(false);
+
+        LoginRequest command = new LoginRequest();
+        command.setUsername("ghost");
+        command.setPassword("plain");
+        when(adminLoginUserFactory.load("ghost"))
+                .thenThrow(new AdminUserException(AdminUserErrorCode.USER_NON_EXIST, "ghost"));
+
+        AdminAuthException exception = assertThrows(AdminAuthException.class, () -> loginService.login(command));
+        assertEquals(
+                AdminAuthErrorCode.USERNAME_PASSWORD_ERROR.getCode(),
+                exception.getErrorInfo().getCode());
+        verify(loginAttemptService).recordFailure("ghost");
     }
 
     @Test

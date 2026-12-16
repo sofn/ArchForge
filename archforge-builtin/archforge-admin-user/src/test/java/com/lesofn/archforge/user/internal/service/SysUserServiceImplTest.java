@@ -62,9 +62,9 @@ class SysUserServiceImplTest {
     void validLookupsGoToTheRepository() {
         SysUser alice = user(1L, "alice");
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
-        when(userRepository.findByUsername("alice")).thenReturn(alice);
-        when(userRepository.findByEmail("a@b.co")).thenReturn(alice);
-        when(userRepository.findByPhoneNumber("13800138000")).thenReturn(alice);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        when(userRepository.findByEmail("a@b.co")).thenReturn(Optional.of(alice));
+        when(userRepository.findByPhoneNumber("13800138000")).thenReturn(Optional.of(alice));
         when(userRepository.existsByUsername("alice")).thenReturn(true);
         when(userRepository.existsByEmail("a@b.co")).thenReturn(true);
         when(userRepository.existsByPhoneNumber("13800138000")).thenReturn(true);

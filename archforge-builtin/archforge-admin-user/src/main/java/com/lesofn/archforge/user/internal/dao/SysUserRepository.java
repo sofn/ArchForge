@@ -1,6 +1,7 @@
 package com.lesofn.archforge.user.internal.dao;
 
 import com.lesofn.archforge.user.api.domain.SysUser;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
@@ -8,11 +9,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SysUserRepository extends JpaRepository<SysUser, Long>, JpaSpecificationExecutor<SysUser> {
 
-    SysUser findByUsername(String username);
+    Optional<SysUser> findByUsername(String username);
 
-    SysUser findByEmail(String email);
+    Optional<SysUser> findByEmail(String email);
 
-    SysUser findByPhoneNumber(String phoneNumber);
+    Optional<SysUser> findByPhoneNumber(String phoneNumber);
 
     boolean existsByUsername(String username);
 

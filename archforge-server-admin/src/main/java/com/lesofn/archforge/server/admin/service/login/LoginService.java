@@ -18,6 +18,7 @@ import com.lesofn.archforge.server.admin.dto.CaptchaResponse;
 import com.lesofn.archforge.server.admin.dto.LoginConfigResponse;
 import com.lesofn.archforge.server.admin.dto.LoginRequest;
 import com.lesofn.archforge.server.admin.service.cache.RedisCacheService;
+import com.lesofn.archforge.user.api.errors.AdminUserException;
 import com.lesofn.archforge.user.api.domain.SysLoginLog;
 import com.lesofn.archforge.user.api.service.SysLoginLogService;
 import jakarta.annotation.Resource;
@@ -102,6 +103,12 @@ public class LoginService {
             log.info("用户[{}]登录失败：{}", loginCommand.getUsername(), e.getMessage());
             recordLoginLog(loginCommand.getUsername(), 0, "登录失败");
             throw e;
+        } catch (AdminUserException e) {
+            // unknown, disabled or role-less account: answered like a wrong password, so the login is no account oracle
+            log.info("用户[{}]登录失败：{}", loginCommand.getUsername(), e.getMessage());
+            loginAttemptService.recordFailure(loginCommand.getUsername());
+            recordLoginLog(loginCommand.getUsername(), 0, "登录失败");
+            throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
         } catch (Exception e) {
             log.error("用户[{}]登录失败", loginCommand.getUsername(), e);
             loginAttemptService.recordFailure(loginCommand.getUsername());
