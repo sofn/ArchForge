@@ -45,6 +45,9 @@ dependencies {
     // sa-token shared by admin and web
     api("cn.dev33:sa-token-spring-boot3-starter")
     api("cn.dev33:sa-token-redis-jackson")
+    // sa-token-jackson declares Jackson 2 as optional; Redisson 3 used to bring it in
+    implementation("com.fasterxml.jackson.core:jackson-databind")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
 
     // JUnit for tests
     testImplementation("org.junit.jupiter:junit-jupiter-api")

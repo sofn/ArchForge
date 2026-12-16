@@ -116,7 +116,7 @@ api("org.lionsoul:ip2region:3.3.8")
         api("org.springframework.modulith:spring-modulith-docs:2.2.0")
 
         // Redisson (distributed lock + cache sync)
-        api("org.redisson:redisson:3.52.0")
+        api("org.redisson:redisson:4.8.0")
 
         // ArchUnit (architecture testing)
         api("com.tngtech.archunit:archunit:1.5.1")

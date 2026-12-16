@@ -191,6 +191,9 @@ dependencies {
 
     // db-scheduler (JDBC store, clustered, single 'scheduled_tasks' table)
     api("com.github.kagkarlsson:db-scheduler")
+    // db-scheduler's JacksonSerializer needs Jackson 2 (optional there); Redisson 3 used to bring it in
+    implementation("com.fasterxml.jackson.core:jackson-databind")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
     
     // Spring Boot DevTools - 开发环境自动重启和热部署
     developmentOnly("org.springframework.boot:spring-boot-devtools:4.2.0")
@@ -209,6 +212,9 @@ dependencies {
 
     // ArchUnit architecture tests
     testImplementation("com.tngtech.archunit:archunit")
+
+    // The contract writer emits YAML with Jackson 2; Redisson 3 used to bring it in
+    testImplementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
 
     // Cross-module test data builders (G2) + shared integration-test container base
     testImplementation(testFixtures(project(":archforge-common:archforge-common-jpa")))

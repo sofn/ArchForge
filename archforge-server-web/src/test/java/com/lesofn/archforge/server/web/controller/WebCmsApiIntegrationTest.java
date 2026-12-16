@@ -3,7 +3,7 @@ package com.lesofn.archforge.server.web.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
 import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;

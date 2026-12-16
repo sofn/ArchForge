@@ -57,7 +57,7 @@ public class RedissonAutoConfiguration {
                 .setConnectionMinimumIdleSize(2)
                 .setConnectionPoolSize(16);
         if (password != null && !password.isBlank()) {
-            serverConfig.setPassword(password);
+            config.setPassword(password);
         }
         return Redisson.create(config);
     }
