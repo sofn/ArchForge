@@ -19,7 +19,7 @@ val errorproneToolVersion = "2.53.0"
 
 // Checkstyle: semantic style gate — runs before `test` and as part of `check`/`build`
 // (division of labor: formatting stays with Spotless, see config/checkstyle/checkstyle.xml)
-val checkstyleToolVersion = "10.26.1"
+val checkstyleToolVersion = "14.5.0"
 // SpotBugs: bytecode-level bug patterns; engine 4.10.x (Java 25 classes)
 val spotbugsToolVersion = "4.10.5"
 
