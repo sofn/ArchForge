@@ -71,6 +71,6 @@ public abstract class BaseDomainEntity<ID> implements Serializable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.id);
+        return Objects.hashCode(this.id);
     }
 }

@@ -3,28 +3,28 @@ plugins {
     // 插件 classloader，否则两侧插件 classpath 不同时 GraalVMReachabilityMetadataService 报
     // "loaded with different classloader"（Gradle 官方建议的修法）。
     id("org.graalvm.buildtools.native") apply false
-    id("org.sonarqube") version "7.3.0.8198"
+    id("org.sonarqube") version "7.6.0.18749"
     id("com.diffplug.spotless") version "6.13.0" apply false
-    id("net.ltgt.errorprone") version "5.1.1" apply false
-    id("com.github.spotbugs") version "6.5.11" apply false
+    id("net.ltgt.errorprone") version "5.2.0" apply false
+    id("com.github.spotbugs") version "6.5.15" apply false
     id("org.owasp.dependencycheck") version "13.0.0" apply false
-    id("de.thetaphi.forbiddenapis") version "3.10" apply false
+    id("de.thetaphi.forbiddenapis") version "3.11" apply false
     jacoco
     idea
 }
 
 // ---- Static analysis toolchain ----
 // Error Prone: bug detection inside javac — runs on EVERY compile automatically.
-val errorproneToolVersion = "2.50.0"
+val errorproneToolVersion = "2.53.0"
 
 // Checkstyle: semantic style gate — runs before `test` and as part of `check`/`build`
 // (division of labor: formatting stays with Spotless, see config/checkstyle/checkstyle.xml)
 val checkstyleToolVersion = "10.26.1"
 // SpotBugs: bytecode-level bug patterns; engine 4.10.x (Java 25 classes)
-val spotbugsToolVersion = "4.10.4"
+val spotbugsToolVersion = "4.10.5"
 
 // JaCoCo 0.8.15+: 官方支持 Java 25/26 class 文件
-val jacocoToolVersion = "0.8.15"
+val jacocoToolVersion = "0.8.16"
 
 group = "com.lesofn.archforge"
 version = property("archforgeVersion") as String
@@ -188,7 +188,7 @@ subprojects {
         dependencies {
             "errorprone"("com.google.errorprone:error_prone_core:$errorproneToolVersion")
             // NullAway: null-safety analysis on top of Error Prone (jspecify @NullMarked base)
-            "errorprone"("com.uber.nullaway:nullaway:0.14.1")
+            "errorprone"("com.uber.nullaway:nullaway:0.14.4")
         }
         // 5.x DSL: the options extension lives on CompileOptions (options.errorprone { … })
         tasks.withType<JavaCompile>().configureEach {

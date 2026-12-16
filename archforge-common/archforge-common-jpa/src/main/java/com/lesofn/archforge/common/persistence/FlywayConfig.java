@@ -1,6 +1,7 @@
 package com.lesofn.archforge.common.persistence;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import javax.sql.DataSource;
@@ -80,7 +81,7 @@ public class FlywayConfig {
                     .dataSource(dataSource)
                     .baselineOnMigrate(properties.isBaselineOnMigrate())
                     .baselineVersion(properties.getBaselineVersion())
-                    .encoding(properties.getEncoding())
+                    .encoding(Charset.forName(properties.getEncoding()))
                     .validateOnMigrate(properties.isValidateOnMigrate())
                     .outOfOrder(properties.isOutOfOrder());
             if (properties.getDefaultSchema() != null) {
