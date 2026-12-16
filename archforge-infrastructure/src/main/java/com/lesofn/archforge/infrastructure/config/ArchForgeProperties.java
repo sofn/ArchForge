@@ -96,6 +96,9 @@ public class ArchForgeProperties {
 
         /** 自动刷新时间（分钟） */
         private int autoRefreshTime = 20;
+
+        /** Lifetime of a C-end refresh token in seconds; it has to outlive the access token to be of any use. */
+        private long refreshTimeout = 30L * 24 * 60 * 60;
     }
 
     @Setter
