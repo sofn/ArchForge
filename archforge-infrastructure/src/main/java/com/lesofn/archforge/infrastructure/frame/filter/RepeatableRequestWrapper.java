@@ -16,9 +16,14 @@ public class RepeatableRequestWrapper extends HttpServletRequestWrapper {
     private final byte[] body;
 
     public RepeatableRequestWrapper(HttpServletRequest request) throws IOException {
+        this(request, StreamUtils.copyToByteArray(request.getInputStream()));
+    }
+
+    /** For a body the caller has already read (and bounded). */
+    public RepeatableRequestWrapper(HttpServletRequest request, byte[] body) throws IOException {
         super(request);
         request.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        body = StreamUtils.copyToByteArray(request.getInputStream());
+        this.body = body;
     }
 
     @Override

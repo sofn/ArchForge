@@ -55,7 +55,7 @@ public class FilterConfigFactory implements WebMvcConfigurer {
     @Bean
     public FilterRegistrationBean<Filter> repeatableFilterChain() {
         FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(new RepeatableFilter());
+        registration.setFilter(new RepeatableFilter(properties.getSecurity().getMaxJsonBodyBytes()));
         registration.addUrlPatterns("/*");
         registration.setName("repeatableFilter");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
