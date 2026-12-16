@@ -4,7 +4,7 @@ Each behaviour task: failing test first, then the fix, then the module floor. On
 
 | # | Task | Files | Verify | Status |
 |---|------|-------|--------|--------|
-| T1 | 10 — username from any valid e-mail | `WebAuthController.generateUsername`; `WebAuthControllerTest` (`john+test@x.com`, `a@x.com`) | `./gradlew :archforge-server-web:test` | pending |
+| T1 | 10 — username from any valid e-mail | `WebAuthController.generateUsername`; `WebAuthControllerTest` (`john+test@x.com`, `a@x.com`) | `./gradlew :archforge-server-web:test` | in_progress |
 | T2 | 16 — no e-mail oracle | `WebAuthController.forgotPassword`, `sendVerificationCode`; `WebAuthControllerTest` | same | pending |
 | T3 | 11 — refresh-token lifetime, atomic use, stored per user | `WebRefreshTokenService`, `ArchForgeProperties.Token`; `WebRefreshTokenServiceTest` | same | pending |
 | T4 | 9 — password change revokes sessions; one password rule | `WebAuthController`, `WebUserController`, `WebChangePasswordRequest`, `AdminUserServiceImpl.resetPassword`; integration test "old token is 401 after reset" | `:archforge-server-web:test :archforge-server-admin:test` | pending |

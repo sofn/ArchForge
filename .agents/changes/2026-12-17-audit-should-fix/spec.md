@@ -1,6 +1,6 @@
 # Spec: fix the should-fix findings (9–20) of the 2026-12-16 audit
 
-Date: 2026-12-16 · Status: draft (awaiting owner approval)
+Date: 2026-12-16 · Status: approved 2026-12-16
 
 ## Background & Goals
 
@@ -74,13 +74,13 @@ should-fix findings 9–20 of `../codeplans/ArchForge/report/2026-12-16-code-aud
 
 ## Open Questions
 
-- [ ] **12** — A: remove the class-level `@SaCheckRole("ADMIN")` so method permissions and data scope decide
+- [x] **12** → owner chose **A** (remove the gate). Options were — A: remove the class-level `@SaCheckRole("ADMIN")` so method permissions and data scope decide
   (with the coverage test first); B: leave the gate, only write it down as intended. → owner
-- [ ] **15** — A: bound it (20 sessions per user, 100 messages per session, oldest dropped) and stay in memory;
+- [x] **15** → owner chose **B** (bound it and store in Redis). Options were — A: bound it (20 sessions per user, 100 messages per session, oldest dropped) and stay in memory;
   B: move sessions to Redis as well (works across instances and restarts). → owner
-- [ ] **17** — A: `ENV TZ=Asia/Shanghai` in the four Dockerfiles and the compose files; B: a configured
+- [x] **17** → owner chose **A** (`TZ` in the images). Options were — A: `ENV TZ=Asia/Shanghai` in the four Dockerfiles and the compose files; B: a configured
   `arch-forge.time-zone` used by the code instead of the system zone (larger: ~60 call sites). → owner
-- [ ] Push straight to `main`, as before. → owner
+- [x] Push straight to `main` → owner: yes
 
 ## HARD-GATE Confirmations
 
