@@ -103,6 +103,23 @@ class VerificationCodeServiceTest {
         verify(redisTemplate, never()).delete(anyString());
     }
 
+    /** Six digits are guessable; without a limit the code falls within its five minutes. */
+    @Test
+    void verifyKillsTheCodeOnTheFifthWrongGuess() {
+        String codeKey = "verification:code:register:" + EMAIL;
+        when(valueOps.get(codeKey)).thenReturn("123456");
+        when(valueOps.increment("verification:attempts:register:" + EMAIL)).thenReturn(1L, 2L, 3L, 4L, 5L);
+
+        for (int guess = 1; guess <= 4; guess++) {
+            assertThrows(WebAuthException.class,
+                    () -> service.verify(EMAIL, "000000", VerificationCodePurpose.REGISTER));
+        }
+        verify(redisTemplate, never()).delete(codeKey);
+
+        assertThrows(WebAuthException.class, () -> service.verify(EMAIL, "000000", VerificationCodePurpose.REGISTER));
+        verify(redisTemplate).delete(codeKey);
+    }
+
     @Test
     void verifyRejectsUnknownCode() {
         when(valueOps.get("verification:code:register:" + EMAIL)).thenReturn(null);

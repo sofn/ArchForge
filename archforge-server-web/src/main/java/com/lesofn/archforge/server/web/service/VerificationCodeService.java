@@ -25,6 +25,8 @@ public class VerificationCodeService {
 
     private static final String CODE_KEY_PREFIX = "verification:code:";
     private static final String LOCK_KEY_PREFIX = "verification:send:lock:";
+    private static final String ATTEMPTS_KEY_PREFIX = "verification:attempts:";
+    private static final int MAX_WRONG_GUESSES = 5;
     private static final String DAILY_COUNT_KEY_PREFIX = "verification:send:daily:";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -65,6 +67,7 @@ public class VerificationCodeService {
         int resendSeconds = archForgeConfig.getVerificationCode().getResendSeconds();
 
         redisTemplate.opsForValue().set(codeKey, code, Duration.ofSeconds(expireSeconds));
+        redisTemplate.delete(attemptsKey(email, purpose));
         redisTemplate.opsForValue().set(lockKey, "1", Duration.ofSeconds(resendSeconds));
 
         if (dailyMax > 0) {
@@ -99,10 +102,22 @@ public class VerificationCodeService {
         if (storedCode == null) {
             throw new WebAuthException(WebAuthErrorCode.VERIFICATION_CODE_INVALID);
         }
+        String attemptsKey = attemptsKey(email, purpose);
         if (!storedCode.equalsIgnoreCase(code)) {
+            // six digits are guessable: the fifth wrong guess kills the code
+            Long wrongGuesses = redisTemplate.opsForValue().increment(attemptsKey);
+            if (wrongGuesses != null && wrongGuesses == 1L) {
+                redisTemplate.expire(attemptsKey, Duration.ofSeconds(archForgeConfig.getVerificationCode()
+                        .getExpireSeconds()));
+            }
+            if (wrongGuesses != null && wrongGuesses >= MAX_WRONG_GUESSES) {
+                redisTemplate.delete(codeKey);
+                redisTemplate.delete(attemptsKey);
+            }
             throw new WebAuthException(WebAuthErrorCode.VERIFICATION_CODE_INVALID);
         }
         redisTemplate.delete(codeKey);
+        redisTemplate.delete(attemptsKey);
         return true;
     }
 
@@ -113,6 +128,10 @@ public class VerificationCodeService {
 
     private String codeKey(String email, VerificationCodePurpose purpose) {
         return CODE_KEY_PREFIX + purpose.name().toLowerCase(Locale.ROOT) + ":" + email;
+    }
+
+    private String attemptsKey(String email, VerificationCodePurpose purpose) {
+        return ATTEMPTS_KEY_PREFIX + purpose.name().toLowerCase(Locale.ROOT) + ":" + email;
     }
 
     private String lockKey(String email, VerificationCodePurpose purpose) {

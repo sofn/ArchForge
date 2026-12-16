@@ -104,6 +104,7 @@ public class WebAuthController {
     }
 
     @PostMapping("/verification-code/send")
+    @RateLimit(key = "web-verification-code", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
     public Boolean sendVerificationCode(@RequestBody @Valid WebSendVerificationCodeRequest request) {
         VerificationCodePurpose purpose = parsePurpose(request.getPurpose());
         if (purpose == VerificationCodePurpose.REGISTER && sysUserService.existsByEmail(request.getEmail())) {
@@ -116,6 +117,7 @@ public class WebAuthController {
     }
 
     @PostMapping("/register")
+    @RateLimit(key = "web-register", time = 60, maxCount = 10, limitType = RateLimit.LimitType.IP)
     public WebLoginResponse register(@RequestBody @Valid WebRegisterRequest request) {
         if (!archForgeConfig.getRegister().isEnabled()) {
             throw new WebAuthException(WebAuthErrorCode.REGISTER_DISABLED);
@@ -141,6 +143,7 @@ public class WebAuthController {
     }
 
     @PostMapping("/forgot-password")
+    @RateLimit(key = "web-forgot-password", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
     public Boolean forgotPassword(@RequestBody @Valid WebSendVerificationCodeRequest request) {
         if (!sysUserService.existsByEmail(request.getEmail())) {
             throw new WebAuthException(WebAuthErrorCode.EMAIL_NOT_REGISTERED);
@@ -149,6 +152,7 @@ public class WebAuthController {
     }
 
     @PostMapping("/reset-password")
+    @RateLimit(key = "web-reset-password", time = 60, maxCount = 10, limitType = RateLimit.LimitType.IP)
     public Boolean resetPassword(@RequestBody @Valid WebResetPasswordRequest request) {
         validatePassword(request.getNewPassword(), request.getConfirmPassword());
         verificationCodeService.verify(request.getEmail(), request.getCode(), VerificationCodePurpose.RESET_PASSWORD);
