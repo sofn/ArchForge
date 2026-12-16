@@ -91,8 +91,8 @@ public class MetaTableDataImporter {
     private ImportResponse importCsv(String tableCode, byte[] payload, Long currentUid) {
         ImportContext ctx = newContext(tableCode, currentUid);
         try (InputStreamReader reader = new InputStreamReader(new ByteArrayInputStream(payload), StandardCharsets.UTF_8);
-                CSVParser parser = new CSVParser(reader, CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true)
-                        .build())) {
+                CSVParser parser = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).get().parse(
+                        reader)) {
             Map<String, MetaColumn> headerToColumn = buildHeaderMapping(ctx.columns, parser.getHeaderNames());
             int rowNum = 1;
             for (CSVRecord record : parser) {

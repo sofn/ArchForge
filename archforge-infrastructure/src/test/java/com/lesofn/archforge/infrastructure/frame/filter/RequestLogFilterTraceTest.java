@@ -45,18 +45,14 @@ class RequestLogFilterTraceTest {
         }
 
         @Override
-        public boolean isStartRequired() {
-            return true;
-        }
+        public boolean isStartRequired() { return true; }
 
         @Override
         public void onEnd(ReadableSpan span) {
         }
 
         @Override
-        public boolean isEndRequired() {
-            return false;
-        }
+        public boolean isEndRequired() { return false; }
     };
 
     @BeforeEach

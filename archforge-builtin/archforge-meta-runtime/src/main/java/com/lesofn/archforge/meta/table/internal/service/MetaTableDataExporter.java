@@ -123,7 +123,7 @@ public class MetaTableDataExporter {
 
         try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
                 CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder().setHeader(headers.toArray(
-                        new String[0])).build())) {
+                        new String[0])).get())) {
             forEachRow(table, columns, row -> {
                 List<String> values = visibleColumns.stream()
                         .map(c -> java.util.Objects.requireNonNullElse(sanitizeCell(validator.formatValue(c, getExportValue(c,

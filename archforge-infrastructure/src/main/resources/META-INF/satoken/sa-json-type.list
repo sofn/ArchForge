@@ -1,0 +1,4 @@
+# sa-token 1.46 only rebuilds whitelisted types from a session stored in Redis.
+com.lesofn.archforge.common.auth.BaseLoginUser
+com.lesofn.archforge.common.auth.RoleInfo
+com.lesofn.archforge.common.auth.LoginInfo
