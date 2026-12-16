@@ -1,8 +1,12 @@
 package com.lesofn.archforge.server.web.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,15 +21,18 @@ import com.lesofn.archforge.cms.testing.ArticleTestBuilder;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.user.api.service.SysFileService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -61,8 +68,7 @@ class WebCmsControllerTest {
         CmsCategory category = new CmsCategory().setName("技术").setSlug("tech");
         category.setId(1L);
         when(categoryService.listVisible()).thenReturn(List.of(category));
-        when(articleService.pagePublished(any(PageRequest.class), eq(1L), isNull()))
-                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 1), 3));
+        when(articleService.countPublishedByCategory()).thenReturn(Map.of(1L, 3L));
 
         mockMvc.perform(get("/web/categories"))
                 .andExpect(status().isOk())
@@ -88,6 +94,43 @@ class WebCmsControllerTest {
                 .andExpect(jsonPath("$.currentPage").value(1))
                 .andExpect(jsonPath("$.list[0].slug").value("hello-world"))
                 .andExpect(jsonPath("$.list[0].categoryName").value("技术"));
+    }
+
+    /** The list is public: without a cap one request reads the whole table. */
+    @Test
+    void pageSizeIsCapped() throws Exception {
+        when(articleService.pagePublished(any(), isNull(), isNull())).thenReturn(new PageImpl<>(List.of()));
+        when(articleService.pageByAuthorId(any(), eq(7L))).thenReturn(new PageImpl<>(List.of()));
+
+        mockMvc.perform(get("/web/articles").param("pageSize", "100000")).andExpect(status().isOk());
+        mockMvc.perform(get("/web/user/articles").param("pageSize", "100000")).andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(articleService).pagePublished(pageable.capture(), isNull(), isNull());
+        verify(articleService).pageByAuthorId(pageable.capture(), eq(7L));
+        pageable.getAllValues().forEach(p -> assertEquals(100, p.getPageSize()));
+    }
+
+    /** One query per article for its category and one for its cover made the list slower with every row. */
+    @Test
+    void aPageLooksUpItsCategoriesAndCoversOnce() throws Exception {
+        CmsArticle first = ArticleTestBuilder.anArticle().withSlug("one").published().build();
+        CmsArticle second = ArticleTestBuilder.anArticle().withSlug("two").published().build();
+        first.setCoverImageFileId(11L);
+        second.setCoverImageFileId(12L);
+        when(articleService.pagePublished(any(), isNull(), isNull())).thenReturn(new PageImpl<>(List.of(first, second)));
+        when(categoryService.findById(first.getCategoryId()))
+                .thenReturn(Optional.of(new CmsCategory().setName("技术").setSlug("tech")));
+        when(sysFileService.existingIds(Set.of(11L, 12L))).thenReturn(Set.of(11L));
+
+        mockMvc.perform(get("/web/articles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.list[0].coverImageUrl").value(org.hamcrest.Matchers.endsWith("/web/file/11")))
+                .andExpect(jsonPath("$.list[1].coverImageUrl").value(""))
+                .andExpect(jsonPath("$.list[1].categoryName").value("技术"));
+
+        verify(categoryService, times(1)).findById(first.getCategoryId());
+        verify(sysFileService, never()).findById(any());
     }
 
     @Test

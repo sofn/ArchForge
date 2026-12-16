@@ -129,7 +129,7 @@ public class FileController {
         String storageType = params.getStorageType() != null ? params.getStorageType() : "";
 
         Pageable pageable = PageRequest.of(
-                Math.max(0, currentPage - 1), pageSize, Sort.by(Sort.Direction.DESC, "createTime"));
+                Math.max(0, currentPage - 1), Math.clamp(pageSize, 1, 100), Sort.by(Sort.Direction.DESC, "createTime"));
 
         Page<SysFile> page = fileService.findFiles(originalName, storageType, pageable);
         List<FileResponse> list = new ArrayList<>();

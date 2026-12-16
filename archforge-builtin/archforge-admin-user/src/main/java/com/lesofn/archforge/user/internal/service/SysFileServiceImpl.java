@@ -7,6 +7,9 @@ import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,6 +31,12 @@ public class SysFileServiceImpl implements SysFileService {
     @Transactional
     public SysFile create(SysFile sysFile) {
         return fileRepository.save(sysFile);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> existingIds(Collection<Long> ids) {
+        return fileRepository.findAllById(ids).stream().map(SysFile::getFileId).collect(Collectors.toSet());
     }
 
     @Override

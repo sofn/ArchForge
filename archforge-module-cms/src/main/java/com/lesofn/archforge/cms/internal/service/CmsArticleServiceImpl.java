@@ -9,7 +9,9 @@ import com.lesofn.archforge.cms.api.errors.CmsException;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import java.time.ZoneId;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -67,6 +69,12 @@ public class CmsArticleServiceImpl implements CmsArticleService {
                         cb.equal(root.get("deleted"), false),
                         cb.equal(root.get("authorId"), authorId)),
                 pageable);
+    }
+
+    @Override
+    public Map<Long, Long> countPublishedByCategory() {
+        return articleRepository.countByCategory(CmsArticleStatus.PUBLISHED).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
     }
 
     @Override

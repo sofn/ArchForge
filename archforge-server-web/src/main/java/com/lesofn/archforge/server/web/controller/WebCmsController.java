@@ -16,6 +16,10 @@ import com.lesofn.archforge.user.api.domain.SysFile;
 import com.lesofn.archforge.user.api.service.SysFileService;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Set;
+import java.util.Objects;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -43,18 +47,19 @@ public class WebCmsController {
     private final CmsArticleService articleService;
     private final SysFileService sysFileService;
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     @Value("${arch-forge.web.public-url:http://localhost:8081}")
     private String webPublicUrl;
 
     @GetMapping("/categories")
     public List<WebCategoryResponse> getCategories() {
         List<CmsCategory> categories = categoryService.listVisible();
-        return categories.stream().map(c -> {
-            long count = articleService.pagePublished(
-                    PageRequest.of(0, 1, Sort.by("publishTime").descending()),
-                    c.getId(), null).getTotalElements();
-            return new WebCategoryResponse(c.getId(), c.getName(), c.getSlug(), c.getSortOrder(), count);
-        }).collect(Collectors.toList());
+        Map<Long, Long> counts = articleService.countPublishedByCategory();
+        return categories.stream()
+                .map(c -> new WebCategoryResponse(c.getId(), c.getName(), c.getSlug(), c.getSortOrder(), counts
+                        .getOrDefault(c.getId(), 0L)))
+                .collect(Collectors.toList());
     }
 
     @GetMapping("/articles")
@@ -65,12 +70,10 @@ public class WebCmsController {
             @RequestParam(required = false) String keyword) {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(currentPage - 1, 0),
-                Math.max(pageSize, 1),
+                Math.clamp(pageSize, 1, MAX_PAGE_SIZE),
                 Sort.by("publishTime").descending());
         Page<CmsArticle> page = articleService.pagePublished(pageRequest, categoryId, keyword);
-        List<WebArticleSummaryResponse> list = page.getContent().stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
+        List<WebArticleSummaryResponse> list = toSummaryResponses(page.getContent());
         return new WebPageResponse<>(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
@@ -112,21 +115,28 @@ public class WebCmsController {
         Long authorId = java.util.Objects.requireNonNull(LoginContext.getWebUserId());
         PageRequest pageRequest = PageRequest.of(
                 Math.max(currentPage - 1, 0),
-                Math.max(pageSize, 1),
+                Math.clamp(pageSize, 1, MAX_PAGE_SIZE),
                 Sort.by("createTime").descending());
         Page<CmsArticle> page = articleService.pageByAuthorId(pageRequest, authorId);
-        List<WebArticleSummaryResponse> list = page.getContent().stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
+        List<WebArticleSummaryResponse> list = toSummaryResponses(page.getContent());
         return new WebPageResponse<>(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
-    private WebArticleSummaryResponse toSummaryResponse(CmsArticle article) {
-        String coverUrl = buildFileUrl(article.getCoverImageFileId());
-        String categoryName = categoryService.findById(article.getCategoryId())
-                .map(CmsCategory::getName).orElse("");
-        return new WebArticleSummaryResponse(article.getId(), article.getTitle(), article.getSlug(), article
-                .getSummary(), article.getCoverImageFileId(), coverUrl, categoryName, article.getPublishTime());
+    /** One lookup per distinct category and one for all covers — not one of each per article. */
+    private List<WebArticleSummaryResponse> toSummaryResponses(List<CmsArticle> articles) {
+        Set<Long> covers = sysFileService.existingIds(articles.stream()
+                .map(CmsArticle::getCoverImageFileId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        Map<Long, String> categoryNames = new HashMap<>();
+        return articles.stream().map(article -> {
+            Long coverId = article.getCoverImageFileId();
+            String coverUrl = coverId != null && covers.contains(coverId) ? webPublicUrl + "/web/file/" + coverId : "";
+            String categoryName = categoryNames.computeIfAbsent(article.getCategoryId(), id -> categoryService
+                    .findById(id).map(CmsCategory::getName).orElse(""));
+            return new WebArticleSummaryResponse(article.getId(), article.getTitle(), article.getSlug(), article
+                    .getSummary(), coverId, coverUrl, categoryName, article.getPublishTime());
+        }).collect(Collectors.toList());
     }
 
     private WebArticleDetailResponse toDetailResponse(CmsArticle article, @Nullable CmsCategory category) {
