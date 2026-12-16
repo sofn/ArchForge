@@ -2669,8 +2669,7 @@ components:
           minLength: 1
           type: "string"
         newPassword:
-          maxLength: 2147483647
-          minLength: 6
+          minLength: 1
           type: "string"
         oldPassword:
           minLength: 1
