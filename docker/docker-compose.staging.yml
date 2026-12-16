@@ -38,6 +38,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: staging
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      TZ: ${TZ:-Asia/Shanghai}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS}
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
@@ -73,6 +74,7 @@ services:
       SAMPLING_PROBABILITY: "0.1"
       SPRING_PROFILES_ACTIVE: staging
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      TZ: ${TZ:-Asia/Shanghai}
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
       DB_MASTER_URL: jdbc:postgresql://postgres:5432/archforge

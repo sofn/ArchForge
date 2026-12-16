@@ -23,5 +23,7 @@ ENV JAVA_OPTS="-XX:+UseZGC \
     --enable-native-access=ALL-UNNAMED \
     -Djava.security.egd=file:/dev/./urandom"
 ENV SPRING_PROFILES_ACTIVE="prod"
+# the code takes "now" in the system zone; a container is UTC unless told otherwise
+ENV TZ=Asia/Shanghai
 
 ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS} -jar app.jar"]

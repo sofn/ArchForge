@@ -47,4 +47,6 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
     && curl -fsS http://localhost:80/ >/dev/null \
     || exit 1
 
+# the code takes "now" in the system zone; a container is UTC unless told otherwise
+ENV TZ=Asia/Shanghai
 ENTRYPOINT ["/init"]

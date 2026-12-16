@@ -98,7 +98,7 @@ tasks.withType<Test> {
 // there is served a cached (green) test result instead of re-running the check.
 tasks.named<Test>("test") {
     inputs.files(
-        fileTree("${rootDir}/docker") { include("*.yml") },
+        fileTree("${rootDir}/docker") { include("*.yml", "**/Dockerfile") },
         fileTree("${rootDir}/scripts") { include("**/*.sh") },
         fileTree("${rootDir}/archforge-server-web/src/main/resources") { include("application*.yaml") },
         file("${rootDir}/repos.yaml"),

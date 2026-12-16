@@ -52,6 +52,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1}
+      TZ: ${TZ:-Asia/Shanghai}
       REDIS_HOST: redis
       DB_MASTER_URL: jdbc:postgresql://postgres:5432/archforge
       DB_USERNAME: ${DB_USERNAME:-archforge}

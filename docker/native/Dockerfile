@@ -24,5 +24,7 @@ COPY --from=build /workspace/archforge-server-admin/build/native/nativeCompile/a
 
 EXPOSE 8080
 ENV SPRING_PROFILES_ACTIVE="prod"
+# the code takes "now" in the system zone; a container is UTC unless told otherwise
+ENV TZ=Asia/Shanghai
 
 ENTRYPOINT ["./app"]
