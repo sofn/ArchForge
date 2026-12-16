@@ -80,7 +80,7 @@ public class VerificationCodeService {
 
         try {
             mailSender.sendVerificationCode(email, code, purpose);
-            log.info("Verification code sent, email={}, purpose={}, code={}", email, purpose, code);
+            log.info("Verification code sent, email={}, purpose={}", email, purpose);
             return true;
         } catch (Exception e) {
             log.error("Failed to send verification code, email={}, purpose={}", email, purpose, e);
