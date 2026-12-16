@@ -196,9 +196,13 @@ public class WebAuthController {
         return user;
     }
 
-    private String generateUsername(String email) {
+    String generateUsername(String email) {
         int atIndex = email.indexOf('@');
-        String base = atIndex > 0 ? email.substring(0, atIndex) : email;
+        // the local part may hold characters a username may not ("+"), or be a single letter
+        String base = (atIndex > 0 ? email.substring(0, atIndex) : email).replaceAll("[^a-zA-Z0-9_.-]", "_");
+        if (base.length() < 2) {
+            base = base + "_";
+        }
         if (base.length() > USERNAME_MAX_LENGTH) {
             base = base.substring(0, USERNAME_MAX_LENGTH);
         }

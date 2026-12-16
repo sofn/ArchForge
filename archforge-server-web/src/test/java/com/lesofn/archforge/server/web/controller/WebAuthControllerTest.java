@@ -86,6 +86,14 @@ class WebAuthControllerTest {
         assertEquals(GENERIC_FAILURE, ex.getMessage());
     }
 
+    /** "+" and one-letter local parts are valid e-mail, but not valid usernames — registration answered 500. */
+    @Test
+    void usernameIsBuiltFromAnyValidEmail() {
+        assertEquals("john_test", controller.generateUsername("john+test@example.com"));
+        assertEquals("a_", controller.generateUsername("a@example.com"));
+        assertEquals("plain.name", controller.generateUsername("plain.name@example.com"));
+    }
+
     @Test
     void unknownUserUsesGenericMessage() {
         when(sysUserService.findByUsername("ghost")).thenReturn(Optional.empty());
