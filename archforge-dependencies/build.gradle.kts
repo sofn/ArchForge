@@ -32,13 +32,13 @@ dependencies {
 
         // 数据库相关
         api("com.baomidou:dynamic-datasource-spring-boot4-starter:4.5.0")
-        api("org.postgresql:postgresql:42.7.11")
+        api("org.postgresql:postgresql:42.7.14")
         
         // 常用工具类
         api("com.google.guava:guava:33.6.0-jre")
         api("commons-io:commons-io:2.22.0")
-        api("org.apache.commons:commons-lang3:3.20.0")
-        api("commons-codec:commons-codec:1.22.0")
+        api("org.apache.commons:commons-lang3:3.21.0")
+        api("commons-codec:commons-codec:1.22.1")
         api("org.apache.commons:commons-collections4:4.5.0")
         
         // Web相关
@@ -57,16 +57,16 @@ dependencies {
 api("org.lionsoul:ip2region:3.3.7")
         // User-Agent 解析：yauaa（维护中），替代已停更的 eu.bitwalker UserAgentUtils
         api("nl.basjes.parse.useragent:yauaa:8.1.1")
-        api("org.jspecify:jspecify:1.0.0")
+        api("org.jspecify:jspecify:1.0.1")
         
         // Lombok and SLF4J (versions managed by Spring Boot BOM)
-        api("org.projectlombok:lombok:1.18.46")
-        api("org.slf4j:slf4j-api:2.0.18")
-        api("org.slf4j:slf4j-simple:2.0.18")
+        api("org.projectlombok:lombok:1.18.48")
+        api("org.slf4j:slf4j-api:2.0.20")
+        api("org.slf4j:slf4j-simple:2.0.20")
         
         // 测试相关 (JUnit 6.x for Spring Boot 4)
-        api("org.junit.jupiter:junit-jupiter-api:6.0.3")
-        api("org.junit.jupiter:junit-jupiter-engine:6.0.3")
+        api("org.junit.jupiter:junit-jupiter-api:6.1.3")
+        api("org.junit.jupiter:junit-jupiter-engine:6.1.3")
         // Testcontainers
         api("org.testcontainers:testcontainers:2.0.5")
         api("org.testcontainers:testcontainers-junit-jupiter:2.0.5")
@@ -74,7 +74,7 @@ api("org.lionsoul:ip2region:3.3.7")
         // Spock 2.4 with Groovy 5.0
         api("org.spockframework:spock-core:2.4-groovy-5.0")
         api("org.spockframework:spock-spring:2.4-groovy-5.0")
-        api("org.apache.groovy:groovy:5.0.6")
+        api("org.apache.groovy:groovy:5.1.3")
 
         // Kaptcha 验证码
         api("com.github.penggle:kaptcha:2.3.2")
@@ -82,19 +82,19 @@ api("org.lionsoul:ip2region:3.3.7")
         // MapStruct
         api("org.mapstruct:mapstruct:1.6.3")
         api("org.mapstruct:mapstruct-processor:1.6.3")
-        // Hibernate Static Metamodel Generator——与 Spring Boot 4.1 BOM 的 Hibernate 7.4.x 对齐
-        api("org.hibernate.orm:hibernate-processor:7.4.1.Final")
+        // Hibernate Static Metamodel Generator——与 Spring Boot 4.2 BOM 的 Hibernate 7.4.x 对齐
+        api("org.hibernate.orm:hibernate-processor:7.4.15.Final")
         api("org.apache.commons:commons-csv:1.10.0")
 
-        // Micrometer + OpenTelemetry (versions aligned with Spring Boot 4.1.0 BOM)
-        api("io.micrometer:micrometer-tracing:1.6.6")
-        api("io.micrometer:micrometer-tracing-bridge-otel:1.7.0")
-        api("io.micrometer:micrometer-registry-prometheus:1.14.4")
-        api("io.opentelemetry:opentelemetry-exporter-otlp:1.62.0")
+        // Micrometer + OpenTelemetry (versions aligned with Spring Boot 4.2.0 BOM)
+        api("io.micrometer:micrometer-tracing:1.8.0")
+        api("io.micrometer:micrometer-tracing-bridge-otel:1.8.0")
+        api("io.micrometer:micrometer-registry-prometheus:1.18.0")
+        api("io.opentelemetry:opentelemetry-exporter-otlp:1.68.0")
 
-        // Flyway (versions aligned with Spring Boot 4.1.0 BOM)
-        api("org.flywaydb:flyway-core:12.4.0")
-        api("org.flywaydb:flyway-database-postgresql:12.4.0")
+        // Flyway (versions aligned with Spring Boot 4.2.0 BOM)
+        api("org.flywaydb:flyway-core:12.11.0")
+        api("org.flywaydb:flyway-database-postgresql:12.11.0")
 
         // Oshi (系统监控)
         api("com.github.oshi:oshi-core:6.8.1")
@@ -122,7 +122,7 @@ api("org.lionsoul:ip2region:3.3.7")
         api("com.tngtech.archunit:archunit:1.4.2")
 
         // FreeMarker (template engine for code generation)
-        api("org.freemarker:freemarker:2.3.33")
+        api("org.freemarker:freemarker:2.3.35")
 
         // CLI
         api("info.picocli:picocli:4.7.6")

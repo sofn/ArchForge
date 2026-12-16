@@ -5,7 +5,7 @@ plugins {
     id("org.graalvm.buildtools.native")
     // Flyway Gradle 插件：提供 flywayMigrate 任务供 `archforge db init/update` 使用
     //（运行时迁移仍由应用内 FlywayConfig 负责，插件只面向开发期命令行）
-    id("org.flywaydb.flyway") version "12.4.0"
+    id("org.flywaydb.flyway") version "12.11.0"
 }
 
 // Flyway 10+ 把各数据库支持拆成独立 artifact —— Gradle 插件需要在自己的
@@ -13,7 +13,7 @@ plugins {
 // "No Flyway database plugin found to handle jdbc:postgresql://...".
 buildscript {
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:12.4.0")
+        classpath("org.flywaydb:flyway-database-postgresql:12.11.0")
     }
 }
 

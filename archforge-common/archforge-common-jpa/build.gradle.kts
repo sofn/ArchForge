@@ -31,7 +31,7 @@ dependencies {
     api("org.flywaydb:flyway-database-postgresql")
 
     // Hibernate Static Metamodel Generator (类型安全字段引用，替代 QueryDSL Q-classes)
-    // 版本与 Spring Boot 4.1.0 BOM 对齐 (Hibernate 7.4.x)
+    // 版本与 Spring Boot 4.2.0 BOM 对齐 (Hibernate 7.4.x)
     annotationProcessor("org.hibernate.orm:hibernate-processor")
 
     // Lombok
