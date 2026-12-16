@@ -11,7 +11,8 @@ class ChatAiServiceTest {
     void configStatusReportsUnconfiguredWhenApiKeyBlank() {
         ArchForgeProperties properties = new ArchForgeProperties();
         properties.getLlm().setApiKey("");
-        ChatAiService service = new ChatAiService(properties);
+        ChatAiService service = new ChatAiService(properties, org.mockito.Mockito.mock(
+                org.springframework.data.redis.core.StringRedisTemplate.class));
         assertFalse(Boolean.TRUE.equals(service.configStatus().get("configured")));
     }
 

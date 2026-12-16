@@ -9,16 +9,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -30,19 +29,15 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class ChatAiService {
 
-    private static final int MAX_SESSION_USERS = 1000;
+    private static final int MAX_SESSIONS_PER_USER = 20;
+    private static final int MAX_MESSAGES_PER_SESSION = 100;
+    /** Idle sessions expire, so the store cannot grow without bound either. */
+    private static final Duration SESSION_TTL = Duration.ofDays(7);
 
     private final ArchForgeProperties properties;
+    private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper = JsonUtil.getObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-    private final Map<Long, Map<String, List<Map<String, String>>>> sessions = Collections.synchronizedMap(
-            new LinkedHashMap<>(16, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(
-                        Map.Entry<Long, Map<String, List<Map<String, String>>>> eldest) {
-                    return size() > MAX_SESSION_USERS;
-                }
-            });
 
     public Map<String, Object> configStatus() {
         ArchForgeProperties.Llm llm = properties.getLlm();
@@ -54,56 +49,101 @@ public class ChatAiService {
     }
 
     public Map<String, Object> createSession() {
+        return Map.of("id", createSession(LoginContext.getAdminUserId()), "messages", List.of());
+    }
+
+    /** Sessions live in Redis — a restart keeps them and every instance sees them — newest 20 per account. */
+    String createSession(Long userId) {
         String id = UUID.randomUUID().toString();
-        currentUserSessions().put(id, new CopyOnWriteArrayList<>());
-        return Map.of("id", id, "messages", List.of());
+        String indexKey = sessionsKey(userId);
+        // a list keeps the order sessions were created in, whichever instance created them
+        Long count = redisTemplate.opsForList().rightPush(indexKey, id);
+        for (long extra = count == null ? 0 : count - MAX_SESSIONS_PER_USER; extra > 0; extra--) {
+            String oldest = redisTemplate.opsForList().leftPop(indexKey);
+            if (oldest != null) {
+                redisTemplate.delete(messagesKey(userId, oldest));
+            }
+        }
+        redisTemplate.expire(indexKey, SESSION_TTL);
+        return id;
     }
 
     public List<Map<String, Object>> listSessions() {
-        Map<String, List<Map<String, String>>> userSessions = currentUserSessions();
-        synchronized (userSessions) {
-            return userSessions.keySet().stream().map(id -> Map.<String, Object> of("id", id)).toList();
-        }
+        return sessionIds(LoginContext.getAdminUserId()).stream().map(id -> Map.<String, Object> of("id", id)).toList();
+    }
+
+    List<String> sessionIds(Long userId) {
+        List<String> ids = redisTemplate.opsForList().range(sessionsKey(userId), 0, -1);
+        return ids == null ? List.of() : ids;
     }
 
     public List<Map<String, String>> messages(String sessionId) {
-        List<Map<String, String>> history = currentUserSessions().get(sessionId);
-        if (history == null) {
-            throw new ChatAiException(ChatAiErrorCode.CHAT_SESSION_NOT_FOUND);
+        return messages(LoginContext.getAdminUserId(), sessionId);
+    }
+
+    List<Map<String, String>> messages(Long userId, String sessionId) {
+        requireSession(userId, sessionId);
+        List<String> stored = redisTemplate.opsForList().range(messagesKey(userId, sessionId), 0, -1);
+        List<Map<String, String>> history = new ArrayList<>();
+        if (stored != null) {
+            for (String message : stored) {
+                JsonNode node = objectMapper.readTree(message);
+                history.add(Map.of("role", node.path("role").asString(""), "content", node.path("content").asString("")));
+            }
         }
         return history;
     }
 
-    public void deleteSession(String sessionId) {
-        if (currentUserSessions().remove(sessionId) == null) {
+    /** Appends one message and keeps the newest 100 of the session. */
+    void append(Long userId, String sessionId, String role, String content) {
+        requireSession(userId, sessionId);
+        String key = messagesKey(userId, sessionId);
+        redisTemplate.opsForList().rightPush(key, objectMapper.writeValueAsString(Map.of("role", role, "content", content)));
+        redisTemplate.opsForList().trim(key, -MAX_MESSAGES_PER_SESSION, -1);
+        redisTemplate.expire(key, SESSION_TTL);
+        redisTemplate.expire(sessionsKey(userId), SESSION_TTL);
+    }
+
+    /** The session index is per account, so another account's session id is simply not found. */
+    private void requireSession(Long userId, String sessionId) {
+        if (redisTemplate.opsForList().indexOf(sessionsKey(userId), sessionId) == null) {
             throw new ChatAiException(ChatAiErrorCode.CHAT_SESSION_NOT_FOUND);
         }
+    }
+
+    private static String sessionsKey(Long userId) {
+        return "chat:sessions:" + userId;
+    }
+
+    private static String messagesKey(Long userId, String sessionId) {
+        return "chat:messages:" + userId + ":" + sessionId;
+    }
+
+    public void deleteSession(String sessionId) {
+        Long userId = LoginContext.getAdminUserId();
+        Long removed = redisTemplate.opsForList().remove(sessionsKey(userId), 1, sessionId);
+        if (removed == null || removed == 0) {
+            throw new ChatAiException(ChatAiErrorCode.CHAT_SESSION_NOT_FOUND);
+        }
+        redisTemplate.delete(messagesKey(userId, sessionId));
     }
 
     public SseEmitter stream(String sessionId, String content) {
         ArchForgeProperties.Llm llm = LlmClientFactory.requireConfigured(properties.getLlm());
-        List<Map<String, String>> history = currentUserSessions().get(sessionId);
-        if (history == null) {
-            throw new ChatAiException(ChatAiErrorCode.CHAT_SESSION_NOT_FOUND);
-        }
-        history.add(Map.of("role", "user", "content", content));
+        Long userId = LoginContext.getAdminUserId();
+        append(userId, sessionId, "user", content);
+        List<Map<String, String>> history = messages(userId, sessionId);
         SseEmitter emitter = new SseEmitter(120_000L);
-        Thread.ofVirtual().start(() -> complete(emitter, llm, history));
+        // the login context does not travel to the worker thread: it gets the ids
+        Thread.ofVirtual().start(() -> complete(emitter, llm, userId, sessionId, history));
         return emitter;
     }
 
-    private Map<String, List<Map<String, String>>> currentUserSessions() {
-        return userSessions(LoginContext.getAdminUserId());
-    }
-
-    private Map<String, List<Map<String, String>>> userSessions(Long userId) {
-        return sessions.computeIfAbsent(userId, key -> new ConcurrentHashMap<>());
-    }
-
-    private void complete(SseEmitter emitter, ArchForgeProperties.Llm llm, List<Map<String, String>> history) {
+    private void complete(SseEmitter emitter, ArchForgeProperties.Llm llm, Long userId, String sessionId,
+            List<Map<String, String>> history) {
         try {
             String reply = callModel(llm, history);
-            history.add(Map.of("role", "assistant", "content", reply));
+            append(userId, sessionId, "assistant", reply);
             emitter.send(SseEmitter.event().name("delta").data(reply, MediaType.TEXT_PLAIN));
             emitter.send(SseEmitter.event().name("done").data("[DONE]"));
             emitter.complete();
