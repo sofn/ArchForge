@@ -251,11 +251,42 @@ public class IpUtil {
             return false;
         }
         for (String trusted : trustedProxies) {
-            if (ip.equals(trusted) || ip.equals(StringUtils.trimToEmpty(trusted))) {
+            String entry = StringUtils.trimToEmpty(trusted);
+            if (ip.equals(entry) || inCidr(ip, entry)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** {@code 10.0.0.0/8} or {@code fd00::/8}. An entry that does not parse trusts nobody. */
+    private static boolean inCidr(String ip, String cidr) {
+        int slash = cidr.indexOf('/');
+        // literals only: getByName would resolve a host name, and the address may come from a request header
+        if (slash <= 0 || !isIpLiteral(ip) || !isIpLiteral(cidr.substring(0, slash))) {
+            return false;
+        }
+        try {
+            byte[] network = InetAddress.getByName(cidr.substring(0, slash)).getAddress();
+            byte[] address = InetAddress.getByName(ip).getAddress();
+            int prefix = Integer.parseInt(cidr.substring(slash + 1));
+            if (network.length != address.length || prefix < 0 || prefix > network.length * 8) {
+                return false;
+            }
+            for (int bit = 0; bit < prefix; bit++) {
+                int mask = 0x80 >> (bit % 8);
+                if ((network[bit / 8] & mask) != (address[bit / 8] & mask)) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (UnknownHostException | NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static boolean isIpLiteral(String value) {
+        return isValidIpv4(value) || isValidIpv6(value);
     }
 
     /**

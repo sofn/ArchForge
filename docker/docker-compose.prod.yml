@@ -39,6 +39,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
       DB_MASTER_URL: jdbc:postgresql://postgres:5432/archforge
@@ -77,6 +78,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       SAMPLING_PROBABILITY: "0.1"
       SPRING_PROFILES_ACTIVE: prod
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
       DB_MASTER_URL: jdbc:postgresql://postgres:5432/archforge
