@@ -218,6 +218,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         Map<String, MetaColumn> columnMap = columns.stream()
                 .collect(Collectors.toMap(MetaColumn::getColumnCode, c -> c, (a, b) -> a));
         StringBuilder sb = new StringBuilder();
+        int index = 0;
         for (Map.Entry<String, Object> entry : filters.entrySet()) {
             String key = entry.getKey();
             Object value = entry.getValue();
@@ -229,7 +230,8 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
                 continue;
             }
             MetaColumn column = filterPath.column();
-            String paramName = "filter_" + key.replace('.', '_').replace(' ', '_');
+            // never derived from the key: a tab or quote in it would end the parameter name and continue as SQL
+            String paramName = "filter_" + index++;
             String jsonPath = filterPath.jsonPath();
             if (jsonPath != null) {
                 params.addValue(paramName, value.toString());

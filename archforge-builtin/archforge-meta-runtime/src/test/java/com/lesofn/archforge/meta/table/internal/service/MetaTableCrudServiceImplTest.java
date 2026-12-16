@@ -1,6 +1,7 @@
 package com.lesofn.archforge.meta.table.internal.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,7 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterUtils;
 
 /** Regression tests for SQLi-safe JSON filters, sort whitelist and skip-count semantics. */
 class MetaTableCrudServiceImplTest {
@@ -73,6 +76,29 @@ class MetaTableCrudServiceImplTest {
         int end = sql.indexOf("] LIKE :", start);
         String literal = sql.substring(start + "#>> ARRAY[".length(), end);
         assertEquals("'a''', 'b'''", literal);
+    }
+
+    /** The key is caller input: it may shape a string literal, never a parameter name (a tab ends the name). */
+    @Test
+    void filterKeyNeverReachesTheSqlAsAParameterName() {
+        stubTableWithJsonColumn();
+        when(jdbcTemplate.queryForList(anyString(), any(MapSqlParameterSource.class)))
+                .thenReturn(List.of());
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("extra.a", "%");
+        filters.put("extra.a\tOR\t1=1\t--", "%");
+
+        service.list("testtable", new MetaDataQuery(filters, 1, 10, null, null, true));
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<MapSqlParameterSource> params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbcTemplate).queryForList(sql.capture(), params.capture());
+        String jdbcSql = NamedParameterUtils.substituteNamedParameters(sql.getValue(), params.getValue());
+        String outsideLiterals = jdbcSql.replaceAll("'[^']*'", "''");
+        assertFalse(outsideLiterals.contains("1=1"), outsideLiterals);
+        for (String name : params.getValue().getParameterNames()) {
+            assertTrue(name.matches("filter_\\d+|limit|offset"), name);
+        }
     }
 
     @Test
