@@ -48,7 +48,7 @@ ArchForge/
 - **Structured Concurrency**: `StructuredTaskScope` for parallel operations (e.g. ServerMonitorService)
 - **Pattern Matching**: switch expressions with type patterns throughout error handling and JSON utils
 - **MapStruct**: `@Mapper` interfaces for Entity→DTO conversion (under `server-admin/.../mapper/`)
-- **Multi-datasource**: `dynamic-datasource-spring-boot4-starter` with master/slave + `GroupDataSourceProxy` for JPA
+- **Multi-datasource**: `dynamic-datasource-spring-boot4-starter` with master/slave; one `EntityManagerFactory` bound to the routing datasource (`common.persistence.JpaConfig`), `@DS` routes per method — no `GroupDataSourceProxy`
 - **Auth**: sa-token 1.46.0 via `StpAdminUtil` (admin) and `StpWebUtil` (web); `@SaCheckLogin` / `@SaCheckPermission`
 - **File storage**: `FileStorageService` interface with Local and S3 implementations
 - **Problem Details**: RFC 9457 `ProblemDetail` for error responses

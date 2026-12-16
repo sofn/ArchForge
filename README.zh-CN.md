@@ -18,7 +18,7 @@
 
 ## 这是哪个仓库？
 
-本仓库是五仓 ArchForge 的 **后端**：一套代码构建 **两个 Spring Boot 应用** —— 管理端 API（`:8080`，供 [ArchForgeAdmin](https://github.com/sofn/ArchForgeAdmin) 使用）与 C 端 API（`:8081`，供 [ArchForgeWeb](https://github.com/sofn/ArchForgeWeb) 使用）。
+本仓库是四仓 ArchForge 的 **后端**：一套代码构建 **两个 Spring Boot 应用** —— 管理端 API（`:8080`，供 [ArchForgeAdmin](https://github.com/sofn/ArchForgeAdmin) 使用）与 C 端 API（`:8081`，供 [ArchForgeWeb](https://github.com/sofn/ArchForgeWeb) 使用）。
 
 ## ✨ 特性
 
@@ -68,9 +68,9 @@ flowchart TD
     CLI["cli · ./archforge + MCP"]
   end
   subgraph domain["领域模块（限界上下文）"]
-    USER["domain/admin-user<br/>用户 · 角色 · 菜单 · 字典"]
-    BLOG["domain/blog<br/>文章 · 分类"]
-    META["domain/meta-table<br/>低代码表格"]
+    USER["builtin/admin-user<br/>用户 · 角色 · 菜单 · 字典"]
+    BLOG["module-cms<br/>文章 · 分类"]
+    META["builtin/meta-runtime<br/>低代码表格"]
   end
   INFRA["infrastructure<br/>sa-token · redis · 动态数据源 · 安全过滤"]
   subgraph common["公共内核"]

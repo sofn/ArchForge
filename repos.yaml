@@ -27,6 +27,7 @@ repos:
       - archforge-common/archforge-common-jpa
       - archforge-builtin/archforge-admin-user
       - archforge-module-cms
+      - archforge-module-task
       - archforge-builtin/archforge-meta-runtime
       - archforge-builtin/archforge-meta-designer
       - archforge-infrastructure

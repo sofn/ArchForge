@@ -11,7 +11,7 @@
 | **Language** | Java (Azul Zulu) | 25 | Preview features enabled (`--enable-preview`) |
 | **Framework** | Spring Boot | 4.x (currently 4.2.0) | Virtual threads enabled by default |
 | **Build** | Gradle (Kotlin DSL) | 9.x (currently 9.9.3) | Configuration cache supported |
-| **Database** | PostgreSQL | 17 | All environments; Testcontainers in dev |
+| **Database** | PostgreSQL | 17 | All environments; dev connects to `docker/docker-compose.infra.yml`, tests use Testcontainers |
 | **Cache** | Redis | 7 | Lettuce client via Spring Data Redis |
 | **Migrations** | Flyway | 12.x | `flyway-database-postgresql` dialect |
 | **ORM** | Spring Data JPA + Hibernate | (Boot-managed) | `CamelCaseToUnderscores` naming strategy |
@@ -368,7 +368,7 @@ arch-forge:
 
 | Profile | Purpose | Database | Redis | File Storage |
 |---------|---------|----------|-------|-------------|
-| `dev` | Local development | Testcontainers PostgreSQL | Embedded or local | Local filesystem |
+| `dev` | Local development | PostgreSQL from `docker-compose.infra.yml` | Embedded or local | Local filesystem |
 | `test` | CI / staging | Real PostgreSQL | Real Redis | S3-compatible |
 | `prod` | Production | Real PostgreSQL (master/slave) | Real Redis cluster | S3 |
 
@@ -377,7 +377,7 @@ File layout:
 ```
 server-<name>/src/main/resources/
 ├── application.yaml                  # Shared base config (active profile defaults to dev)
-├── application-dev.yaml              # Dev: Testcontainers, DevTools, 100% trace sampling
+├── application-dev.yaml              # Dev: local compose services, DevTools, 100% trace sampling
 ├── application-test.yaml.example     # Template for test environment
 ├── application-prod.yaml.example     # Template for production
 └── log4j2-spring.xml                 # Single file with <SpringProfile> sections
@@ -394,7 +394,7 @@ server-<name>/src/test/resources/
 
 - **Never** store secrets in source control.
 - Use environment variables for sensitive values: `${DB_PASSWORD}`, sa-token secrets, etc.
-- Dev profile may use hardcoded values for local convenience (Testcontainers auto-generates credentials).
+- Dev profile may use hardcoded values for local convenience (`archforge init` writes them to `.env`).
 - Production uses environment injection from orchestrator (Docker Compose, Kubernetes, etc.).
 
 ### 4.4 Datasource Configuration
@@ -420,7 +420,7 @@ spring:
           password: ${DB_PASSWORD}
 ```
 
-- `GroupDataSourceProxy` bridges dynamic-datasource groups with JPA `EntityManagerFactory` instances.
+- One `EntityManagerFactory` is bound to the routing datasource (`common.persistence.JpaConfig`); there is no `GroupDataSourceProxy` and no per-module EMF.
 - Use `@DS("group_name")` for explicit datasource routing when needed.
 
 ### 4.5 Logging

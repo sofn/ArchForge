@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     // testFixtures 源集不继承 implementation, 需显式引入版本平台
-    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}"))
     "testFixturesImplementation"(platform(project(":archforge-dependencies")))
 
     api(project(":archforge-common:archforge-common-jpa"))

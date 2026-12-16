@@ -1,5 +1,5 @@
 plugins {
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot")
     id("org.graalvm.buildtools.native")
 }
 
@@ -90,7 +90,7 @@ tasks.named("collectReachabilityMetadata") {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}"))
     implementation(platform(project(":archforge-dependencies")))
 
     api(project(":archforge-common:archforge-common-base"))
@@ -117,7 +117,7 @@ dependencies {
 
     api("org.springdoc:springdoc-openapi-starter-webmvc-ui")
 
-    developmentOnly("org.springframework.boot:spring-boot-devtools:4.2.0")
+    developmentOnly("org.springframework.boot:spring-boot-devtools:${property("springBootVersion")}")
 
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")

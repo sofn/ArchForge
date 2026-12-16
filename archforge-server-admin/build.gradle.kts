@@ -1,7 +1,7 @@
 import org.flywaydb.gradle.task.FlywayMigrateTask
 
 plugins {
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot")
     id("org.graalvm.buildtools.native")
     // Flyway Gradle 插件：提供 flywayMigrate 任务供 `archforge db init/update` 使用
     //（运行时迁移仍由应用内 FlywayConfig 负责，插件只面向开发期命令行）
@@ -102,6 +102,12 @@ tasks.named<Test>("test") {
         fileTree("${rootDir}/scripts") { include("**/*.sh") },
         fileTree("${rootDir}/archforge-server-web/src/main/resources") { include("application*.yaml") },
         file("${rootDir}/repos.yaml"),
+        // SpringBootVersionSingleSourceTest
+        file("${rootDir}/gradle.properties"),
+        fileTree(rootDir) {
+            include("*.gradle.kts", "archforge-*/**/*.gradle.kts")
+            exclude("**/build/**")
+        },
     ).withPropertyName("deploymentArtifacts").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
@@ -152,7 +158,7 @@ graalvmNative {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     // 引入 Spring Boot dependencies BOM
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}"))
     // 引入项目统一版本管理平台
     implementation(platform(project(":archforge-dependencies")))
     
@@ -196,7 +202,7 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
     
     // Spring Boot DevTools - 开发环境自动重启和热部署
-    developmentOnly("org.springframework.boot:spring-boot-devtools:4.2.0")
+    developmentOnly("org.springframework.boot:spring-boot-devtools:${property("springBootVersion")}")
     
     // Lombok注解处理器
     annotationProcessor("org.projectlombok:lombok")

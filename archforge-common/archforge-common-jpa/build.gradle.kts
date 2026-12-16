@@ -7,7 +7,7 @@ dependencies {
     api(project(":archforge-common:archforge-common-base"))
 
     // testFixtures 源集不继承 implementation，需显式引入版本平台
-    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}"))
     "testFixturesImplementation"(platform(project(":archforge-dependencies")))
     // 集成测试容器基座（testsupport.AbstractIntegrationTest），server-admin / server-web 共用。
     // testFixturesApi 才能把类型传递给消费方；testFixtures 变体不进入生产 jar。
@@ -31,7 +31,7 @@ dependencies {
     api("org.flywaydb:flyway-database-postgresql")
 
     // Hibernate Static Metamodel Generator (类型安全字段引用，替代 QueryDSL Q-classes)
-    // 版本与 Spring Boot 4.2.0 BOM 对齐 (Hibernate 7.4.x)
+    // 版本与 Spring Boot BOM 对齐 (Hibernate 7.4.x)
     annotationProcessor("org.hibernate.orm:hibernate-processor")
 
     // Lombok

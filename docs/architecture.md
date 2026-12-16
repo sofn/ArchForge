@@ -91,7 +91,7 @@ Realms are separate. An admin token is not a C-end token.
 | [specs/api-response.md](specs/api-response.md) | Dual response format: admin envelope vs web ProblemDetail |
 | [specs/api-path.md](specs/api-path.md) | `/admin/*` and `/web/*`; leftover `/system/dict` |
 | [specs/security.md](specs/security.md) | sa-token, permission, rate limit, XSS, CORS, secrets |
-| [specs/naming.md](specs/naming.md) | `Sys*` vs domain services; `sys_` / `blog_` tables |
+| [specs/naming.md](specs/naming.md) | `Sys*` vs domain services; `sys_` / `cms_` tables |
 | [specs/enum-sync.md](specs/enum-sync.md) | Backend enum → `enums.yaml` → frontend |
 | [specs/error-codes.md](specs/error-codes.md) | Module error-code formula |
 | [specs/directory.md](specs/directory.md) | Backend module prefix + frontend dirs |
@@ -100,7 +100,7 @@ Realms are separate. An admin token is not a C-end token.
 
 Related:
 
-- [spec/openapi.yaml](../spec/openapi.yaml) — HTTP contract (stub; do not reintroduce deleted paths)
+- [spec/openapi.yaml](../spec/openapi.yaml) — HTTP contract (generated snapshot: `./gradlew generateOpenApi`, never hand-edited; do not reintroduce deleted paths)
 - [spec/enums.yaml](../spec/enums.yaml) — shared enumerations
 - [.agents/skills/index.yaml](../.agents/skills/index.yaml) — agent skills
 

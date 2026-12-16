@@ -19,7 +19,7 @@
 
 ## What is this repo?
 
-This repository is the **backend** of the five-repo ArchForge project. It builds **two Spring Boot applications from one codebase**: the admin (`:8080`) API consumed by [ArchForgeAdmin](https://github.com/sofn/ArchForgeAdmin), and the C-end (`:8081`) API consumed by [ArchForgeWeb](https://github.com/sofn/ArchForgeWeb).
+This repository is the **backend** of the four-repo ArchForge project. It builds **two Spring Boot applications from one codebase**: the admin (`:8080`) API consumed by [ArchForgeAdmin](https://github.com/sofn/ArchForgeAdmin), and the C-end (`:8081`) API consumed by [ArchForgeWeb](https://github.com/sofn/ArchForgeWeb).
 
 ## ✨ Features
 
@@ -69,9 +69,9 @@ flowchart TD
     CLI["cli · ./archforge + MCP"]
   end
   subgraph domain["Domain modules (bounded contexts)"]
-    USER["domain/admin-user<br/>users · roles · menus · dicts"]
-    BLOG["domain/blog<br/>articles · categories"]
-    META["domain/meta-table<br/>low-code tables"]
+    USER["builtin/admin-user<br/>users · roles · menus · dicts"]
+    BLOG["module-cms<br/>articles · categories"]
+    META["builtin/meta-runtime<br/>low-code tables"]
   end
   INFRA["infrastructure<br/>sa-token · redis · datasources · security"]
   subgraph common["Common kernels"]

@@ -86,13 +86,13 @@ api("org.lionsoul:ip2region:3.3.8")
         api("org.hibernate.orm:hibernate-processor:7.4.15.Final")
         api("org.apache.commons:commons-csv:1.14.1")
 
-        // Micrometer + OpenTelemetry (versions aligned with Spring Boot 4.2.0 BOM)
+        // Micrometer + OpenTelemetry (versions aligned with Spring Boot BOM)
         api("io.micrometer:micrometer-tracing:1.8.0")
         api("io.micrometer:micrometer-tracing-bridge-otel:1.8.0")
         api("io.micrometer:micrometer-registry-prometheus:1.18.0")
         api("io.opentelemetry:opentelemetry-exporter-otlp:1.68.0")
 
-        // Flyway (versions aligned with Spring Boot 4.2.0 BOM)
+        // Flyway (versions aligned with Spring Boot BOM)
         api("org.flywaydb:flyway-core:12.11.0")
         api("org.flywaydb:flyway-database-postgresql:12.11.0")
 

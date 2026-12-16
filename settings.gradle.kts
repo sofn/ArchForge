@@ -7,14 +7,16 @@ pluginManagement {
         gradlePluginPortal()
         mavenCentral()
     }
+    val springBootVersion: String by settings
     plugins {
         id("org.graalvm.buildtools.native") version "0.11.5"
+        id("org.springframework.boot") version springBootVersion
     }
     // Ensure Spring Boot plugin can be resolved even if the plugin marker isn't available on the portal
     resolutionStrategy {
         eachPlugin {
             if (requested.id.id == "org.springframework.boot") {
-                useModule("org.springframework.boot:spring-boot-gradle-plugin:${requested.version}")
+                useModule("org.springframework.boot:spring-boot-gradle-plugin:$springBootVersion")
             }
         }
     }
