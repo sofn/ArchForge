@@ -374,7 +374,7 @@ subprojects {
         
         dependencies {
             // 引入 Spring Boot dependencies
-            add("implementation", platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+            add("implementation", platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
             // 引入自定义 dependencies
             add("implementation", platform(project(":archforge-dependencies")))
             // annotationProcessor 不继承 implementation——平台需单独挂，版本单源在 BOM

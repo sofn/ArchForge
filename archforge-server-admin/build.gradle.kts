@@ -1,7 +1,7 @@
 import org.flywaydb.gradle.task.FlywayMigrateTask
 
 plugins {
-    id("org.springframework.boot") version "4.1.0"
+    id("org.springframework.boot") version "4.2.0"
     id("org.graalvm.buildtools.native")
     // Flyway Gradle 插件：提供 flywayMigrate 任务供 `archforge db init/update` 使用
     //（运行时迁移仍由应用内 FlywayConfig 负责，插件只面向开发期命令行）
@@ -152,7 +152,7 @@ graalvmNative {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     // 引入 Spring Boot dependencies BOM
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
     // 引入项目统一版本管理平台
     implementation(platform(project(":archforge-dependencies")))
     
@@ -193,7 +193,7 @@ dependencies {
     api("com.github.kagkarlsson:db-scheduler")
     
     // Spring Boot DevTools - 开发环境自动重启和热部署
-    developmentOnly("org.springframework.boot:spring-boot-devtools:4.1.0")
+    developmentOnly("org.springframework.boot:spring-boot-devtools:4.2.0")
     
     // Lombok注解处理器
     annotationProcessor("org.projectlombok:lombok")

@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.1.0"
+    id("org.springframework.boot") version "4.2.0"
 }
 
 group = "%GROUP%"
@@ -26,7 +26,7 @@ allprojects {
 subprojects {
     apply(plugin = "java-library")
     dependencies {
-        "api"(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+        "api"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
         "api"(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))
         "annotationProcessor"(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))
         "testAnnotationProcessor"(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))
@@ -34,7 +34,7 @@ subprojects {
 }
 
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
     implementation(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")

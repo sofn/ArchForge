@@ -7,7 +7,7 @@ dependencies {
     api(project(":archforge-common:archforge-common-base"))
 
     // testFixtures 源集不继承 implementation，需显式引入版本平台
-    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+    "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
     "testFixturesImplementation"(platform(project(":archforge-dependencies")))
     // 集成测试容器基座（testsupport.AbstractIntegrationTest），server-admin / server-web 共用。
     // testFixturesApi 才能把类型传递给消费方；testFixtures 变体不进入生产 jar。
