@@ -42,7 +42,7 @@ dependencies {
         api("org.apache.commons:commons-collections4:4.6.0")
         
         // Web相关
-        api("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+        api("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
 
 
         // Sa-Token

@@ -18,7 +18,7 @@
 | **Multi-Datasource** | dynamic-datasource-spring-boot4-starter | 4.6.x | Master/slave groups, `@DS` annotation |
 | **DTO Mapping** | MapStruct | 1.6.x | Compile-time code generation |
 | **Null Safety** | JSpecify | 1.0.x | `@NullMarked` on every package |
-| **API Docs** | SpringDoc OpenAPI | 3.2.x | Swagger UI at `/swagger-ui/index.html` |
+| **API Docs** | SpringDoc OpenAPI | 3.2.x (3.2.0 — 3.2.1+ moves Jackson ahead of the Boot BOM) | Swagger UI at `/swagger-ui/index.html` |
 | **Auth** | sa-token | 1.46.0 | `StpAdminUtil` / `StpWebUtil`; `@SaCheckLogin` / `@SaCheckPermission` |
 | **Observability** | Micrometer + OpenTelemetry | (Boot-aligned) | OTLP export; 100% sampling dev, 10% prod |
 | **Logging** | Log4j2 | (Boot-managed) | `log4j2-spring.xml` with `<SpringProfile>` |
