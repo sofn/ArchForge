@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -96,7 +97,7 @@ class MetaTableCrudServiceImplTest {
         String jdbcSql = NamedParameterUtils.substituteNamedParameters(sql.getValue(), params.getValue());
         String outsideLiterals = jdbcSql.replaceAll("'[^']*'", "''");
         assertFalse(outsideLiterals.contains("1=1"), outsideLiterals);
-        for (String name : params.getValue().getParameterNames()) {
+        for (String name : Objects.requireNonNull(params.getValue().getParameterNames())) {
             assertTrue(name.matches("filter_\\d+|limit|offset"), name);
         }
     }
