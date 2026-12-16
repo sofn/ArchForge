@@ -23,3 +23,9 @@
 - **A "cannot decrypt" error code is an oracle**: with PKCS#1 v1.5 it enables padding attacks. The login answered
   10106 for undecryptable passwords; it now answers like a wrong password (and uses RSA-OAEP). The server must also
   publish the public key — it did not, so no client could log in to prod.
+- **sa-token 1.46 only rebuilds whitelisted types from a Redis session** (Jackson default typing behind a validator):
+  the admin login answered 10132 right after writing its own `SystemLoginUser`. Types kept in a session go into
+  `META-INF/satoken/sa-json-type.list` (infrastructure). The failure only shows in a test that logs in over HTTP.
+- **A repository method that returns an entity type in a `@NullMarked` package never returns null** — Spring Data
+  throws `EmptyResultDataAccessException: Result must not be null`. `SysUserRepository.findByUsername` does this, so
+  a login with an unknown account is a 500 on server-web (open, see the 2026-12-16 audit report, finding 2).

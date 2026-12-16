@@ -24,3 +24,15 @@
 - **A one-shot CLI process that boots the app is a full node** unless told otherwise: `meta check/export/import` used to
   start db-scheduler (picking up due jobs, waiting up to 2×30 min for them on shutdown). Pass
   `--spring.main.web-application-type=none --arch-forge.scheduler.enabled=false`.
+- **A major upgrade can remove a dependency you never declared** (2026-12, Redisson 3 → 4): Redisson 3 brought
+  Jackson 2 (`jackson-databind`, `jackson-datatype-jsr310`, `jackson-dataformat-yaml`). sa-token-jackson and
+  db-scheduler's `JacksonSerializer` declare Jackson 2 as *optional*, so both applications failed to start, and the
+  contract writer stopped compiling. Whoever uses a library declares it; check `dependencyInsight` before a major.
+- **One dependency can drag a Boot-managed library past the Boot BOM**: springdoc 3.2.1 → swagger-core 3.0.0 →
+  Jackson 3.2.3 while Boot 4.2.0 manages 3.1.8 (Gradle takes the highest). After every dependency bump compare
+  `dependencyInsight --dependency jackson-databind` with the BOM; springdoc stays on 3.2.0 until Boot moves.
+- **OpenTelemetry SDK 1.68 returns a no-op tracer while no span processor is registered**: spans are invalid,
+  `tracer.currentSpan()` is null, MDC gets no trace id. A test that builds `SdkTracerProvider.builder().build()`
+  tests nothing; a deployment without an exporter loses trace ids in the logs.
+- **New Error Prone / commons-csv / Redisson releases turn into compile errors through `-Werror`** (deprecations and
+  new checks). Fix the code; do not downgrade the check.

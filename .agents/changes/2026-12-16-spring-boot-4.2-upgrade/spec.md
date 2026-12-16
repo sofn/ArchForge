@@ -1,6 +1,6 @@
 # Spec: Spring Boot 4.2 upgrade, dependency refresh, full verification, code audit
 
-Date: 2026-12-16 · Status: approved 2026-12-16
+Date: 2026-12-16 · Status: done 2026-12-16 (approved the same day)
 
 ## Background & Goals
 
@@ -70,6 +70,9 @@ Owner request (2026-12-16):
 - Fixing audit findings (separate changes, after the owner picks which).
 - ArchForgeDocs version strings ("Spring Boot 4.1", "Gradle 9.5.1" on ~14 lines, EN + ZH) — follow-up.
 - GraalVM native plugin 0.11.5 → 1.1.21: no `native-image` toolchain here, so the result cannot be verified.
+- springdoc 3.2.1 (amended during T11): it is the first release on swagger-core 3.0.0, which drags Jackson 3 to
+  3.2.3 — ahead of the Boot 4.2.0 BOM (3.1.8) on every request path. springdoc stops at **3.2.0** (swagger-core
+  2.2.55); the applications boot with it on 4.2.0 and the generated contract is byte-identical.
 - OWASP dependency-check plugin (13.1.0 is 3 days old), springdoc 3.3.0, Redisson 4.9.0, OSHI 7.9.0,
   Error Prone 2.54.0, Gradle 9.9.4, AWS SDK > 2.60.3 — all younger than 7 days.
 - Flyway 13, Hibernate 8, Groovy 6, JUnit 6.2 — ahead of the Boot 4.2.0 BOM.
