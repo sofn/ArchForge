@@ -74,7 +74,8 @@ public class ErrorExceptionHandle {
             if (e.getCause() != null) {
                 log.error("error, request: {}", parseParam(request), e);
             } else {
-                log.error("error: {}, request: {}", pair.getRight(), parseParam(request), e);
+                // an answer the caller asked for (wrong password, duplicate name): no stack, not an ERROR
+                log.warn("business error: {}, request: {}", pair.getRight(), parseParam(request));
             }
             ErrorInfo errorInfo = errorCodeEx.getErrorInfo();
             if (errorInfo != null) {
@@ -130,7 +131,7 @@ public class ErrorExceptionHandle {
                         (FieldError fieldError) -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
                 .toList();
 
-        log.error("BadRequestException, request: {}", parseParam(request), e);
+        log.warn("validation failed: {}, request: {}", errors, parseParam(request));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
         problem.setTitle("Invalid Request");
         problem.setProperty("code", HttpCodes.BAD_REQUEST.getStatus());

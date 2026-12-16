@@ -1,6 +1,7 @@
 package com.lesofn.archforge.server.admin.service.scheduler;
 
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceNotFoundException;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskDescriptor;
 import com.github.kagkarlsson.scheduler.task.schedule.Schedule;
@@ -60,6 +61,9 @@ public class DbSchedulerJobRuntime implements SchedulerJobRuntime {
         try {
             schedulerClient.cancel(
                     SchedulerConfig.ADMIN_JOB_TASK.instanceId(JobInvocationData.recurringInstanceId(job.getId())));
+        } catch (TaskInstanceNotFoundException e) {
+            // a paused job has no instance: nothing to cancel, and the start-up sync asks for every paused job
+            log.debug("No scheduled instance to cancel for job {}", job.getId());
         } catch (RuntimeException e) {
             log.warn("Failed to cancel scheduled instance for job {}", job.getId(), e);
         }
