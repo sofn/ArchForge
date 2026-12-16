@@ -64,7 +64,7 @@ public interface MetaTableDefinitionService {
         }
     }
 
-    /** Export non-deleted tables to {@code <dir>/<tableCode>.yaml}; returns written files. */
+    /** Export non-deleted tables, one {@code tableCode.yaml} each, into {@code dir}; returns written files. */
     List<Path> exportTo(Path dir, @Nullable String tableCode);
 
     /** {@link #syncFrom(DefinitionSource, String, boolean)} over a filesystem directory. */

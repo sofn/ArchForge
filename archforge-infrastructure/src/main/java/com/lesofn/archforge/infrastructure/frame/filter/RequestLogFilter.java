@@ -103,7 +103,7 @@ public class RequestLogFilter implements Filter {
                 log.error(
                         "EngineException error",
                         e.getMessage() + " " + errorCodeEx.getErrorInfo().getMsg());
-            } else if (e.getCause()instanceof IErrorCodeException causeErrorCodeEx) {
+            } else if (e.getCause() instanceof IErrorCodeException causeErrorCodeEx) {
                 log.error(
                         "EngineException error",
                         e.getCause().getMessage() + " " + causeErrorCodeEx.getErrorInfo().getMsg());

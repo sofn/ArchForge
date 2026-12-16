@@ -41,8 +41,10 @@ public final class FastExcelUtil {
             for (int r = 0; r < rows.size(); r++) {
                 List<?> row = rows.get(r);
                 for (int c = 0; c < row.size(); c++) {
-                    @Nullable Object v = row.get(c);
-                    if (v == null) continue;
+                    @Nullable
+                    Object v = row.get(c);
+                    if (v == null)
+                        continue;
                     switch (v) {
                         case Number n -> ws.value(r + 1, c, n);
                         case Boolean b -> ws.value(r + 1, c, b);

@@ -50,20 +50,17 @@ public class ResultValueWrapper implements ResponseBodyAdvice<Object> {
             @NonNull ServerHttpRequest request,
             @NonNull ServerHttpResponse response) {
 
-        String requestPath =
-                ((ServletServerHttpRequest) request).getServletRequest().getServletPath();
+        String requestPath = ((ServletServerHttpRequest) request).getServletRequest().getServletPath();
 
         // Skip response wrapping for OpenAPI/Swagger endpoints
-        if (requestPath.startsWith("/v3/api-docs")
-                || requestPath.startsWith("/swagger-ui")
-                || requestPath.equals("/swagger-ui.html")
-                || requestPath.startsWith("/swagger-resources")) {
+        if (requestPath.startsWith("/v3/api-docs") || requestPath.startsWith("/swagger-ui") || requestPath.equals(
+                "/swagger-ui.html") || requestPath.startsWith("/swagger-resources")) {
             return body;
         }
 
         // Skip already committed responses and non-JSON/binary content types
-        if (response instanceof ServletServerHttpResponse servletResponse
-                && servletResponse.getServletResponse().isCommitted()) {
+        if (response instanceof ServletServerHttpResponse servletResponse && servletResponse.getServletResponse()
+                .isCommitted()) {
             return body;
         }
         if (selectedContentType != null && !isJsonCompatible(selectedContentType)) {

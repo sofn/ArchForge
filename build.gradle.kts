@@ -4,7 +4,7 @@ plugins {
     // "loaded with different classloader"（Gradle 官方建议的修法）。
     id("org.graalvm.buildtools.native") apply false
     id("org.sonarqube") version "7.6.0.18749"
-    id("com.diffplug.spotless") version "6.13.0" apply false
+    id("com.diffplug.spotless") version "8.12.0" apply false
     id("net.ltgt.errorprone") version "5.2.0" apply false
     id("com.github.spotbugs") version "6.5.15" apply false
     id("org.owasp.dependencycheck") version "13.0.0" apply false

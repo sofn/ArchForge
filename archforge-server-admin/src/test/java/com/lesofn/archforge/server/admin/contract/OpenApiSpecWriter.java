@@ -119,12 +119,12 @@ public final class OpenApiSpecWriter {
         doc.required("paths")
                 .properties()
                 .forEach(pathEntry -> {
-                    if (!(pathEntry.getValue()instanceof ObjectNode pathItem)) {
+                    if (!(pathEntry.getValue() instanceof ObjectNode pathItem)) {
                         return;
                     }
                     pathItem.properties().forEach(opEntry -> {
-                        if (!(opEntry.getValue()instanceof ObjectNode op) || !(op.get(
-                                "responses")instanceof ObjectNode resps)) {
+                        if (!(opEntry.getValue() instanceof ObjectNode op) || !(op.get(
+                                "responses") instanceof ObjectNode resps)) {
                             return;
                         }
                         boolean has4xx = false;
@@ -151,11 +151,11 @@ public final class OpenApiSpecWriter {
         doc.required("paths")
                 .properties()
                 .forEach(pathEntry -> {
-                    if (!(pathEntry.getValue()instanceof ObjectNode pathItem)) {
+                    if (!(pathEntry.getValue() instanceof ObjectNode pathItem)) {
                         return;
                     }
                     pathItem.properties().forEach(opEntry -> {
-                        if (!(opEntry.getValue()instanceof ObjectNode op) || op.has("summary")) {
+                        if (!(opEntry.getValue() instanceof ObjectNode op) || op.has("summary")) {
                             return;
                         }
                         JsonNode idNode = op.get("operationId");
@@ -196,7 +196,7 @@ public final class OpenApiSpecWriter {
         doc.required("paths")
                 .properties()
                 .forEach(pathEntry -> {
-                    if (!(pathEntry.getValue()instanceof ObjectNode pathItem)) {
+                    if (!(pathEntry.getValue() instanceof ObjectNode pathItem)) {
                         return;
                     }
                     String stripped = pathEntry.getKey();
@@ -206,7 +206,7 @@ public final class OpenApiSpecWriter {
                     int slash = stripped.indexOf('/');
                     String segment = slash < 0 ? stripped : stripped.substring(0, slash);
                     pathItem.properties().forEach(opEntry -> {
-                        if (!(opEntry.getValue()instanceof ObjectNode op)) {
+                        if (!(opEntry.getValue() instanceof ObjectNode op)) {
                             return;
                         }
                         JsonNode idNode = op.get("operationId");
@@ -286,7 +286,7 @@ public final class OpenApiSpecWriter {
                 if ("schemas".equals(e.getKey())) {
                     return;
                 }
-                if (e.getValue()instanceof ObjectNode sub) {
+                if (e.getValue() instanceof ObjectNode sub) {
                     ObjectNode target = (ObjectNode) out.withObjectProperty(e.getKey());
                     sub.properties().forEach(s -> target.putIfAbsent(s.getKey(), s.getValue()));
                 } else {

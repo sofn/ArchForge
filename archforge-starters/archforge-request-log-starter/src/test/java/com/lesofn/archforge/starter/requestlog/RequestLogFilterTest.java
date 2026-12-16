@@ -186,7 +186,7 @@ class RequestLogFilterTest {
         request.setContentType("application/json");
         request.setContent(("{\"username\":\"u\",\"newPassword\":\"n1\",\"confirm_password\":\"n1\"," +
                 "\"captchaCode\":\"1234\",\"clientSecret\":\"cs\",\"api_key\":\"ak\",\"idCard\":\"110101\"}")
-                        .getBytes(StandardCharsets.UTF_8));
+                .getBytes(StandardCharsets.UTF_8));
         request.setParameter("access_token", "AT-9");
         request.setParameter("page", "2");
         MockHttpServletResponse response = new MockHttpServletResponse();

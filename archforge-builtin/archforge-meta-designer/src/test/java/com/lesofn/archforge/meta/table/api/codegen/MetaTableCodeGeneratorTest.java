@@ -104,7 +104,7 @@ class MetaTableCodeGeneratorTest {
         assertThat(menuContent).doesNotContain("OVERRIDING SYSTEM VALUE");
         assertThat(tempDir.resolve(
                 "backend/src/main/java/com/lesofn/archforge/generated/demoproject/config/DemoProjectDbConfig.java"))
-                        .doesNotExist();
+                .doesNotExist();
 
         String typesContent = Files.readString(typesTs);
         assertThat(typesContent).doesNotContain(": ,");
