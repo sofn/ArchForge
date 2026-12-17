@@ -1,6 +1,6 @@
 # Spec: the theme script of ArchForgeWeb gets its CSP nonce
 
-Date: 2026-12-17 · Status: draft (awaiting owner approval) · Repository changed: `../ArchForgeWeb`
+Date: 2026-12-17 · Status: done (pushed as ArchForgeWeb c073e2d) · Repository changed: `../ArchForgeWeb`
 
 ## Background & Goals
 
