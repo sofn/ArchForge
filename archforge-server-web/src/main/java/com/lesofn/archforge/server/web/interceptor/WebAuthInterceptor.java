@@ -21,17 +21,35 @@ public class WebAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        if (isPublicRequest(request) || LoginContext.getWebUserId() != null) {
+        if (LoginContext.hasWebUserOverride()) {
+            return true;
+        }
+        if (isPublicRequest(request)) {
+            tryPopulateWebUser();
             return true;
         }
         if (!StpWebUtil.isLogin()) {
             writeUnauthorized(request, response);
             return false;
         }
+        populateWebUser();
+        return true;
+    }
+
+    private void tryPopulateWebUser() {
+        try {
+            if (StpWebUtil.isLogin()) {
+                populateWebUser();
+            }
+        } catch (RuntimeException ignored) {
+            // Public requests proceed anonymously when no sa-token context or valid session is present.
+        }
+    }
+
+    private void populateWebUser() {
         Long userId = StpWebUtil.getLoginIdAsLong();
         Object username = StpWebUtil.getSession().get(LoginSessionKeys.USERNAME);
         LoginContext.setWebUser(userId, username instanceof String value ? value : null);
-        return true;
     }
 
     @Override

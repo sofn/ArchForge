@@ -60,6 +60,10 @@ public final class LoginContext {
         OVERRIDE_WEB_USERNAME.remove();
     }
 
+    public static boolean hasWebUserOverride() {
+        return OVERRIDE_WEB_USER_ID.get() != null;
+    }
+
     public static @Nullable Long getWebUserId() {
         Long override = OVERRIDE_WEB_USER_ID.get();
         if (override != null) {

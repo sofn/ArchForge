@@ -2,10 +2,17 @@ package com.lesofn.archforge.server.web.interceptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
+import cn.dev33.satoken.session.SaSession;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpWebUtil;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -20,6 +27,11 @@ class WebAuthInterceptorTest {
     @BeforeEach
     void setUp() {
         interceptor = new WebAuthInterceptor(JsonMapper.builder().build());
+    }
+
+    @AfterEach
+    void tearDown() {
+        LoginContext.clearWebUser();
     }
 
     @Test
@@ -65,5 +77,28 @@ class WebAuthInterceptorTest {
             assertFalse(allowed);
             assertEquals(401, response.getStatus());
         }
+    }
+
+    @Test
+    void populatesWebUserOnPublicFileDownloadWhenLoggedIn() throws Exception {
+        SaSession session = mock(SaSession.class);
+        when(session.get(LoginSessionKeys.USERNAME)).thenReturn("alice");
+        try (MockedStatic<StpWebUtil> mocked = mockStatic(StpWebUtil.class)) {
+            mocked.when(StpWebUtil::isLogin).thenReturn(true);
+            mocked.when(StpWebUtil::getLoginIdAsLong).thenReturn(42L);
+            mocked.when(StpWebUtil::getSession).thenReturn(session);
+
+            boolean allowed = interceptor.preHandle(
+                    new MockHttpServletRequest("GET", "/web/file/99"),
+                    new MockHttpServletResponse(),
+                    new Object());
+
+            assertTrue(allowed);
+        }
+        // Outside StpWebUtil mock, LoginContext must still hold the populated user until afterCompletion
+        assertEquals(42L, LoginContext.getWebUserId());
+        assertEquals("alice", LoginContext.getWebUsername());
+        interceptor.afterCompletion(new MockHttpServletRequest(), new MockHttpServletResponse(), new Object(), null);
+        assertNull(LoginContext.getWebUserId());
     }
 }
