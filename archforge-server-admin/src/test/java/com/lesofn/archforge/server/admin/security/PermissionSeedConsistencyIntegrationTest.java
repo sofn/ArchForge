@@ -64,6 +64,14 @@ class PermissionSeedConsistencyIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of(), new ArrayList<>(ungrantable), "permissions no sys_menu row grants");
     }
 
+    @Test
+    void serverMonitorMenuPathMatchesFrontendViewLocation() {
+        String path = jdbc.getJdbcOperations().queryForObject(
+                "SELECT path FROM sys_menu WHERE menu_id = 15 AND deleted = 0",
+                String.class);
+        assertEquals("/monitor/server/index", path);
+    }
+
     private static List<Class<?>> controllers() throws ClassNotFoundException {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
