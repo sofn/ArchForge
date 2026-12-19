@@ -14,8 +14,10 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /**
  * S3 文件存储实现（兼容 RustFS、AWS S3 等）
@@ -30,24 +32,35 @@ public class S3FileStorageService implements FileStorageService {
 
     public S3FileStorageService(
             String endpoint, String accessKey, String secretKey, String bucket, String region) {
-        this.bucket = bucket;
-        this.s3Client = S3Client.builder()
+        this(S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
                 .credentialsProvider(
                         StaticCredentialsProvider.create(
                                 AwsBasicCredentials.create(accessKey, secretKey)))
                 .region(Region.of(region))
                 .forcePathStyle(true)
-                .build();
+                .build(), bucket);
+    }
+
+    S3FileStorageService(S3Client s3Client, String bucket) {
+        this.s3Client = s3Client;
+        this.bucket = bucket;
         ensureBucketExists();
     }
 
     private void ensureBucketExists() {
         try {
             s3Client.headBucket(HeadBucketRequest.builder().bucket(bucket).build());
-        } catch (Exception e) {
+        } catch (NoSuchBucketException e) {
             log.info("Bucket '{}' does not exist, creating...", bucket);
             s3Client.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                log.info("Bucket '{}' returned 404, creating...", bucket);
+                s3Client.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
+            } else {
+                throw e;
+            }
         }
     }
 

@@ -171,8 +171,13 @@ public class FileController {
         if (sysFile == null) {
             return false;
         }
-        fileStorageService.delete(sysFile.getStoragePath());
         fileService.deleteById(fileId);
+        try {
+            fileStorageService.delete(sysFile.getStoragePath());
+        } catch (Exception e) {
+            log.warn("Deleted file record {} but failed to delete storage object '{}': {}",
+                    fileId, sysFile.getStoragePath(), e.getMessage());
+        }
         return true;
     }
 
