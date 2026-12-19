@@ -138,6 +138,62 @@ class IdempotentAspectTest {
         }
     }
 
+    @Test
+    void paramModeRecognizesLoggedInWebUser() throws Throwable {
+        Idempotent idempotent = annotation(IdempotentType.PARAM, 5, "", "");
+        when(signature.getDeclaringTypeName()).thenReturn("com.lesofn.archforge.WebService");
+        when(signature.getName()).thenReturn("submit");
+        when(point.getSignature()).thenReturn(signature);
+        when(point.getArgs()).thenReturn(new Object[] {});
+        when(bucket.setIfAbsent(eq("1"), any(Duration.class))).thenReturn(true);
+        when(point.proceed()).thenReturn("ok");
+
+        try (MockedStatic<LoginContext> loginMock = mockStatic(LoginContext.class)) {
+            loginMock.when(LoginContext::findAdminUser).thenReturn(Optional.empty());
+            loginMock.when(LoginContext::getWebUserId).thenReturn(88L);
+            aspect.around(point, idempotent);
+        }
+
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(redissonClient).getBucket(keyCaptor.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(keyCaptor.getValue().contains(":web:88:"),
+                "key should include web user identity: " + keyCaptor.getValue());
+    }
+
+    @Test
+    void paramModeUsesResolvedClientIpInsteadOfProxyRemoteAddr() throws Throwable {
+        Idempotent idempotent = annotation(IdempotentType.PARAM, 5, "", "");
+        when(signature.getDeclaringTypeName()).thenReturn("com.lesofn.archforge.PublicService");
+        when(signature.getName()).thenReturn("submit");
+        when(point.getSignature()).thenReturn(signature);
+        when(point.getArgs()).thenReturn(new Object[] {});
+        when(bucket.setIfAbsent(eq("1"), any(Duration.class))).thenReturn(true);
+        when(point.proceed()).thenReturn("ok");
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        RequestContext ctx = new RequestContext("req-ip");
+        ctx.setOriginRequest(request);
+        ctx.setIp("198.51.100.7");
+
+        try (MockedStatic<LoginContext> loginMock = mockStatic(LoginContext.class)) {
+            loginMock.when(LoginContext::findAdminUser).thenReturn(Optional.empty());
+            loginMock.when(LoginContext::getWebUserId).thenReturn(null);
+            ScopedValueContext.runInScope(ctx, () -> {
+                try {
+                    aspect.around(point, idempotent);
+                } catch (Throwable t) {
+                    throw new RuntimeException(t);
+                }
+            });
+        }
+
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(redissonClient).getBucket(keyCaptor.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(keyCaptor.getValue().contains(":ip:198.51.100.7:"),
+                "key should use resolved client IP, not proxy remoteAddr: " + keyCaptor.getValue());
+    }
+
     private Idempotent annotation(IdempotentType type, long expireSeconds, String key, String header) {
         Idempotent mock = mock(Idempotent.class);
         when(mock.type()).thenReturn(type);

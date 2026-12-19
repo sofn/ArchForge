@@ -44,9 +44,9 @@ class AdminPublicPathConsistencyTest {
 
     @Test
     void sensitiveAuthEndpointsStayBehindLogin() {
-        // these resolve the caller from the session — they must never be on the public list
+        // these resolve the caller from the session or write to Redis — they must never be on the public list
         for (String path : List.of("/admin/auth/logout", "/admin/auth/getLoginUserInfo", "/admin/auth/getRouters",
-                "/admin/auth/get-async-routes")) {
+                "/admin/auth/get-async-routes", "/admin/idempotent/token")) {
             assertFalse(AdminSaTokenConfig.PUBLIC_PATHS.contains(path), path);
         }
     }

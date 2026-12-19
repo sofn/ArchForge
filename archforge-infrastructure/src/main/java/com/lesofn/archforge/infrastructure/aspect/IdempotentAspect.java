@@ -144,14 +144,26 @@ public class IdempotentAspect {
         try {
             SystemLoginUser user = LoginContext.findAdminUser().orElse(null);
             if (user != null) {
-                return String.valueOf(user.getUserId());
+                return "admin:" + user.getUserId();
             }
         } catch (Exception ignored) {
-            // Fall through to request-based identifier
+            // Fall through to web user or client IP
+        }
+        try {
+            Long webUserId = LoginContext.getWebUserId();
+            if (webUserId != null) {
+                return "web:" + webUserId;
+            }
+        } catch (Exception ignored) {
+            // Fall through to client IP
+        }
+        String clientIp = ScopedValueContext.getClientIp();
+        if (!clientIp.isEmpty()) {
+            return "ip:" + clientIp;
         }
         RequestContext ctx = ScopedValueContext.getRequestContext();
         HttpServletRequest originRequest = ctx == null ? null : ctx.getOriginRequest();
-        if (originRequest != null) {
+        if (originRequest != null && originRequest.getRemoteAddr() != null) {
             return "ip:" + originRequest.getRemoteAddr();
         }
         return ANONYMOUS;

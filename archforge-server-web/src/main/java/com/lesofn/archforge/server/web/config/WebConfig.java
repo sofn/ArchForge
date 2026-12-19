@@ -61,8 +61,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "/web/verification-code/send",
                         "/web/register",
                         "/web/forgot-password",
-                        "/web/reset-password",
-                        "/web/idempotent/token");
+                        "/web/reset-password");
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.lesofn.archforge.infrastructure.security.idempotent;
 
+import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.frame.response.model.ResponseResult;
 import java.time.Duration;
 import java.util.UUID;
@@ -32,6 +33,7 @@ public class IdempotentTokenController {
      * 客户端在提交表单前调用本接口获取 Token，并在后续请求中通过 {@code X-Idempotent-Token}
      * 头部携带该 Token；服务端消费一次后失效。
      */
+    @RateLimit(key = "idempotent-token", time = 60, maxCount = 30, limitType = RateLimit.LimitType.USER)
     @GetMapping("/token")
     public ResponseResult<String> token() {
         String token = UUID.randomUUID().toString();

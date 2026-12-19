@@ -35,7 +35,7 @@ class AdminPermissionCoverageTest {
             // any logged-in account, about itself (@SaCheckLogin)
             "LoginController#logout", "LoginController#getLoginUserInfo", "LoginController#getRouters",
             "LoginController#getAsyncRoutes",
-            // public by configuration (AdminSaTokenConfig)
+            // any logged-in account (protected by AdminSaTokenConfig / WebAuthInterceptor)
             "IdempotentTokenController#token");
 
     @Test
