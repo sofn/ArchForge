@@ -2,15 +2,20 @@ package com.lesofn.archforge.server.admin.service.scheduler;
 
 import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
  * Demo Spring bean target invoked by {@link ReflectionJobHandler}. Demonstrates both no-arg and
- * single-arg method invocation.
+ * single-arg method invocation. Restricted to {@code dev} and {@code test} profiles so demo jobs
+ * are never registered in staging/production.
  *
  * @author sofn
  */
 @Slf4j
+@Profile({
+        "dev", "test"
+})
 @Component("demoSchedulerJob")
 public class DemoSchedulerJobBean {
 

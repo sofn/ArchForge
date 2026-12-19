@@ -117,6 +117,16 @@ class ScheduledJobServiceTest {
         assertTrue(!service.validateCron(null));
     }
 
+    @Test
+    void demoSchedulerJobBeanIsRestrictedToDevAndTestProfiles() {
+        org.springframework.context.annotation.Profile profile = DemoSchedulerJobBean.class
+                .getAnnotation(org.springframework.context.annotation.Profile.class);
+        org.junit.jupiter.api.Assertions.assertNotNull(profile, "DemoSchedulerJobBean must carry @Profile");
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.Set.of("dev", "test"),
+                java.util.Set.of(profile.value()));
+    }
+
     private SysScheduledJob validJob() {
         return new SysScheduledJob()
                 .setJobName("it-allowlist")

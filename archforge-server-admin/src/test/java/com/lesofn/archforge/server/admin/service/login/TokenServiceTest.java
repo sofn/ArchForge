@@ -14,7 +14,6 @@ import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
-import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.server.admin.service.cache.RedisCacheService;
 import com.lesofn.archforge.server.admin.service.cache.RedisCacheTemplate;
@@ -24,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -41,9 +39,6 @@ class TokenServiceTest {
 
     @Mock
     private AdminLoginUserFactory adminLoginUserFactory;
-
-    @Spy
-    private ArchForgeProperties appForgeConfig = new ArchForgeProperties();
 
     @InjectMocks
     private TokenService tokenService;

@@ -104,8 +104,8 @@ arch-forge:
   idempotent:
     base-path: /admin/idempotent
   scheduler:
-    # db-scheduler runtime（调度状态存 scheduled_tasks 表，反射调用仅允许此名单内的 bean）
-    allowed-job-beans: demoSchedulerJob
+    # db-scheduler runtime（调度状态存 scheduled_tasks 表，反射调用仅允许此名单内的 bean；为空则全部拒绝，dev/test 单独启用 demoSchedulerJob）
+    allowed-job-beans: ${ARCH_FORGE_SCHEDULER_ALLOWED_JOB_BEANS:}
     threads: 5
     # false = this process is not a scheduler node (CLI one-shot processes pass it); job management APIs then refuse
     enabled: true

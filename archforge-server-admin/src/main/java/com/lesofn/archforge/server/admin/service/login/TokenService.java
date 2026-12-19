@@ -4,7 +4,6 @@ import com.lesofn.archforge.common.auth.SystemLoginUser;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
-import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.server.admin.service.cache.RedisCacheService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TokenService {
 
-    private final ArchForgeProperties appForgeConfig;
     private final RedisCacheService redisCacheService;
     private final AdminLoginUserFactory adminLoginUserFactory;
 
@@ -26,10 +24,6 @@ public class TokenService {
         StpAdminUtil.getSession().set(LoginSessionKeys.LOGIN_USER, loginUser);
         StpAdminUtil.getSession().set(LoginSessionKeys.USERNAME, loginUser.getUsername());
         return StpAdminUtil.getTokenValue();
-    }
-
-    public void refreshToken(SystemLoginUser loginUser) {
-        // sa-token session already holds the latest login user
     }
 
     public String createRefreshToken(SystemLoginUser loginUser) {
