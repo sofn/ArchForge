@@ -54,6 +54,22 @@ public class RedisUtil {
     }
 
     /**
+     * 仅在键不存在时原子写入并设置过期时间（Redis SET NX PX/EX）。
+     *
+     * @param key Redis键
+     * @param value 值
+     * @param timeout 过期时间
+     * @param timeUnit 时间单位
+     * @return true=成功占位（之前不存在）；false=键已存在
+     */
+    public <T> boolean setIfAbsent(
+            final String key, final T value, final long timeout, final TimeUnit timeUnit) {
+        Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
+                key, value, Duration.of(timeout, timeUnit.toChronoUnit()));
+        return Boolean.TRUE.equals(acquired);
+    }
+
+    /**
      * 设置有效时间
      *
      * @param key Redis键
