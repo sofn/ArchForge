@@ -1,6 +1,6 @@
 # Spec: fix the could-fix findings (21–32) of the 2026-12-16 audit + server-web sa-token DAO rebinding
 
-Date: 2026-12-19 · Status: approved 2026-12-19 (in_progress)
+Date: 2026-12-19 · Status: done 2026-12-20 (approved 2026-12-19)
 
 ## Background & Goals
 

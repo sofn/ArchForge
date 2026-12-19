@@ -63,6 +63,13 @@ Read before touching the affected area; each entry links the record.
 - **A password change or reset ends every session of that user** (both realms, refresh tokens included —
   `UserSessionRevoker`); `POST /web/user/change-password` therefore logs the caller out too.
 - **`arch-forge.scheduler.allowed-job-beans` empty means no bean is allowed** (it used to mean every bean).
+  `DemoSchedulerJobBean` is restricted to `dev` / `test` profiles (`allowed-job-beans` defaults to empty in base
+  `application.yaml`).
+- **`/admin/idempotent/token` and `/web/idempotent/token` now require an authenticated session** and are rate-limited
+  (30/min per user).
+- **`ApiSignInterceptor` verifies HMAC before claiming the nonce** and binds HTTP method + URI (+ query string) into the
+  signed payload (`METHOD\nTARGET\nAPP_KEY\nTIMESTAMP\nNONCE\nBODY`).
+- **`staging` rejects plaintext admin login password fallback**, matching `prod` (10101 on undecryptable ciphertext).
 - **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
   (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
   is set on `Config`, not `SingleServerConfig`.

@@ -15,6 +15,6 @@ Each behaviour task: failing test first, then the fix, then the module verificat
 | T9 | #29 — remove empty `TokenService.refreshToken` (+ unused field); gate `DemoSchedulerJobBean` to `dev`/`test` | `TokenService.java`, `DemoSchedulerJobBean.java`, `application.yaml`, `application-dev.yaml`, `application-test.yaml`, scheduler tests | `./gradlew :archforge-server-admin:test --tests '*Token*' --tests '*Scheduler*'` | done |
 | T10 | #30 — `XssRequestWrapper.getHeaders` (or param policy per Open Question) | `XssRequestWrapper.java`, `XssFilterTest` / new `XssRequestWrapperTest` | `./gradlew :archforge-infrastructure:test --tests '*Xss*'` | done |
 | T11 | #31 — trial re-enabling Error Prone `UnusedVariable` on 2.53.0 | `build.gradle.kts` (+ clean up any real unused locals if 2.53.0 no longer crashes) | `./gradlew compileJava compileTestJava checkstyleMain checkstyleTest` | done |
-| T12 | Full gates, contract sync, boot smoke, close-out | `AGENTS.md` Breaking Changes, `spec/openapi.yaml` (if changed), `execution-log.md`, audit report status | `./gradlew verify`; `./gradlew generateOpenApi` + diff; boot `server-admin` & `server-web` (dev); push if approved | pending |
+| T12 | Full gates, contract sync, boot smoke, close-out | `AGENTS.md` Breaking Changes, `spec/openapi.yaml` (if changed), `execution-log.md`, audit report status | `./gradlew verify`; `./gradlew generateOpenApi` + diff; boot `server-admin` & `server-web` (dev); push if approved | done |
 
 Status values: `pending` / `in_progress` / `done` / `blocked(<reason>)`
