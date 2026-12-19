@@ -1,6 +1,6 @@
 # Spec: fix known ArchForgeAdmin + backend-admin small bugs from browser verification
 
-Date: 2026-12-20 · Status: approved 2026-12-20 (in_progress)
+Date: 2026-12-20 · Status: done 2026-12-20 (approved 2026-12-20)
 
 ## Background & Goals
 
