@@ -300,6 +300,17 @@ class LoginServiceTest {
                 .getErrorInfo().getCode());
     }
 
+    @Test
+    void decryptPassword_StagingUndecryptable_IsAWrongPassword() throws Exception {
+        when(environment.matchesProfiles("staging")).thenReturn(true);
+        appForgeConfig.setRsaPrivateKey(RsaEncrypter.generateKeyPair().get("privateKey"));
+
+        AdminAuthException e = assertThrows(AdminAuthException.class, () -> loginService.decryptPassword("bm90LWEtY2lwaGVy"));
+
+        assertEquals(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode.USERNAME_PASSWORD_ERROR.getCode(), e
+                .getErrorInfo().getCode());
+    }
+
     /** Login clients get the public key of the configured private key, so they can encrypt for it. */
     @Test
     void getConfig_OffersThePublicKeyOfTheConfiguredPrivateKey() throws Exception {

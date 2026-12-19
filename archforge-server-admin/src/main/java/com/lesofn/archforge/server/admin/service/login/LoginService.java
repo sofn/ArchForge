@@ -277,8 +277,8 @@ public class LoginService {
     }
 
     /**
-     * 解密密码（RSA-OAEP / SHA-256，与浏览器 WebCrypto 的 RSA-OAEP 一致）。生产环境解不开即按"用户名或密码错误"拒绝——
-     * 单独的"解密失败"错误码会告诉攻击者哪些密文格式正确；非生产环境保留明文回退用于开发/测试。
+     * 解密密码（RSA-OAEP / SHA-256，与浏览器 WebCrypto 的 RSA-OAEP 一致）。生产与预发布（prod / staging）环境解不开即按
+     * "用户名或密码错误"拒绝——单独的"解密失败"错误码会告诉攻击者哪些密文格式正确；本地开发/测试环境保留明文回退。
      *
      * @param encryptedPassword RSA 加密后的密码或明文密码
      * @return 解密后的密码
@@ -288,7 +288,7 @@ public class LoginService {
             return RsaEncrypter.decrypt(encryptedPassword, java.util.Objects.requireNonNull(appForgeConfig.getRsaPrivateKey(),
                     "arch-forge.rsa-private-key not configured"));
         } catch (Exception e) {
-            if (environment.matchesProfiles("prod")) {
+            if (environment.matchesProfiles("prod") || environment.matchesProfiles("staging")) {
                 log.warn("RSA密码解密失败，拒绝明文回退: {}", e.getMessage());
                 throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
             }

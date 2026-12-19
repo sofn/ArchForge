@@ -187,8 +187,8 @@ JSON bodies are buffered whole, before authentication (request log, repeat-submi
 ## Login password
 
 The admin login form encrypts the password with RSA-OAEP / SHA-256 (browser WebCrypto) for the public key that
-`GET /admin/auth/getConfig` returns as `rsaPublicKey` — derived from `arch-forge.rsa-private-key`. In prod a password
-the server cannot decrypt is answered as a wrong password (10101) and counts towards the lockout, so the response does
-not reveal which ciphertexts are well-formed. Other profiles fall back to the password as sent. Without a secure
-context (plain HTTP on a non-localhost host) the browser has no WebCrypto and sends the password as typed — prod must be
-served over HTTPS.
+`GET /admin/auth/getConfig` returns as `rsaPublicKey` — derived from `arch-forge.rsa-private-key`. In prod and staging
+a password the server cannot decrypt is answered as a wrong password (10101) and counts towards the lockout, so the
+response does not reveal which ciphertexts are well-formed. Dev and test profiles fall back to the password as sent.
+Without a secure context (plain HTTP on a non-localhost host) the browser has no WebCrypto and sends the password as
+typed — prod and staging must be served over HTTPS.
