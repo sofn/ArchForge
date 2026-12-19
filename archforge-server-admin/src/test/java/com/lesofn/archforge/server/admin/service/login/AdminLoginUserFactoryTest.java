@@ -102,14 +102,25 @@ class AdminLoginUserFactoryTest {
         menu.setMenuId(10L);
         menu.setPermission("system:user:list");
 
+        SysMenu directoryMenu = new SysMenu();
+        directoryMenu.setMenuId(1L);
+        directoryMenu.setPermission("");
+
+        SysMenu blankPermMenu = new SysMenu();
+        blankPermMenu.setMenuId(2L);
+        blankPermMenu.setPermission("   ");
+
         when(userService.getUserByUserName("admin")).thenReturn(user);
         when(roleService.getById(2L)).thenReturn(role);
-        when(roleService.getMenuListByRoleId(2L)).thenReturn(List.of(menu));
+        when(roleService.getMenuListByRoleId(2L)).thenReturn(List.of(menu, directoryMenu, blankPermMenu));
 
         SystemLoginUser loginUser = factory.load("admin");
         assertEquals("admin", loginUser.getUsername());
         assertTrue(loginUser.getAuthorities().contains("ROLE_USER"));
         assertTrue(loginUser.getAuthorities().contains("system:user:list"));
+        assertEquals(
+                java.util.Set.of("system:user:list"),
+                java.util.Objects.requireNonNull(loginUser.getRoleInfo()).getMenuPermissions());
         assertEquals(2L, loginUser.getRoleId());
     }
 

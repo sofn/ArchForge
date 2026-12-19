@@ -99,7 +99,10 @@ public class AdminLoginUserFactory {
         }
         List<SysMenu> menuList = roleService.getMenuListByRoleId(roleId);
         Set<Long> menuIds = menuList.stream().map(SysMenu::getMenuId).collect(Collectors.toSet());
-        Set<String> permissions = menuList.stream().map(SysMenu::getPermission).collect(Collectors.toSet());
+        Set<String> permissions = menuList.stream()
+                .map(SysMenu::getPermission)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
         DataScopeEnum dataScopeEnum = BasicEnumUtil.fromValue(
                 DataScopeEnum.class, role.getDataScope() == null ? null : role.getDataScope().intValue());
         Set<Long> deptIdSet = Collections.emptySet();
