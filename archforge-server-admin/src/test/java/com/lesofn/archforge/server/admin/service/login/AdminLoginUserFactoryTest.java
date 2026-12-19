@@ -43,6 +43,7 @@ class AdminLoginUserFactoryTest {
     private SysRoleService roleService;
 
     @Spy
+    @SuppressWarnings("UnusedVariable") // injected into AdminLoginUserFactory by Mockito @InjectMocks
     private ArchForgeProperties appForgeConfig = new ArchForgeProperties();
 
     @InjectMocks

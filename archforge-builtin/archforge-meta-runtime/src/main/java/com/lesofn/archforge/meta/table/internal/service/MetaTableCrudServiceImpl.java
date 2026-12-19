@@ -236,7 +236,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
             if (jsonPath != null) {
                 params.addValue(paramName, value.toString());
                 sb.append(" AND ")
-                        .append(buildJsonPathExpression(column, jsonPath, paramName, value, mainAlias));
+                        .append(buildJsonPathExpression(column, jsonPath, paramName, mainAlias));
             } else if (isRangeSearch(column, value)) {
                 appendRangeCondition(sb, column, key, value, paramName, params, mainAlias);
             } else if (isLikeSearch(column)) {
@@ -322,7 +322,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         return false;
     }
 
-    private String buildJsonPathExpression(MetaColumn column, String jsonPath, String paramName, Object value,
+    private String buildJsonPathExpression(MetaColumn column, String jsonPath, String paramName,
             String mainAlias) {
         String quoted = mainAlias + "." + SqlIdentifier.quote(column.getColumnCode());
         String[] parts = jsonPath.split("\\.");

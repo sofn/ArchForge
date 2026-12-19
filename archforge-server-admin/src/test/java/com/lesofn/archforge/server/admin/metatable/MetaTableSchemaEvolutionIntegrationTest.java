@@ -63,9 +63,6 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
     private MetaTableCrudService crudService;
 
     @Autowired
-    private MetaTableRepository repository;
-
-    @Autowired
     private EvolutionProbe probe;
 
     @BeforeAll

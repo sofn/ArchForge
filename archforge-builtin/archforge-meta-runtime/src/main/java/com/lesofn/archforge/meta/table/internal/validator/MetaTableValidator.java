@@ -76,8 +76,6 @@ public class MetaTableValidator {
     /** Element types the DDL resolver knows — anything else used to become TEXT[] without a word. */
     private static final Set<String> ARRAY_ELEMENT_TYPES = Set.of("STRING", "INTEGER", "DECIMAL", "BOOLEAN");
     private static final Set<String> TYPED_ARRAY_ELEMENTS = Set.of("INTEGER", "DECIMAL", "BOOLEAN");
-    private static final String DATE_PATTERN = "yyyy-MM-dd";
-    private static final String DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
     private static final String TIMESTAMPTZ_PATTERN = "yyyy-MM-dd HH:mm:ssXXX";
     private static final DateTimeFormatter TIMESTAMPTZ_FORMATTER = DateTimeFormatter.ofPattern(TIMESTAMPTZ_PATTERN);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();

@@ -22,23 +22,23 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         MetaColumnType type = meta.getDataType();
         setTypeFlags(col, type);
         switch (type) {
-            case STRING -> handleString(col, meta);
-            case TEXT -> handleText(col, meta);
-            case INTEGER -> handleInteger(col, meta);
-            case DECIMAL -> handleDecimal(col, meta);
-            case BOOLEAN -> handleBoolean(col, meta);
-            case DATE -> handleDate(col, meta);
-            case DATETIME -> handleDateTime(col, meta);
+            case STRING -> handleString(col);
+            case TEXT -> handleText(col);
+            case INTEGER -> handleInteger(col);
+            case DECIMAL -> handleDecimal(col);
+            case BOOLEAN -> handleBoolean(col);
+            case DATE -> handleDate(col);
+            case DATETIME -> handleDateTime(col);
             case ENUM -> handleEnum(col, meta);
-            case JSON -> handleJson(col, meta);
+            case JSON -> handleJson(col);
             case FILE -> handleFile(col, meta);
             case IMAGE -> handleImage(col, meta);
             case MULTI_IMAGE -> handleMultiImage(col, meta);
-            case UUID -> handleUuid(col, meta);
-            case TIMESTAMPTZ -> handleTimestampTz(col, meta);
+            case UUID -> handleUuid(col);
+            case TIMESTAMPTZ -> handleTimestampTz(col);
             case ARRAY -> handleArray(col, meta);
-            case GEO -> handleGeo(col, meta);
-            case REFERENCE -> handleReference(col, meta);
+            case GEO -> handleGeo(col);
+            case REFERENCE -> handleReference(col);
         }
         setSearchAttributes(col, meta);
         col.setSearchCondition(buildSearchCondition(col));
@@ -73,7 +73,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setReference(type == MetaColumnType.REFERENCE);
     }
 
-    private void handleString(CodeGenColumn col, MetaColumn meta) {
+    private void handleString(CodeGenColumn col) {
         col.setJavaType("String");
         col.setTsType("string");
         col.setComponentType("input");
@@ -88,7 +88,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleText(CodeGenColumn col, MetaColumn meta) {
+    private void handleText(CodeGenColumn col) {
         col.setJavaType("String");
         col.setTsType("string");
         col.setComponentType("input");
@@ -103,7 +103,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleInteger(CodeGenColumn col, MetaColumn meta) {
+    private void handleInteger(CodeGenColumn col) {
         col.setJavaType("Long");
         col.setTsType("number");
         col.setComponentType("input-number");
@@ -114,7 +114,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleDecimal(CodeGenColumn col, MetaColumn meta) {
+    private void handleDecimal(CodeGenColumn col) {
         col.setJavaType("BigDecimal");
         col.setTsType("number");
         col.setComponentType("input-number");
@@ -137,7 +137,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleBoolean(CodeGenColumn col, MetaColumn meta) {
+    private void handleBoolean(CodeGenColumn col) {
         col.setJavaType("Boolean");
         col.setTsType("boolean");
         col.setComponentType("switch");
@@ -148,7 +148,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleDate(CodeGenColumn col, MetaColumn meta) {
+    private void handleDate(CodeGenColumn col) {
         col.setJavaType("LocalDate");
         col.setTsType("string");
         col.setComponentType("date-picker");
@@ -162,7 +162,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleDateTime(CodeGenColumn col, MetaColumn meta) {
+    private void handleDateTime(CodeGenColumn col) {
         col.setJavaType("LocalDateTime");
         col.setTsType("string");
         col.setComponentType("date-picker");
@@ -205,7 +205,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         addColumnAnnotation(col);
     }
 
-    private void handleJson(CodeGenColumn col, MetaColumn meta) {
+    private void handleJson(CodeGenColumn col) {
         col.setJavaType("String");
         col.setTsType("string");
         col.setComponentType("input");
@@ -270,7 +270,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         }
     }
 
-    private void handleUuid(CodeGenColumn col, MetaColumn meta) {
+    private void handleUuid(CodeGenColumn col) {
         col.setJavaType("UUID");
         col.setTsType("string");
         col.setComponentType("input");
@@ -288,7 +288,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         }
     }
 
-    private void handleTimestampTz(CodeGenColumn col, MetaColumn meta) {
+    private void handleTimestampTz(CodeGenColumn col) {
         col.setJavaType("OffsetDateTime");
         col.setTsType("string");
         col.setComponentType("date-picker");
@@ -345,7 +345,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         }
     }
 
-    private void handleGeo(CodeGenColumn col, MetaColumn meta) {
+    private void handleGeo(CodeGenColumn col) {
         col.setJavaType("String");
         col.setTsType("string");
         col.setComponentType("input");
@@ -362,7 +362,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         }
     }
 
-    private void handleReference(CodeGenColumn col, MetaColumn meta) {
+    private void handleReference(CodeGenColumn col) {
         col.setJavaType("Long");
         col.setTsType("number");
         col.setComponentType("input-number");

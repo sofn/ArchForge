@@ -34,7 +34,7 @@ public class SchemaDiffEngine {
      * 执行顺序：RENAME → DROP → ADD → ALTER（type/default/null/index）。
      */
     public List<SchemaChange> diff(MetaTable table, List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
-        validate(table, oldColumns, newColumns);
+        validate(oldColumns, newColumns);
 
         Map<Long, MetaColumn> oldById = new HashMap<>();
         for (MetaColumn old : oldColumns) {
@@ -94,7 +94,7 @@ public class SchemaDiffEngine {
         return changes;
     }
 
-    private void validate(MetaTable table, List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
+    private void validate(List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
         if (newColumns == null || newColumns.isEmpty()) {
             throw new MetaTableException("Schema 演进至少需要保留一个字段");
         }

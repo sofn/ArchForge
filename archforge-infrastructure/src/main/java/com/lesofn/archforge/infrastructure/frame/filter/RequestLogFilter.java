@@ -63,7 +63,7 @@ public class RequestLogFilter implements Filter {
         // ScopedValue: entire filter chain runs within context scope, auto-cleanup on exit
         try {
             ScopedValueContext.runInScope(
-                    context, () -> doFilterInScope(request, response, filterChain, context, path));
+                    context, () -> doFilterInScope(request, response, filterChain, path));
         } catch (IOException | ServletException e) {
             throw e;
         } catch (Exception e) {
@@ -79,7 +79,6 @@ public class RequestLogFilter implements Filter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain,
-            RequestContext context,
             String path)
             throws IOException, ServletException {
         if (isStaticOrSwagger(path)) {

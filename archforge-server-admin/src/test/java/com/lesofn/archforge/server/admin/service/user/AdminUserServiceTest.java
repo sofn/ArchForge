@@ -46,14 +46,17 @@ class AdminUserServiceTest {
     @Mock
     private SysUserService sysUserService;
     @Mock
+    @SuppressWarnings("UnusedVariable") // injected into AdminUserServiceImpl by Mockito @InjectMocks
     private SysDeptService sysDeptService;
     @Mock
     private AdminUserConvertor adminUserMapper;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
+    @SuppressWarnings("UnusedVariable") // injected into AdminUserServiceImpl by Mockito @InjectMocks
     private RedisUtil redisUtil;
     @Mock
+    @SuppressWarnings("UnusedVariable") // injected into AdminUserServiceImpl by Mockito @InjectMocks
     private DataScopeSpecification dataScopeSpecification;
     @Mock
     private UserSessionRevoker userSessionRevoker;

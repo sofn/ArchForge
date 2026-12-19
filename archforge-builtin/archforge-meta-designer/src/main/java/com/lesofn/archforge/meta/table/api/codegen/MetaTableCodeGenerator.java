@@ -81,7 +81,7 @@ public class MetaTableCodeGenerator {
 
         List<Path> files = new ArrayList<>();
         files.addAll(renderBackend(backendOutputDir, model));
-        files.addAll(renderFrontend(frontendRoot, frontendOutputDir, model));
+        files.addAll(renderFrontend(frontendRoot, model));
 
         extensionRegistry.postProcess(backendOutputDir, frontendRoot, model, files);
 
@@ -219,7 +219,7 @@ public class MetaTableCodeGenerator {
         return renderAll(backendDir, templateToPath, model);
     }
 
-    private List<Path> renderFrontend(Path frontendRoot, Path frontendOutputDir, Map<String, Object> model) {
+    private List<Path> renderFrontend(Path frontendRoot, Map<String, Object> model) {
         String tableCode = (String) model.get("tableCode");
         Map<String, String> templateToPath = new LinkedHashMap<>();
         templateToPath.put("api.ts.ftl", "src/api/" + tableCode + ".ts");

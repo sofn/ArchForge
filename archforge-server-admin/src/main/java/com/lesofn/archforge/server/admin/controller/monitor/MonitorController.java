@@ -7,7 +7,6 @@ import com.lesofn.archforge.common.auth.LoginInfo;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
-import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.request.OnlineLogListRequest;
 import com.lesofn.archforge.server.admin.dto.response.CacheInfoResponse;
@@ -40,7 +39,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/monitor")
 public class MonitorController {
 
-    private final RedisUtil redisUtil;
     private final StringRedisTemplate stringRedisTemplate;
 
     @Operation(summary = "在线用户列表")

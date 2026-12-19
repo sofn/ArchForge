@@ -201,10 +201,6 @@ subprojects {
                     // Baseline severity strategy: default (ERROR) blocks compile for genuine bug
                     // patterns. Project-specific downgrades live here and must carry a reason.
 
-                    // UnusedVariable crashes Error Prone 2.50.0 itself (overlapping SuggestedFix
-                    // ranges, upstream bug — see TokenService.java) — OFF until an upgrade fixes it.
-                    check("UnusedVariable", net.ltgt.gradle.errorprone.CheckSeverity.OFF)
-
                     // NullAway: 分析 jspecify @NullMarked 的包（项目全量 @NullMarked）。
                     // 全仓库 main+test 已清零 —— 全局 ERROR，任何回归直接 fail compile。
                     check("NullAway", net.ltgt.gradle.errorprone.CheckSeverity.ERROR)

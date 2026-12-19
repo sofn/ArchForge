@@ -177,7 +177,7 @@ public class AlterTableDdlGenerator {
         List<MetaColumn> newMembers = change.getNewGroupColumns();
 
         if (oldMembers != null && !oldMembers.isEmpty()) {
-            statements.add(buildDropIndex(physicalTableCode, oldMembers, change.getOldIndexGroup(), change.getOldIndexType()));
+            statements.add(buildDropIndex(physicalTableCode, oldMembers, change.getOldIndexGroup()));
         }
         if (newMembers != null && !newMembers.isEmpty()) {
             statements.add(buildCreateIndex(physicalTableCode, newMembers, change.getNewIndexGroup(),
@@ -187,8 +187,7 @@ public class AlterTableDdlGenerator {
         return List.of(new SchemaDdl(change, statements));
     }
 
-    private String buildDropIndex(String physicalTableCode, List<MetaColumn> members, String indexNameOrGroup,
-            String indexType) {
+    private String buildDropIndex(String physicalTableCode, List<MetaColumn> members, String indexNameOrGroup) {
         String indexName = buildIndexName(physicalTableCode, indexNameOrGroup, members);
         return "DROP INDEX IF EXISTS " + SqlIdentifier.quote(indexName);
     }

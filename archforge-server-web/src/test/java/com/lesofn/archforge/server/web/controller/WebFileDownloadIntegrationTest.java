@@ -47,7 +47,7 @@ class WebFileDownloadIntegrationTest extends AbstractWebIntegrationTest {
     @Test
     void privateFileDownloadsForUploaderOnlyWhilePublicDownloadsAnonymously() throws Exception {
         SysUser owner = createUser("file.owner.t3", "file.owner.t3@example.com");
-        SysUser other = createUser("file.other.t3", "file.other.t3@example.com");
+        createUser("file.other.t3", "file.other.t3@example.com");
 
         byte[] content = "hello-file".getBytes(StandardCharsets.UTF_8);
         String publicPath = "test/t3-public.txt";

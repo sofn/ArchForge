@@ -26,6 +26,7 @@ public class SysDictServiceImplTest {
     @Mock
     private SysDictTypeRepository typeRepository;
     @Mock
+    @SuppressWarnings("UnusedVariable") // injected into SysDictServiceImpl by Mockito @InjectMocks
     private SysDictItemRepository itemRepository;
     @Mock
     private EnumDictionaryRegistry enumDictionaryRegistry;
