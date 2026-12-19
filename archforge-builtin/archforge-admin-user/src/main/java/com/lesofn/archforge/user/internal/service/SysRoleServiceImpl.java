@@ -1,5 +1,6 @@
 package com.lesofn.archforge.user.internal.service;
 
+import com.lesofn.archforge.user.internal.dao.SysRoleMenuRepository;
 import com.lesofn.archforge.user.internal.dao.SysRoleRepository;
 import com.lesofn.archforge.user.api.domain.SysMenu;
 import com.lesofn.archforge.user.api.domain.SysRole;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SysRoleServiceImpl implements SysRoleService {
 
     private final SysRoleRepository roleRepository;
+    private final SysRoleMenuRepository roleMenuRepository;
 
     @Override
     public Optional<SysRole> findById(Long id) {
@@ -70,6 +72,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Transactional
     public void deleteById(Long id) {
         roleRepository.deleteById(id);
+        roleMenuRepository.deleteByRoleId(id);
     }
 
     @Override
@@ -82,6 +85,7 @@ public class SysRoleServiceImpl implements SysRoleService {
                             role.setDeleted(true);
                             role.setUpdateTime(LocalDateTime.now(ZoneId.systemDefault()));
                             roleRepository.save(role);
+                            roleMenuRepository.deleteByRoleId(id);
                         });
     }
 

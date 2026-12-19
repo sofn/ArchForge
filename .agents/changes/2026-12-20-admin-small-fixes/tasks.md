@@ -4,10 +4,10 @@ Each behaviour task: failing test first where applicable, then the fix, then mod
 
 | # | Repo | Task | Files | Verify | Status |
 |---|------|------|-------|--------|--------|
-| T1 | `ArchForge` | A1 — Flyway V30 fixes Server Monitor menu path (`/system/monitor/server/index` → `/monitor/server/index`) | new `V30__fix_server_monitor_menu_path.sql`; assertion in `PermissionSeedConsistencyIntegrationTest` | `./gradlew :archforge-server-admin:test --tests '*PermissionSeedConsistencyIntegrationTest*'` | pending |
-| T2 | `ArchForge` | A2 — filter blank/null permissions in `AdminLoginUserFactory.getRoleInfo` | `AdminLoginUserFactory.java`, `AdminLoginUserFactoryTest.java` | `./gradlew :archforge-server-admin:test --tests '*AdminLoginUserFactoryTest*'` | pending |
-| T3 | `ArchForge` | A3 — clean `sys_role_menu` on role delete/soft-delete | `SysRoleServiceImpl.java`, new/updated `SysRoleServiceTest` | `./gradlew :archforge-builtin:archforge-admin-user:test :archforge-server-admin:test --tests '*Role*'` | pending |
-| T4 | `ArchForge` | Backend full gate & push | `execution-log.md` | `./gradlew verify` | pending |
+| T1 | `ArchForge` | A1 — Flyway V30 fixes Server Monitor menu path (`/system/monitor/server/index` → `/monitor/server/index`) | new `V30__fix_server_monitor_menu_path.sql`; assertion in `PermissionSeedConsistencyIntegrationTest` | `./gradlew :archforge-server-admin:test --tests '*PermissionSeedConsistencyIntegrationTest*'` | done |
+| T2 | `ArchForge` | A2 — filter blank/null permissions in `AdminLoginUserFactory.getRoleInfo` | `AdminLoginUserFactory.java`, `AdminLoginUserFactoryTest.java` | `./gradlew :archforge-server-admin:test --tests '*AdminLoginUserFactoryTest*'` | done |
+| T3 | `ArchForge` | A3 — clean `sys_role_menu` on role delete/soft-delete | `SysRoleServiceImpl.java`, new/updated `SysRoleServiceTest` | `./gradlew :archforge-builtin:archforge-admin-user:test :archforge-server-admin:test --tests '*Role*'` | done |
+| T4 | `ArchForge` | Backend full gate & push | `execution-log.md` | `./gradlew verify` | done |
 | T5 | `ArchForgeAdmin` | A7 — ignore generated SDK files in `.prettierignore`, sync `schema.d.ts` / `enums.generated.ts`, fix `linter.yml` install ordering | `.prettierignore`, `src/types/schema.d.ts`, `src/types/enums.generated.ts`, `.github/workflows/linter.yml` | `pnpm gen:api && git diff --exit-code src/types/schema.d.ts && pnpm lint && pnpm typecheck` | pending |
 | T6 | `ArchForgeAdmin` | A4 — call `POST /admin/auth/logout` on user logout (best-effort with `refreshToken`), skip on forced expiry logout | `src/api/user.ts`, `src/store/modules/user.ts`, `src/utils/http/index.ts`, new `src/store/modules/user.test.ts` | `pnpm test` | pending |
 | T7 | `ArchForgeAdmin` | A5 — guard Dashboard API calls by `dashboard:view` and User page `getAllRoleList` by `system:role:query` | `src/views/welcome/index.vue`, `src/views/system/user/utils/hook.tsx`, unit tests | `pnpm test && pnpm typecheck` | pending |
