@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.security.SecurityException;
@@ -110,7 +112,7 @@ class ApiSignInterceptorTest {
     }
 
     @Test
-    void invalidSignature_throwsInvalid() throws Exception {
+    void invalidSignature_throwsInvalidAndDoesNotConsumeNonce() throws Exception {
         long timestamp = System.currentTimeMillis();
         String nonce = "nonce2";
         HandlerMethod handler = handlerMethod("signed");
@@ -118,6 +120,40 @@ class ApiSignInterceptorTest {
         mockRequestHeaders(timestamp, nonce, "wrong-sign");
 
         assertThrows(SecurityException.class, () -> interceptor.preHandle(request, response, handler));
+        verify(nonceBucket, never()).setIfAbsent(anyString(), any(Duration.class));
+    }
+
+    @Test
+    void signatureBoundToMethodPathAndQuery_rejectsReplayOnDifferentTarget() throws Exception {
+        long timestamp = System.currentTimeMillis();
+        String nonce = "nonce-bind";
+        String body = "{\"amount\":1}";
+        String sign = sign("POST", "/signed", timestamp, nonce, body);
+        HandlerMethod handler = handlerMethod("signed");
+
+        MockHttpServletRequest wrongMethod = new MockHttpServletRequest("DELETE", "/signed");
+        wrongMethod.setContentType("application/json");
+        wrongMethod.setContent(body.getBytes(StandardCharsets.UTF_8));
+        signHeaders(wrongMethod, timestamp, nonce, sign);
+        assertThrows(SecurityException.class, () -> interceptor.preHandle(
+                new RequestLogRequestWrapper(new RepeatableRequestWrapper(wrongMethod)), response, handler));
+
+        MockHttpServletRequest wrongPath = new MockHttpServletRequest("POST", "/other");
+        wrongPath.setContentType("application/json");
+        wrongPath.setContent(body.getBytes(StandardCharsets.UTF_8));
+        signHeaders(wrongPath, timestamp, nonce, sign);
+        assertThrows(SecurityException.class, () -> interceptor.preHandle(
+                new RequestLogRequestWrapper(new RepeatableRequestWrapper(wrongPath)), response, handler));
+
+        MockHttpServletRequest wrongQuery = new MockHttpServletRequest("POST", "/signed");
+        wrongQuery.setQueryString("id=2");
+        wrongQuery.setContentType("application/json");
+        wrongQuery.setContent(body.getBytes(StandardCharsets.UTF_8));
+        signHeaders(wrongQuery, timestamp, nonce, sign);
+        assertThrows(SecurityException.class, () -> interceptor.preHandle(
+                new RequestLogRequestWrapper(new RepeatableRequestWrapper(wrongQuery)), response, handler));
+
+        verify(nonceBucket, never()).setIfAbsent(anyString(), any(Duration.class));
     }
 
     @Test
@@ -203,6 +239,9 @@ class ApiSignInterceptorTest {
     }
 
     private void mockRequestHeaders(long timestamp, String nonce, String sign) {
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/signed");
+        when(request.getQueryString()).thenReturn(null);
         when(request.getHeader("X-App-Key")).thenReturn(APP_KEY);
         when(request.getHeader("X-Timestamp")).thenReturn(String.valueOf(timestamp));
         when(request.getHeader("X-Nonce")).thenReturn(nonce);
@@ -210,7 +249,12 @@ class ApiSignInterceptorTest {
     }
 
     private String sign(long timestamp, String nonce, String body) throws Exception {
-        String payload = APP_KEY + timestamp + nonce + body;
+        return sign("POST", "/signed", timestamp, nonce, body);
+    }
+
+    private String sign(String method, String target, long timestamp, String nonce, String body) throws Exception {
+        String payload = method.toUpperCase(Locale.ROOT) + "\n" + target + "\n" + APP_KEY + "\n" + timestamp + "\n" + nonce +
+                "\n" + body;
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(APP_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         byte[] bytes = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));

@@ -80,15 +80,10 @@ public class ApiSignInterceptor implements HandlerInterceptor {
             throw new SecurityException(SecurityErrorCode.SIGN_EXPIRED);
         }
 
-        String nonceKey = NONCE_KEY_PREFIX + nonce;
-        RBucket<String> nonceBucket = redissonClient.getBucket(nonceKey);
-        if (!nonceBucket.setIfAbsent("1", Duration.ofSeconds(apiSignProperties.getNonceTtlSeconds()))) {
-            log.warn("Replay attack detected, nonce: {}", nonce);
-            throw new SecurityException(SecurityErrorCode.REPLAY_ATTACK);
-        }
-
         String body = resolveBody(request);
-        String payload = appKey + timestamp + nonce + body;
+        String target = resolveRequestTarget(request);
+        String method = request.getMethod() == null ? "" : request.getMethod().toUpperCase(Locale.ROOT);
+        String payload = method + "\n" + target + "\n" + appKey + "\n" + timestamp + "\n" + nonce + "\n" + body;
         String expected = hmacSha256Hex(secret, payload);
 
         if (!constantTimeEquals(sign, expected)) {
@@ -96,7 +91,21 @@ public class ApiSignInterceptor implements HandlerInterceptor {
             throw new SecurityException(SecurityErrorCode.SIGN_INVALID);
         }
 
+        // 先验签再占用 nonce：未持有密钥的伪造请求不能污染/耗尽有效 nonce 或刷爆 Redis
+        String nonceKey = NONCE_KEY_PREFIX + appKey + ":" + nonce;
+        RBucket<String> nonceBucket = redissonClient.getBucket(nonceKey);
+        if (!nonceBucket.setIfAbsent("1", Duration.ofSeconds(apiSignProperties.getNonceTtlSeconds()))) {
+            log.warn("Replay attack detected, appKey: {}, nonce: {}", appKey, nonce);
+            throw new SecurityException(SecurityErrorCode.REPLAY_ATTACK);
+        }
+
         return true;
+    }
+
+    private String resolveRequestTarget(HttpServletRequest request) {
+        String uri = request.getRequestURI() == null ? "" : request.getRequestURI();
+        String query = request.getQueryString();
+        return query == null || query.isEmpty() ? uri : uri + "?" + query;
     }
 
     private String resolveBody(HttpServletRequest request) throws Exception {
