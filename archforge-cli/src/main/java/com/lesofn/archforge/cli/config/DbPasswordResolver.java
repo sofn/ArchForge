@@ -24,6 +24,9 @@ public final class DbPasswordResolver {
     public static Result resolve(Path repoRoot, @Nullable String cliPassword) {
         Path envFile = ProjectPaths.envFile(repoRoot);
         if (cliPassword != null && !cliPassword.isBlank()) {
+            if (cliPassword.indexOf('\n') >= 0 || cliPassword.indexOf('\r') >= 0) {
+                throw new IllegalArgumentException("--db-password must not contain newline characters");
+            }
             persistIfMissing(envFile, cliPassword, "--db-password");
             return new Result(cliPassword, "--db-password", false);
         }
@@ -66,8 +69,10 @@ public final class DbPasswordResolver {
             if (!existing.isEmpty() && !existing.endsWith("\n")) {
                 existing += System.lineSeparator();
             }
+            SecretGenerator.createOwnerOnlyFileIfAbsent(envFile);
             Files.writeString(
                     envFile, existing + "DB_PASSWORD=" + value + System.lineSeparator(), StandardCharsets.UTF_8);
+            SecretGenerator.restrictOwnerOnly(envFile, false);
         } catch (IOException e) {
             System.out.println("note: could not persist DB_PASSWORD to .env: " + e.getMessage());
         }

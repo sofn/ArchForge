@@ -194,8 +194,15 @@ public class ComposeSupport {
      * desync (local connections inside the container are trust-authenticated).
      */
     public int syncDbPassword(String user, String password) {
-        String sql = "ALTER USER \"" + user.replace("\"", "\"\"") + "\" WITH PASSWORD '" + password.replace("'", "''") + "'";
-        int code = execInfra(List.of("postgres", "psql", "-U", user, "-d", "postgres", "-c", sql));
+        // Pipe the ALTER USER statement over psql stdin so the plaintext password never appears
+        // in process argv (/proc/<pid>/cmdline), --verbose command echo, or exception messages.
+        String sql = "ALTER USER \"" + user.replace("\"", "\"\"") + "\" WITH PASSWORD '" + password.replace("'", "''") + "';" +
+                System.lineSeparator();
+        List<String> command = infraBase();
+        command.add("exec");
+        command.add("-T");
+        command.addAll(List.of("postgres", "psql", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", "postgres"));
+        int code = processRunner.runWithStdin(command, ProjectPaths.dockerDir(repoRoot), Map.of(), sql);
         if (code != 0) {
             System.out.println(
                     "WARN: could not sync DB_PASSWORD into postgres — the app may fail to connect.");

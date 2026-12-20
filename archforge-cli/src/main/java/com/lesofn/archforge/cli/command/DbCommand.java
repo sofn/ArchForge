@@ -90,12 +90,18 @@ public class DbCommand implements Callable<Integer> {
             Path backupDir = ProjectPaths.backupDir(root);
             try {
                 Files.createDirectories(backupDir);
+                com.lesofn.archforge.cli.secret.SecretGenerator.restrictOwnerOnly(backupDir, true);
             } catch (Exception e) {
                 throw new IllegalStateException("Cannot create backup dir", e);
             }
             String stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)
                     .format(LocalDateTime.now(ZoneId.systemDefault()));
             Path file = backupDir.resolve("archforge_" + stamp + ".sql");
+            try {
+                com.lesofn.archforge.cli.secret.SecretGenerator.createOwnerOnlyFileIfAbsent(file);
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot create backup file", e);
+            }
             ComposeSupport compose = new ComposeSupport(new ProcessRunner(), root);
             String user = DbPasswordResolver.resolveDbUsername(root);
             String db = DbPasswordResolver.resolveDbName(root);

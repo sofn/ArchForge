@@ -84,6 +84,37 @@ public class ProcessRunner {
         }
     }
 
+    public int runWithStdin(
+            List<String> command, Path workingDir, Map<String, String> extraEnv, String stdinContent) {
+        echo(command, workingDir);
+        try {
+            ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
+            if (workingDir != null) {
+                builder.directory(workingDir.toFile());
+            }
+            builder.environment().putAll(extraEnv);
+            builder.redirectErrorStream(true);
+            Process process = builder.start();
+            try (java.io.OutputStream stdin = process.getOutputStream()) {
+                stdin.write(stdinContent.getBytes(StandardCharsets.UTF_8));
+                stdin.flush();
+            }
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (!output.isBlank()) {
+                System.out.print(output);
+                if (!output.endsWith(System.lineSeparator())) {
+                    System.out.println();
+                }
+            }
+            return process.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while running: " + command, e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to run: " + command, e);
+        }
+    }
+
     public record RunResult(int exitCode, String stdout) {
     }
 
@@ -95,10 +126,9 @@ public class ProcessRunner {
             if (workingDir != null) {
                 builder.directory(workingDir.toFile());
             }
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
             Process process = builder.start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            // drain stderr so it cannot block the process
-            process.getErrorStream().transferTo(java.io.OutputStream.nullOutputStream());
             return new RunResult(process.waitFor(), output);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

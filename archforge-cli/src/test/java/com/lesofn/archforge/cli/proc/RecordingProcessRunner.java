@@ -33,6 +33,13 @@ public class RecordingProcessRunner extends ProcessRunner {
         return fails.test(command) ? failureCode : 0;
     }
 
+    @Override
+    public int runWithStdin(
+            List<String> command, Path workingDir, Map<String, String> extraEnv, String stdinContent) {
+        calls.add(new Call(List.copyOf(command), Map.copyOf(extraEnv)));
+        return fails.test(command) ? failureCode : 0;
+    }
+
     public boolean ran(String fragment) {
         return calls.stream().anyMatch(call -> String.join(" ", call.command()).contains(fragment));
     }

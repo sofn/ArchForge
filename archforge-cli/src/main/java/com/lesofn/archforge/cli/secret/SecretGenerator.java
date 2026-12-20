@@ -5,12 +5,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -67,10 +70,39 @@ public final class SecretGenerator {
                 lines.add(key + "=" + value);
                 written.put(key, value);
             }
+            createOwnerOnlyFileIfAbsent(envFile);
             Files.write(envFile, lines, StandardCharsets.UTF_8);
+            restrictOwnerOnly(envFile, false);
             return written;
         } catch (IOException e) {
             throw new IllegalStateException("Failed to write env file: " + envFile, e);
+        }
+    }
+
+    /** Creates {@code file} with POSIX {@code 0600} permissions when absent (safe fallback on non-POSIX FS). */
+    public static void createOwnerOnlyFileIfAbsent(Path file) throws IOException {
+        if (Files.exists(file)) {
+            return;
+        }
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        try {
+            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
+            Files.createFile(file, PosixFilePermissions.asFileAttribute(perms));
+        } catch (UnsupportedOperationException ignored) {
+            Files.createFile(file);
+        }
+    }
+
+    /** Restricts {@code path} to owner-only POSIX permissions ({@code 0700} for directories, {@code 0600} for files). */
+    public static void restrictOwnerOnly(Path path, boolean directory) throws IOException {
+        try {
+            Set<PosixFilePermission> perms = PosixFilePermissions.fromString(directory ? "rwx------" : "rw-------");
+            Files.setPosixFilePermissions(path, perms);
+        } catch (UnsupportedOperationException ignored) {
+            // Windows / non-POSIX filesystem
         }
     }
 
