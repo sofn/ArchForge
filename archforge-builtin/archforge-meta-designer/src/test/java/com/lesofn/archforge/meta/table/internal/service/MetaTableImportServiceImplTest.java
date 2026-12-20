@@ -261,6 +261,47 @@ class MetaTableImportServiceImplTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void importPreservesArrayElementTypeAndPhysicalNotNullWithDefault() {
+        List<ColumnInfo> cols = new java.util.ArrayList<>(compatibleColumns());
+        cols.add(col("scores", "_int8", true, null, null, null, null, 9));
+        cols.add(col("status", "varchar", false, "'ACTIVE'::character varying", 32, null, null, 10));
+        stubTable("legacy_array", cols, List.of("id"));
+
+        MetaTable saved = new MetaTable();
+        saved.setId(55L);
+        when(metaTableRepository.save(org.mockito.ArgumentMatchers.any(MetaTable.class))).thenReturn(saved);
+
+        service.importTable("legacy_array", "含数组表", null, 1L);
+
+        ArgumentCaptor<List<MetaColumn>> colCaptor = ArgumentCaptor.forClass(List.class);
+        verify(metaColumnRepository).saveAll(colCaptor.capture());
+        List<MetaColumn> savedCols = colCaptor.getValue();
+        MetaColumn scores = savedCols.stream().filter(c -> "scores".equals(c.getColumnCode())).findFirst().orElseThrow();
+        MetaColumn status = savedCols.stream().filter(c -> "status".equals(c.getColumnCode())).findFirst().orElseThrow();
+
+        assertEquals("INTEGER", scores.getArrayElementType());
+        assertEquals(true, scores.getNullable());
+        assertEquals(false, status.getRequired());
+        assertEquals(false, status.getNullable(), "NOT NULL DEFAULT column must keep nullable=false");
+    }
+
+    @Test
+    void previewRejectsTableCodeAlreadyUsedGloballyIncludingSoftDeleted() {
+        stubTable("orders", compatibleColumns(), List.of("id"));
+        MetaTable softDeleted = new MetaTable();
+        softDeleted.setTableCode("orders");
+        softDeleted.setTablePrefix("meta_");
+        softDeleted.setDeleted(true);
+        when(metaTableRepository.findByTableCode("orders")).thenReturn(java.util.Optional.of(softDeleted));
+
+        TableImportPreview preview = service.preview("orders");
+
+        assertFalse(preview.isCompatible());
+        assertTrue(preview.getReasons().stream().anyMatch(r -> r.contains("已注册")));
+    }
+
+    @Test
     void singleColumnUniqueIndexMapsToUniqueFlag() {
         stubTable("uniq_table", compatibleColumns(), List.of("id"));
         when(introspector.scanIndexes("uniq_table"))

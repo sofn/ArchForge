@@ -66,7 +66,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
     @Transactional
     public Long create(MetaTable table, List<MetaColumn> columns) {
         writeGuard.check();
-        if (metaTableRepository.existsByTableCodeAndDeletedFalse(table.getTableCode())) {
+        if (metaTableRepository.findByTableCode(table.getTableCode()).isPresent()) {
             throw new MetaTableException(META_TABLE_CODE_EXISTS);
         }
         if (table.getTablePrefix() == null || table.getTablePrefix().isEmpty()) {
@@ -434,7 +434,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         String base = originalCode + "_copy";
         String code = base;
         int suffix = 2;
-        while (metaTableRepository.existsByTableCodeAndDeletedFalse(code)) {
+        while (metaTableRepository.findByTableCode(code).isPresent()) {
             code = base + suffix;
             suffix++;
         }

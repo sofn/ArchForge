@@ -44,11 +44,17 @@ public class TableImportPreview {
         /** 映射出的 MetaColumnType 名；audit 列或不可映射时为 null。 */
         private @Nullable String dataType;
 
+        /** ARRAY 列的元素类型（STRING / INTEGER / DECIMAL / BOOLEAN）。 */
+        private @Nullable String arrayElementType;
+
         private @Nullable Integer length;
 
         private @Nullable Integer precision;
 
         private @Nullable Integer scale;
+
+        /** 物理列实际可空性（与 information_schema.columns.is_nullable 一致）。 */
+        private boolean nullable;
 
         /** NOT NULL 且无默认值 → required=true。 */
         private boolean required;

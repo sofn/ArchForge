@@ -59,13 +59,14 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
     @Transactional(readOnly = true)
     public List<ImportableTableInfo> listImportable() {
         Set<String> registeredNames = registeredPhysicalNames();
+        Set<String> existingCodes = allTableCodes();
         List<ImportableTableInfo> result = new ArrayList<>();
         for (PostgresSchemaIntrospector.TableInfo table : introspector.listTables()) {
             ImportableTableInfo info = new ImportableTableInfo();
             info.setTableName(table.name());
             info.setComment(table.comment());
             info.setEstimatedRows(table.estimatedRows());
-            boolean registered = registeredNames.contains(table.name());
+            boolean registered = registeredNames.contains(table.name()) || existingCodes.contains(table.name());
             info.setRegistered(registered);
 
             List<ColumnInfo> columns = introspector.listColumns(table.name());
@@ -86,7 +87,8 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
         List<ColumnInfo> columns = introspector.listColumns(tableName);
         List<String> pkColumns = introspector.primaryKeyColumns(tableName);
         IndexScan indexScan = introspector.scanIndexes(tableName);
-        boolean registered = registeredPhysicalNames().contains(tableName);
+        boolean registered = registeredPhysicalNames().contains(tableName) || metaTableRepository.findByTableCode(tableName)
+                .isPresent();
 
         TableImportPreview preview = new TableImportPreview();
         preview.setTableName(tableName);
@@ -242,9 +244,11 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
             return pc;
         }
         pc.setDataType(mapped.type().name());
+        pc.setArrayElementType(mapped.arrayElementType());
         pc.setLength(mapped.length());
         pc.setPrecision(mapped.precision());
         pc.setScale(mapped.scale());
+        pc.setNullable(column.nullable());
         pc.setRequired(!column.nullable() && column.columnDefault() == null && !column.identity());
         Boolean uniqueFlag = indexFlags.get(column.name());
         pc.setUnique(Boolean.TRUE.equals(uniqueFlag));
@@ -264,6 +268,9 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
         column.setColumnName(comment != null && !comment.isBlank() ? comment : pc.getColumnCode());
         column.setDataType(com.lesofn.archforge.meta.table.api.domain.MetaColumnType.of(
                 java.util.Objects.requireNonNull(pc.getDataType())));
+        if (pc.getArrayElementType() != null) {
+            column.setArrayElementType(pc.getArrayElementType());
+        }
         column.setLength(pc.getLength());
         if (pc.getPrecision() != null) {
             column.setPrecision(pc.getPrecision());
@@ -271,7 +278,7 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
         if (pc.getScale() != null) {
             column.setScale(pc.getScale());
         }
-        column.setNullable(!pc.isRequired());
+        column.setNullable(pc.isNullable());
         column.setRequired(pc.isRequired());
         column.setUnique(pc.isUnique());
         column.setIndex(pc.isIndexed() && !pc.isUnique());
@@ -317,5 +324,15 @@ public class MetaTableImportServiceImpl implements MetaTableImportService {
             names.add(t.physicalTableName());
         }
         return names;
+    }
+
+    private Set<String> allTableCodes() {
+        Set<String> codes = new java.util.HashSet<>();
+        for (MetaTable t : metaTableRepository.findAll()) {
+            if (t.getTableCode() != null) {
+                codes.add(t.getTableCode());
+            }
+        }
+        return codes;
     }
 }
