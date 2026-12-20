@@ -50,11 +50,11 @@ const {
         />
       </el-form-item>
 <#list searchableColumns as col>
-      <el-form-item label="${col.columnName}" prop="${col.fieldName}">
+      <el-form-item label="${col.columnNameHtml}" prop="${col.fieldName}">
 <#if col.isFile || col.isImage>
         <el-input-number
           v-model="form.${col.fieldName}"
-          placeholder="${col.columnName} fileId"
+          placeholder="${col.columnNameHtml} fileId"
           class="w-30!"
         />
 <#elseif col.rangeSearch>
@@ -105,7 +105,7 @@ const {
 <#elseif col.isString || col.isText || col.isJson || col.isUuid || col.isGeo>
         <el-input
           v-model="form.${col.fieldName}"
-          placeholder="${col.columnName}"
+          placeholder="${col.columnNameHtml}"
           clearable
           class="w-30!"
         />
@@ -113,7 +113,7 @@ const {
         <el-input-number
           v-model="form.${col.fieldName}"
           :precision="<#if col.isDecimal>${col.scale?c}<#else>0</#if>"
-          placeholder="${col.columnName}"
+          placeholder="${col.columnNameHtml}"
           class="w-30!"
         />
 <#elseif col.isBoolean>
@@ -127,18 +127,18 @@ const {
           v-model="form.${col.fieldName}"
           type="${col.dateType}"
           value-format="${col.dateValueFormat}"
-          placeholder="${col.columnName}"
+          placeholder="${col.columnNameHtml}"
           class="w-30!"
         />
 <#elseif col.isEnum>
         <el-select
           v-model="form.${col.fieldName}"
-          placeholder="${col.columnName}"
+          placeholder="${col.columnNameHtml}"
           clearable
           class="w-30!"
         >
           <#list col.options as opt>
-          <el-option label="${opt.label}" value="${opt.value}" />
+          <el-option label="${opt.labelHtml}" value="${opt.valueHtml}" />
           </#list>
         </el-select>
 <#elseif col.isArray>
@@ -149,7 +149,7 @@ const {
           filterable
           default-first-option
           collapse-tags
-          placeholder="${col.columnName}"
+          placeholder="${col.columnNameHtml}"
           clearable
           class="w-30!"
         />
@@ -171,7 +171,7 @@ const {
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="${tableName}" :columns="columns" @refresh="onSearch">
+    <PureTableBar title="${tableNameHtml}" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
           v-if="hasPerms(['${tableCode}:add'])"

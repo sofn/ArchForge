@@ -7,6 +7,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.domain.OptionItem;
+import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
 public final class CodeGenModelFactory {
 
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^A-Za-z0-9]+");
+    private static final Pattern SAFE_BASE_PATH = Pattern.compile("^/[A-Za-z0-9/_-]+$");
 
     private CodeGenModelFactory() {
     }
@@ -38,11 +40,20 @@ public final class CodeGenModelFactory {
         String basePath = options.getBasePath();
         if (basePath == null || basePath.isBlank()) {
             basePath = "/generated/" + tableCode;
+        } else {
+            validateBasePath(basePath);
         }
         String packageBase = "com.lesofn.archforge.generated." + javaPackage;
+        String safeTableName = tableName == null ? "" : tableName;
 
         model.put("tableCode", tableCode);
-        model.put("tableName", tableName == null ? "" : tableName);
+        model.put("tableName", safeTableName);
+        model.put("tableNameJava", escapeJavaString(safeTableName));
+        model.put("tableNameSql", escapeSqlString(safeTableName));
+        model.put("tableNameSqlComment", escapeSqlComment(safeTableName));
+        model.put("tableNameSqlJson", escapeSqlString(escapeJavaString(safeTableName)));
+        model.put("tableNameJs", escapeJsString(safeTableName));
+        model.put("tableNameHtml", escapeHtml(safeTableName));
         model.put("description", table.getDescription() == null ? "" : table.getDescription());
         model.put("tableId", table.getId());
         model.put("javaPackage", javaPackage);
@@ -165,6 +176,9 @@ public final class CodeGenModelFactory {
         map.put("columnCode", col.getColumnCode());
         map.put("fieldName", col.getFieldName());
         map.put("columnName", col.getColumnName());
+        map.put("columnNameJs", escapeJsString(col.getColumnName()));
+        map.put("columnNameHtml", escapeHtml(col.getColumnName()));
+        map.put("columnNameVueJs", escapeHtml(escapeJsString(col.getColumnName())));
         map.put("dataType", col.getDataType().name());
         map.put("javaType", col.getJavaType());
         map.put("tsType", col.getTsType());
@@ -231,11 +245,98 @@ public final class CodeGenModelFactory {
         }
         for (OptionItem option : options) {
             Map<String, Object> map = new LinkedHashMap<>();
-            map.put("label", option.getLabel() == null ? "" : option.getLabel());
-            map.put("value", option.getValue() == null ? "" : String.valueOf(option.getValue()));
+            String label = option.getLabel() == null ? "" : option.getLabel();
+            String value = option.getValue() == null ? "" : String.valueOf(option.getValue());
+            map.put("label", label);
+            map.put("value", value);
+            map.put("labelJs", escapeJsString(label));
+            map.put("valueJs", escapeJsString(value));
+            map.put("labelHtml", escapeHtml(label));
+            map.put("valueHtml", escapeHtml(value));
             result.add(map);
         }
         return result;
+    }
+
+    public static void validateBasePath(String basePath) {
+        if (basePath == null || !SAFE_BASE_PATH.matcher(basePath).matches() || basePath.contains("..")) {
+            throw new MetaTableException("Invalid basePath for code generation: " + basePath);
+        }
+    }
+
+    public static String escapeJavaString(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\r' -> sb.append("\\r");
+                case '\n' -> sb.append("\\n");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String escapeJsString(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\'' -> sb.append("\\'");
+                case '`' -> sb.append("\\`");
+                case '$' -> sb.append("\\$");
+                case '\r' -> sb.append("\\r");
+                case '\n' -> sb.append("\\n");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String escapeSqlString(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return value.replace("\r", " ").replace("\n", " ").replace("'", "''");
+    }
+
+    public static String escapeSqlComment(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return value.replace("\r", " ").replace("\n", " ");
+    }
+
+    public static String escapeHtml(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '&' -> sb.append("&amp;");
+                case '"' -> sb.append("&quot;");
+                case '\'' -> sb.append("&#39;");
+                case '<' -> sb.append("&lt;");
+                case '>' -> sb.append("&gt;");
+                case '\r', '\n' -> sb.append(' ');
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     public static String toJavaPackage(String tableCode) {

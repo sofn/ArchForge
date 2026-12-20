@@ -127,10 +127,13 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setTsDefaultValue("0");
         col.getImports().add("java.math.BigDecimal");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotNull(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotNull(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             int integerPart = Math.max(0, precision - scale);
             col.getValidatorAnnotations().add("@Digits(integer = " + integerPart + ", fraction = " + scale + ", message = \"" +
-                    col.getColumnName() + "格式不正确\")");
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "格式不正确\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotNull");
             col.getValidatorImports().add("jakarta.validation.constraints.Digits");
         }
@@ -199,7 +202,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setJavaDefaultValue(escape(defaultValue));
         col.setTsDefaultValue(escape(defaultValue));
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotBlank(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotBlank(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotBlank");
         }
         addColumnAnnotation(col);
@@ -217,7 +222,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("com.lesofn.archforge.common.repository.converter.JsonbStringUserType");
         col.getJpaImports().add("org.hibernate.annotations.Type");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotBlank(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotBlank(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotBlank");
         }
     }
@@ -265,7 +272,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("org.hibernate.annotations.Type");
         col.setSearchType(resolveSearchType(meta, "EXACT"));
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotBlank(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotBlank(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotBlank");
         }
     }
@@ -283,7 +292,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("org.hibernate.annotations.JdbcTypeCode");
         col.getJpaImports().add("org.hibernate.type.SqlTypes");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotNull(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotNull(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotNull");
         }
     }
@@ -303,7 +314,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("org.hibernate.annotations.JdbcTypeCode");
         col.getJpaImports().add("org.hibernate.type.SqlTypes");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotNull(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotNull(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotNull");
         }
     }
@@ -340,7 +353,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("org.hibernate.annotations.JdbcTypeCode");
         col.getJpaImports().add("org.hibernate.type.SqlTypes");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotNull(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotNull(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotNull");
         }
     }
@@ -357,7 +372,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.getJpaImports().add("com.lesofn.archforge.common.repository.converter.JsonbStringUserType");
         col.getJpaImports().add("org.hibernate.annotations.Type");
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotBlank(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotBlank(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotBlank");
         }
     }
@@ -378,8 +395,12 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
 
     private void addStringValidators(CodeGenColumn col, int len) {
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotBlank(message = \"" + col.getColumnName() + "不能为空\")");
-            col.getValidatorAnnotations().add("@Size(max = " + len + ", message = \"" + col.getColumnName() + "长度不能超过" + len +
+            col.getValidatorAnnotations().add("@NotBlank(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
+            col.getValidatorAnnotations().add("@Size(max = " + len + ", message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "长度不能超过" + len +
                     "\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotBlank");
             col.getValidatorImports().add("jakarta.validation.constraints.Size");
@@ -388,7 +409,9 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
 
     private void addNotNullValidator(CodeGenColumn col) {
         if (col.isRequired()) {
-            col.getValidatorAnnotations().add("@NotNull(message = \"" + col.getColumnName() + "不能为空\")");
+            col.getValidatorAnnotations().add("@NotNull(message = \"" +
+                    com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(col.getColumnName()) +
+                    "不能为空\")");
             col.getValidatorImports().add("jakarta.validation.constraints.NotNull");
         }
     }
@@ -491,7 +514,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
     }
 
     private String escape(String value) {
-        return "\"" + value.replace("\"", "\\\"") + "\"";
+        return "\"" + com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.escapeJavaString(value) + "\"";
     }
 
     private String resolveSearchType(MetaColumn meta, String defaultType) {

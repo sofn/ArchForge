@@ -6,9 +6,9 @@ import lombok.Getter;
 
 @Getter
 public enum ${entityName}ErrorCode implements ErrorCode {
-    ${entityName?upper_case}_NOT_EXISTS(1, "${tableName}不存在"),
-    ${entityName?upper_case}_DUPLICATE(2, "${tableName}已存在"),
-    ${entityName?upper_case}_INVALID_STATUS(3, "${tableName}状态非法");
+    ${entityName?upper_case}_NOT_EXISTS(1, "${tableNameJava}不存在"),
+    ${entityName?upper_case}_DUPLICATE(2, "${tableNameJava}已存在"),
+    ${entityName?upper_case}_INVALID_STATUS(3, "${tableNameJava}状态非法");
 
     private final int nodeNum;
     private final String msg;

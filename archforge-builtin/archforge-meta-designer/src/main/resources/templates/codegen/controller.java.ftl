@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-@Tag(name = "${tableName}")
+@Tag(name = "${tableNameJava}")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("${basePath}")
@@ -29,21 +29,21 @@ public class ${entityName}Controller {
     private final ${entityName}Service ${entityName?uncap_first}Service;
     private final MetaTableCrudService metaTableCrudService;
 
-    @Operation(summary = "获取${tableName}列表")
+    @Operation(summary = "获取${tableNameJava}列表")
     @SaCheckPermission(value = "${tableCode}:list", type = StpAdminUtil.TYPE)
     @PostMapping
     public ${entityName}PageResult<${entityName}Response> list(@RequestBody @Valid ${entityName}ListRequest request) {
         return ${entityName?uncap_first}Service.list(request);
     }
 
-    @Operation(summary = "创建${tableName}")
+    @Operation(summary = "创建${tableNameJava}")
     @SaCheckPermission(value = "${tableCode}:add", type = StpAdminUtil.TYPE)
     @PostMapping("/create")
     public Long create(@RequestBody @Valid ${entityName}CreateRequest request) {
         return ${entityName?uncap_first}Service.create(request);
     }
 
-    @Operation(summary = "更新${tableName}")
+    @Operation(summary = "更新${tableNameJava}")
     @SaCheckPermission(value = "${tableCode}:edit", type = StpAdminUtil.TYPE)
     @PutMapping("/{id}")
     public Boolean update(@PathVariable Long id, @RequestBody @Valid ${entityName}UpdateRequest request) {
@@ -51,21 +51,21 @@ public class ${entityName}Controller {
         return ${entityName?uncap_first}Service.update(request);
     }
 
-    @Operation(summary = "删除${tableName}")
+    @Operation(summary = "删除${tableNameJava}")
     @SaCheckPermission(value = "${tableCode}:remove", type = StpAdminUtil.TYPE)
     @DeleteMapping("/{id}")
     public Boolean delete(@PathVariable Long id) {
         return ${entityName?uncap_first}Service.delete(id);
     }
 
-    @Operation(summary = "获取${tableName}详情")
+    @Operation(summary = "获取${tableNameJava}详情")
     @SaCheckPermission(value = "${tableCode}:list", type = StpAdminUtil.TYPE)
     @GetMapping("/{id}")
     public ${entityName}Response detail(@PathVariable Long id) {
         return ${entityName?uncap_first}Service.detail(id);
     }
 
-    @Operation(summary = "导出${tableName}数据")
+    @Operation(summary = "导出${tableNameJava}数据")
     @SaCheckPermission(value = "${tableCode}:export", type = StpAdminUtil.TYPE)
     @DataPermission
     @GetMapping("/export")
@@ -86,7 +86,7 @@ public class ${entityName}Controller {
         metaTableCrudService.export(TABLE_CODE, dataFormat, response.getOutputStream());
     }
 
-    @Operation(summary = "导入${tableName}数据")
+    @Operation(summary = "导入${tableNameJava}数据")
     @SaCheckPermission(value = "${tableCode}:import", type = StpAdminUtil.TYPE)
     @DataPermission
     @PostMapping("/import")

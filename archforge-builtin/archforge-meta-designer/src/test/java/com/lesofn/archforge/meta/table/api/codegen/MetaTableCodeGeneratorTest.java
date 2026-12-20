@@ -176,6 +176,56 @@ class MetaTableCodeGeneratorTest {
         assertThat(Files.readString(apiFile)).isEqualTo("// existing api");
     }
 
+    @Test
+    void rejectsUnsafeBasePathAndEscapesSpecialCharactersAcrossTemplates() throws Exception {
+        MetaTable table = new MetaTable();
+        table.setId(3L);
+        table.setTableCode("esc_order");
+        table.setTableName("Order';\n\"`\\${1+1}<script>");
+        List<MetaColumn> columns = List.of(
+                column("title", "Title\"'\\<b>", MetaColumnType.STRING, true, true),
+                column("status", "Status", MetaColumnType.ENUM, true, true,
+                        new OptionItem("Opt\"'<b>", "VAL\\")));
+
+        CodeGenOptions badPathOpts = new CodeGenOptions();
+        badPathOpts.setProjectRoot(tempDir);
+        badPathOpts.setBackendOutputDir(tempDir.resolve("backend-bad"));
+        badPathOpts.setFrontendOutputDir(tempDir.resolve("src/views/esc_order"));
+        badPathOpts.setBasePath("/generated/esc\"); System.exit(1);//");
+        badPathOpts.setOverwrite(true);
+        assertThatThrownBy(() -> generator.generate(table, columns, badPathOpts))
+                .isInstanceOf(MetaTableException.class);
+
+        CodeGenOptions safeOpts = new CodeGenOptions();
+        safeOpts.setProjectRoot(tempDir);
+        safeOpts.setBackendOutputDir(tempDir.resolve("backend-esc"));
+        safeOpts.setFrontendOutputDir(tempDir.resolve("src/views/esc_order"));
+        safeOpts.setBasePath("/generated/esc_order");
+        safeOpts.setOverwrite(true);
+        generator.generate(table, columns, safeOpts);
+
+        String controller = Files.readString(tempDir.resolve(
+                "backend-esc/src/main/java/com/lesofn/archforge/generated/escorder/rest/EscOrderController.java"));
+        assertThat(controller).contains("@Tag(name = \"Order';\\n\\\"`\\\\${1+1}<script>\")");
+
+        String createReq = Files.readString(tempDir.resolve(
+                "backend-esc/src/main/java/com/lesofn/archforge/generated/escorder/dto/EscOrderCreateRequest.java"));
+        assertThat(createReq).contains("Title\\\"'\\\\<b>不能为空");
+
+        String menuSql = Files.readString(tempDir.resolve(
+                "backend-esc/src/main/resources/db/migration/esc-order/V2__esc_order_menus.sql"));
+        assertThat(menuSql.lines().findFirst().orElse("")).doesNotContain("\n");
+        assertThat(menuSql).contains("SELECT 'Order''; \"`\\${1+1}<script>'");
+
+        String hookTs = Files.readString(tempDir.resolve("src/views/esc_order/utils/hook.tsx"));
+        assertThat(hookTs).contains("\\`\\\\\\${1+1}");
+        assertThat(hookTs).doesNotContain("`${1+1}");
+
+        String indexVue = Files.readString(tempDir.resolve("src/views/esc_order/index.vue"));
+        assertThat(indexVue).contains("&lt;script&gt;");
+        assertThat(indexVue).contains("&lt;b&gt;");
+    }
+
     private MetaColumn column(String code, String name, MetaColumnType type, boolean required, boolean listVisible) {
         MetaColumn col = new MetaColumn();
         col.setColumnCode(code);

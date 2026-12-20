@@ -73,21 +73,21 @@ function beforeUpload(file: any, maxSize: number) {
 <template>
   <el-form ref="formRef" :model="form" label-width="120px">
 <#list columns as col>
-    <el-form-item label="${col.columnName}" prop="${col.fieldName}">
+    <el-form-item label="${col.columnNameHtml}" prop="${col.fieldName}">
 <#if col.isFile>
       <el-upload
-        :file-list="singleFileList('${col.fieldName}', '${col.columnName}')"
+        :file-list="singleFileList('${col.fieldName}', '${col.columnNameVueJs}')"
         :action="'/api/file/upload'"
         :limit="1"
         :before-upload="(file: any) => beforeUpload(file, ${(col.fileSizeLimit!10485760)?c})"
         :on-success="(res: any) => handleUploadSuccess(res, '${col.fieldName}')"
         class="upload-demo"
       >
-        <el-button type="primary">上传${col.columnName}</el-button>
+        <el-button type="primary">上传${col.columnNameHtml}</el-button>
       </el-upload>
 <#elseif col.isImage>
       <el-upload
-        :file-list="singleFileList('${col.fieldName}', '${col.columnName}')"
+        :file-list="singleFileList('${col.fieldName}', '${col.columnNameVueJs}')"
         :action="'/api/file/upload'"
         accept="image/*"
         :limit="1"
@@ -112,7 +112,7 @@ function beforeUpload(file: any, maxSize: number) {
 <#elseif col.isString || col.isUuid>
       <el-input
         v-model="form.${col.fieldName}"
-        placeholder="请输入${col.columnName}"
+        placeholder="请输入${col.columnNameHtml}"
         clearable
       />
 <#elseif col.isText || col.isJson || col.isGeo>
@@ -120,13 +120,13 @@ function beforeUpload(file: any, maxSize: number) {
         v-model="form.${col.fieldName}"
         type="textarea"
         :rows="3"
-        placeholder="请输入${col.columnName}"
+        placeholder="请输入${col.columnNameHtml}"
       />
 <#elseif col.isInteger || col.isDecimal || col.isReference>
       <el-input-number
         v-model="form.${col.fieldName}"
         :precision="<#if col.isDecimal>${col.scale?c}<#else>0</#if>"
-        placeholder="请输入${col.columnName}"
+        placeholder="请输入${col.columnNameHtml}"
         class="w-full"
       />
 <#elseif col.isBoolean>
@@ -140,18 +140,18 @@ function beforeUpload(file: any, maxSize: number) {
         v-model="form.${col.fieldName}"
         type="${col.dateType}"
         value-format="${col.dateValueFormat}"
-        placeholder="请选择${col.columnName}"
+        placeholder="请选择${col.columnNameHtml}"
         class="w-full"
       />
 <#elseif col.isEnum>
       <el-select
         v-model="form.${col.fieldName}"
-        placeholder="请选择${col.columnName}"
+        placeholder="请选择${col.columnNameHtml}"
         clearable
         class="w-full"
       >
         <#list col.options as opt>
-        <el-option label="${opt.label}" value="${opt.value}" />
+        <el-option label="${opt.labelHtml}" value="${opt.valueHtml}" />
         </#list>
       </el-select>
 <#elseif col.isArray>
@@ -162,7 +162,7 @@ function beforeUpload(file: any, maxSize: number) {
         filterable
         default-first-option
         collapse-tags
-        placeholder="请输入${col.columnName}"
+        placeholder="请输入${col.columnNameHtml}"
         clearable
         class="w-full"
       />

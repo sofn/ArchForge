@@ -3,7 +3,7 @@ export default {
   redirect: "/${tableCode}/index",
   meta: {
     icon: "ri/table-line",
-    title: "${tableName}",
+    title: "${tableNameJs}",
     rank: ${moduleCode?c}
   },
   children: [
@@ -12,7 +12,7 @@ export default {
       name: "${className}",
       component: () => import("@/views/${tableCode}/index.vue"),
       meta: {
-        title: "${tableName}"
+        title: "${tableNameJs}"
       }
     }
   ]

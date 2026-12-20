@@ -40,7 +40,7 @@ export function use${className}() {
 <#list listVisibleColumns as col>
 <#if col.isEnum && col.hasOptions>
   const ${col.fieldName}Options = [
-    <#list col.options as opt>{ label: "${opt.label}", value: "${opt.value}" }<#if opt_has_next>,</#if></#list>
+    <#list col.options as opt>{ label: "${opt.labelJs}", value: "${opt.valueJs}" }<#if opt_has_next>,</#if></#list>
   ];
 </#if>
 </#list>
@@ -53,7 +53,7 @@ export function use${className}() {
     },
 <#list listVisibleColumns as col>
     {
-      label: "${col.columnName}",
+      label: "${col.columnNameJs}",
       prop: "${col.fieldName}",
       minWidth: 140<#if col.isDate || col.isDateTime || col.isTimestampTz>,
       formatter: ({ ${col.fieldName} }) => ${col.fieldName} ? dayjs(${col.fieldName}).format("${col.dateValueFormat}") : ""</#if><#if col.isArray || col.isMultiImage>,
@@ -156,7 +156,7 @@ export function use${className}() {
     }
 
     addDialog({
-      title: `${r"${title}"}${tableName}`,
+      title: `${r"${title}"}${tableNameJs}`,
       props: {
         formInline
       },
@@ -172,11 +172,11 @@ export function use${className}() {
           if (valid) {
             if (title === "新增") {
               await create${className}(curData);
-              message(`新增${tableName}成功`, { type: "success" });
+              message(`新增${tableNameJs}成功`, { type: "success" });
             } else {
               const updateData: ${className}UpdateRequest = { ...curData, id: row.id };
               await update${className}(row.id, updateData);
-              message(`修改${tableName}成功`, { type: "success" });
+              message(`修改${tableNameJs}成功`, { type: "success" });
             }
             done();
             onSearch();
@@ -188,7 +188,7 @@ export function use${className}() {
 
   async function handleDelete(row: ${className}Response) {
     await delete${className}(row.id);
-    message(`删除${tableName}成功`, { type: "success" });
+    message(`删除${tableNameJs}成功`, { type: "success" });
     onSearch();
   }
 
