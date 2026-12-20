@@ -6,7 +6,6 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.codegen.extension.CodeGenExtensionRegistry;
-import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
 import freemarker.template.TemplateExceptionHandler;
@@ -33,6 +32,7 @@ public class MetaTableCodeGenerator {
 
     private static final String TEMPLATE_DIR = "/templates/codegen";
     private static final String ENCODING = "UTF-8";
+    private static final java.util.regex.Pattern SAFE_TABLE_CODE = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
 
     private final Configuration configuration;
     private final CodeGenExtensionRegistry extensionRegistry;
@@ -57,7 +57,9 @@ public class MetaTableCodeGenerator {
         Objects.requireNonNull(options, "CodeGenOptions must not be null");
 
         String tableCode = table.getTableCode();
-        SqlIdentifier.validateTableCode(tableCode);
+        if (tableCode == null || !SAFE_TABLE_CODE.matcher(tableCode).matches()) {
+            throw new MetaTableException("Invalid tableCode for code generation: " + tableCode);
+        }
 
         Path projectRoot = requireDirectory(options.getProjectRoot(), "projectRoot");
         Path backendOutputDir = resolveOutputDir(projectRoot, options.getBackendOutputDir(), "backendOutputDir");

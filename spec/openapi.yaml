@@ -1933,6 +1933,8 @@ components:
       type: "object"
     PreviewColumn:
       properties:
+        arrayElementType:
+          type: "string"
         audit:
           type: "boolean"
         columnCode:
@@ -1946,6 +1948,8 @@ components:
         length:
           format: "int32"
           type: "integer"
+        nullable:
+          type: "boolean"
         precision:
           format: "int32"
           type: "integer"

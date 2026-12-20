@@ -169,7 +169,7 @@ class MetaTableCodeGeneratorTest {
 
         // 4. overwrite=false must protect existing src/api/<tableCode>.ts
         Path apiFile = tempDir.resolve("src/api/safe_item.ts");
-        Files.createDirectories(apiFile.getParent());
+        Files.createDirectories(java.util.Objects.requireNonNull(apiFile.getParent()));
         Files.writeString(apiFile, "// existing api");
         CodeGenOptions noOverwriteOpts = new CodeGenOptions();
         noOverwriteOpts.setProjectRoot(tempDir);
