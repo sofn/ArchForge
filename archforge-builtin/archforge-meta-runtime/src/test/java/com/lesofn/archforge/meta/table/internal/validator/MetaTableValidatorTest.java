@@ -247,11 +247,50 @@ class MetaTableValidatorTest {
 
     @Test
     void referenceToUniqueTargetAccepted() {
-        stubTargetTable(column("order_no", true));
+        MetaColumn target = column("order_no", MetaColumnType.INTEGER);
+        target.setUnique(true);
+        stubTargetTable(target);
 
         MetaColumn reference = referenceColumn("meta_orders", "order_no");
 
         assertDoesNotThrow(() -> validator.validate(table(), List.of(reference)));
+    }
+
+    @Test
+    void referenceToNonIntegralUniqueTargetRejected() {
+        stubTargetTable(column("order_no", true));
+
+        MetaColumn reference = referenceColumn("meta_orders", "order_no");
+
+        assertThrows(MetaTableException.class, () -> validator.validate(table(), List.of(reference)));
+    }
+
+    @Test
+    void geoBoundsWhitespaceRequiredAndConvertValueWrappingAreEnforced() {
+        MetaColumn geo = column("loc", MetaColumnType.GEO);
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("loc", Map.of("lat", 91.0, "lng", 120.0)), List.of(geo), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("loc", Map.of("lat", Double.NaN, "lng", 120.0)), List.of(geo), false));
+        assertDoesNotThrow(
+                () -> validator.validateValues(Map.of("loc", Map.of("lat", 31.23, "lng", 121.47)), List.of(geo), false));
+
+        MetaColumn reqStr = requiredColumn("title");
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("title", "   "), List.of(reqStr), true));
+
+        MetaColumn reqArr = column("tags", MetaColumnType.ARRAY);
+        reqArr.setArrayElementType("STRING");
+        reqArr.setRequired(true);
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("tags", List.of()), List.of(reqArr), true));
+
+        MetaColumn dec = column("rate", MetaColumnType.DECIMAL);
+        dec.setPrecision(1);
+        assertThrows(MetaTableException.class, () -> validator.validate(table(), List.of(dec)));
+
+        MetaColumn intCol = column("qty", MetaColumnType.INTEGER);
+        assertThrows(MetaTableException.class, () -> validator.convertValue(intCol, "not-a-number"));
     }
 
     @Test

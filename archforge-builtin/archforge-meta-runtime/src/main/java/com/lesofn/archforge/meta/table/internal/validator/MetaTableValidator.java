@@ -133,8 +133,8 @@ public class MetaTableValidator {
         validateDefaultValue(column);
         String elementType = type == MetaColumnType.ARRAY && column.getArrayElementType() != null ? column
                 .getArrayElementType().toUpperCase(Locale.ROOT) : null;
-        if (type == MetaColumnType.STRING || (type == MetaColumnType.ARRAY && (elementType == null || "STRING".equals(
-                elementType)))) {
+        if (type == MetaColumnType.STRING || type == MetaColumnType.ENUM || (type == MetaColumnType.ARRAY &&
+                (elementType == null || "STRING".equals(elementType)))) {
             validateLength(column);
         }
         if (type == MetaColumnType.DECIMAL || "DECIMAL".equals(elementType)) {
@@ -171,8 +171,13 @@ public class MetaTableValidator {
         }
         if (column.getIndexType() != null && !column.getIndexType().isEmpty()) {
             Set<String> validTypes = Set.of("BTREE", "GIN", "GIST", "FULLTEXT");
-            if (!validTypes.contains(column.getIndexType().toUpperCase(Locale.ROOT))) {
+            String normalizedIndexType = column.getIndexType().toUpperCase(Locale.ROOT);
+            if (!validTypes.contains(normalizedIndexType)) {
                 throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "不支持的索引类型: " + column.getIndexType());
+            }
+            if (Boolean.TRUE.equals(column.getUnique()) && !"BTREE".equals(normalizedIndexType)) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "唯一索引仅支持 BTREE，不能与 " +
+                        normalizedIndexType + " 组合");
             }
         }
     }
@@ -223,7 +228,8 @@ public class MetaTableValidator {
         }
         Integer scale = column.getScale();
         int effectivePrecision = precision == null || precision <= 0 ? DEFAULT_NUMERIC_PRECISION : precision;
-        if (scale != null && (scale < 0 || scale > effectivePrecision)) {
+        int effectiveScale = scale == null ? 2 : scale;
+        if (effectiveScale < 0 || effectiveScale > effectivePrecision) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "精度必须大于等于小数位数，且小数位数不能为负");
         }
     }
@@ -233,9 +239,16 @@ public class MetaTableValidator {
         DisplayExpression.render(expression, "ref");
     }
 
+    private static final Set<MetaColumnType> REFERENCE_COMPATIBLE_TYPES = Set.of(
+            MetaColumnType.INTEGER, MetaColumnType.FILE, MetaColumnType.IMAGE, MetaColumnType.REFERENCE);
+
     private void validateReferenceTargets(MetaTable table, List<MetaColumn> columns) {
-        if (metaTableRepository == null || metaColumnRepository == null) {
+        boolean hasReference = columns.stream().anyMatch(c -> c.getDataType() == MetaColumnType.REFERENCE);
+        if (!hasReference) {
             return;
+        }
+        if (metaTableRepository == null || metaColumnRepository == null) {
+            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联字段校验服务未初始化");
         }
         for (MetaColumn column : columns) {
             if (column.getDataType() != MetaColumnType.REFERENCE) {
@@ -276,6 +289,10 @@ public class MetaTableValidator {
             if (target != null && !Boolean.TRUE.equals(target.getUnique())) {
                 throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联字段必须唯一，否则关联查询会产生重复行: " + refTable +
                         "." + refColumn);
+            }
+            if (target != null && !REFERENCE_COMPATIBLE_TYPES.contains(target.getDataType())) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联目标列必须为整数兼容类型（BIGINT）: " +
+                        refTable + "." + refColumn);
             }
         }
     }
@@ -361,7 +378,13 @@ public class MetaTableValidator {
     }
 
     private void validateMultiImage(Object value) {
-        if (value instanceof Collection<?>) {
+        if (value instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                if (item == null) {
+                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素不能为空");
+                }
+                parseLong(item);
+            }
             return;
         }
         String str = value.toString().trim();
@@ -372,6 +395,12 @@ public class MetaTableValidator {
             JsonNode node = OBJECT_MAPPER.readTree(str);
             if (!node.isArray()) {
                 throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片必须是 JSON 数组");
+            }
+            for (JsonNode child : node) {
+                if (child.isNull() || child.isContainerNode()) {
+                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素必须为有效的 fileId");
+                }
+                parseLong(child.asText());
             }
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片格式错误");
@@ -404,7 +433,7 @@ public class MetaTableValidator {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 关联配置不完整");
         }
         String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(table) + " WHERE " + SqlIdentifier.quote(refColumn) +
-                " = :id";
+                " = :id AND deleted = 0";
         Map<String, Object> params = Map.of("id", id);
         Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
         if (count == null || count == 0) {
@@ -427,7 +456,12 @@ public class MetaTableValidator {
 
     private void validateJson(Object value) {
         if (!(value instanceof String string)) {
-            return;
+            try {
+                OBJECT_MAPPER.writeValueAsString(value);
+                return;
+            } catch (Exception e) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "JSON 序列化失败");
+            }
         }
         String str = string.trim();
         if (str.isEmpty()) {
@@ -447,6 +481,11 @@ public class MetaTableValidator {
         }
         if (!node.get("lat").isNumber() || !node.get("lng").isNumber()) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "lat 和 lng 必须是数字");
+        }
+        double lat = node.get("lat").asDouble();
+        double lng = node.get("lng").asDouble();
+        if (!Double.isFinite(lat) || !Double.isFinite(lng) || lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) {
+            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "经纬度超出有效范围（lat ∈ [-90, 90], lng ∈ [-180, 180]）");
         }
     }
 
@@ -585,7 +624,16 @@ public class MetaTableValidator {
     }
 
     private boolean isEmpty(@Nullable Object value) {
-        return value == null || (value instanceof String string && string.isEmpty());
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof String string) {
+            return string.isBlank();
+        }
+        if (value instanceof Collection<?> collection) {
+            return collection.isEmpty();
+        }
+        return false;
     }
 
     /** 根据字段类型转换值为适合数据库存储的类型。 */
@@ -593,21 +641,28 @@ public class MetaTableValidator {
         if (value == null) {
             return null;
         }
-        return switch (column.getDataType()) {
-            case STRING, TEXT, ENUM -> value.toString();
-            case FILE, IMAGE -> parseLong(value);
-            case MULTI_IMAGE -> toPgJsonb(toJsonString(value));
-            case INTEGER, REFERENCE -> parseLong(value);
-            case DECIMAL -> new BigDecimal(value.toString());
-            case BOOLEAN -> parseBoolean(value);
-            case DATE -> java.sql.Date.valueOf(LocalDate.parse(value.toString()));
-            case DATETIME -> java.sql.Timestamp.valueOf(LocalDateTime.parse(value.toString().replace(' ', 'T')));
-            case TIMESTAMPTZ -> parseTimestampTz(value.toString());
-            case UUID -> UUID.fromString(value.toString());
-            // a List / Map must become JSON text — toString() gave "[a, b]" / "{k=v}", rejected by PostgreSQL
-            case JSON, GEO -> toPgJsonb(toJsonString(value));
-            case ARRAY -> toPgArray(column, value);
-        };
+        try {
+            return switch (column.getDataType()) {
+                case STRING, TEXT, ENUM -> value.toString();
+                case FILE, IMAGE -> parseLong(value);
+                case MULTI_IMAGE -> toPgJsonb(toJsonString(value));
+                case INTEGER, REFERENCE -> parseLong(value);
+                case DECIMAL -> new BigDecimal(value.toString());
+                case BOOLEAN -> parseBoolean(value);
+                case DATE -> java.sql.Date.valueOf(LocalDate.parse(value.toString()));
+                case DATETIME -> java.sql.Timestamp.valueOf(LocalDateTime.parse(value.toString().replace(' ', 'T')));
+                case TIMESTAMPTZ -> parseTimestampTz(value.toString());
+                case UUID -> UUID.fromString(value.toString());
+                // a List / Map must become JSON text — toString() gave "[a, b]" / "{k=v}", rejected by PostgreSQL
+                case JSON, GEO -> toPgJsonb(toJsonString(value));
+                case ARRAY -> toPgArray(column, value);
+            };
+        } catch (MetaTableException e) {
+            throw e;
+        } catch (DateTimeParseException | IllegalArgumentException | ArithmeticException e) {
+            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 值格式不正确: " +
+                    value);
+        }
     }
 
     private PGobject toPgJsonb(String value) {
