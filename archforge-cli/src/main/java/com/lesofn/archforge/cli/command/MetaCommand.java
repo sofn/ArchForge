@@ -102,6 +102,8 @@ public class MetaCommand implements Callable<Integer> {
         }
     }
 
+    private static final java.util.regex.Pattern TABLE_CODE_PATTERN = java.util.regex.Pattern.compile("^[A-Za-z0-9_-]+$");
+
     /** Application arguments of the one-shot sync process (package-private for tests). */
     static List<String> syncArgs(String mode, Path dir, SyncOptions options, boolean apply) {
         // source=db: a one-shot sync process must neither shadow-verify nor
@@ -114,12 +116,32 @@ public class MetaCommand implements Callable<Integer> {
                 "--arch-forge.meta.sync.mode=" + mode,
                 "--arch-forge.meta.sync.dir=" + dir));
         if (options.table != null) {
+            if (!TABLE_CODE_PATTERN.matcher(options.table).matches()) {
+                throw new IllegalArgumentException("Invalid --table value '" + options.table +
+                        "' — use letters, digits, underscores, or dashes.");
+            }
             args.add("--arch-forge.meta.sync.table=" + options.table);
         }
         if (apply) {
             args.add("--arch-forge.meta.sync.apply=true");
         }
         return args;
+    }
+
+    /** Formats arguments for Gradle BootRun {@code --args=...}, safely quoting paths with spaces or quotes. */
+    static String formatBootRunArgs(List<String> args) {
+        List<String> quoted = new ArrayList<>(args.size());
+        for (String arg : args) {
+            if (arg.indexOf('\n') >= 0 || arg.indexOf('\r') >= 0) {
+                throw new IllegalArgumentException("Argument must not contain newlines");
+            }
+            if (arg.chars().anyMatch(c -> Character.isWhitespace(c) || c == '"' || c == '\'' || c == '\\')) {
+                quoted.add("\"" + arg.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
+            } else {
+                quoted.add(arg);
+            }
+        }
+        return String.join(" ", quoted);
     }
 
     private static int runSync(String mode, SyncOptions options, boolean apply) {
@@ -141,16 +163,17 @@ public class MetaCommand implements Callable<Integer> {
 
         List<String> args = syncArgs(mode, dir, options, apply);
 
-        // bootRun connects to the dev datasource — resolve DB_PASSWORD the same
+        // bootRun connects to the dev datasource — resolve DB credentials the same
         // way `db init` does (env → .env).
         DbPasswordResolver.Result password = DbPasswordResolver.resolve(root, null);
+        String username = DbPasswordResolver.resolveDbUsername(root);
         return new ProcessRunner()
                 .run(
                         List.of(
                                 "./gradlew", ":archforge-server-admin:bootRun",
-                                "--args=" + String.join(" ", args)),
+                                "--args=" + formatBootRunArgs(args)),
                         root,
-                        Map.of("DB_PASSWORD", password.value()),
+                        Map.of("DB_USERNAME", username, "DB_PASSWORD", password.value()),
                         true);
     }
 }

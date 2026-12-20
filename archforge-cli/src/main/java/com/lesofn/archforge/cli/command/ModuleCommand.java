@@ -67,7 +67,13 @@ public class ModuleCommand implements Callable<Integer> {
                         " — run inside a project or pass -d.");
                 return 1;
             }
-            String resolvedPackage = basePackage != null ? basePackage : readGroup(root) + "." + name.replace("-", "");
+            String resolvedPackage = basePackage != null
+                    ? basePackage
+                    : readGroup(root).replace("-", "") + "." + name.replace("-", "");
+            if (!NewCommand.isValidJavaPackage(resolvedPackage)) {
+                System.err.println("Invalid Java package '" + resolvedPackage + "'.");
+                return 1;
+            }
             Path module = root.resolve("archforge-module-" + name);
             if (Files.exists(module)) {
                 System.err.println("Module already exists: " + module);

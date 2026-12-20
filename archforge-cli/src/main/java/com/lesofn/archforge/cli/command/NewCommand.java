@@ -59,12 +59,23 @@ public class NewCommand implements Callable<Integer> {
             return 1;
         }
         String resolvedGroup = group != null ? group : "com.example";
-        String resolvedPackage = basePackage != null ? basePackage : resolvedGroup + "." + name.replace("-", "");
+        if (!isValidGroupId(resolvedGroup)) {
+            System.err.println("Invalid Maven group '" + resolvedGroup +
+                    "' — use letters, digits, dots, underscores, or dashes.");
+            return 1;
+        }
+        String resolvedPackage = basePackage != null
+                ? basePackage
+                : resolvedGroup.replace("-", "") + "." + name.replace("-", "");
+        if (!isValidJavaPackage(resolvedPackage)) {
+            System.err.println("Invalid Java package '" + resolvedPackage + "'.");
+            return 1;
+        }
         String archforgeVersion = readArchForgeVersion();
         Path target = (dir != null ? dir : Path.of("").toAbsolutePath()).resolve(name).normalize();
 
-        if (Files.exists(target) && !isEmptyDir(target)) {
-            System.err.println("Refusing to scaffold into non-empty directory: " + target);
+        if (Files.exists(target) && (!Files.isDirectory(target) || !isEmptyDir(target))) {
+            System.err.println("Refusing to scaffold into non-empty directory or file: " + target);
             return 1;
         }
 
@@ -109,6 +120,19 @@ public class NewCommand implements Callable<Integer> {
         System.out.println("  ./gradlew build");
         System.out.println("  archforge module new <module>   # add a business module");
         return 0;
+    }
+
+    private static final Pattern GROUP_PATTERN = Pattern.compile("^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$");
+
+    static boolean isValidGroupId(String value) {
+        return value != null && !value.isEmpty() && GROUP_PATTERN.matcher(value).matches();
+    }
+
+    static boolean isValidJavaPackage(String value) {
+        if (value == null || value.isEmpty() || value.startsWith(".") || value.endsWith(".")) {
+            return false;
+        }
+        return javax.lang.model.SourceVersion.isName(value);
     }
 
     private static boolean isEmptyDir(Path dir) {
