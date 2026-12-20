@@ -83,4 +83,13 @@ class CliOpsMediumTest {
         assertEquals(8, DoctorCommand.parseJavaMajor("java version \"1.8.0_421\"\n"));
         assertEquals(0, DoctorCommand.parseJavaMajor("garbage"));
     }
+
+    @Test
+    void cliLowGuardsRejectInvalidProfileToolAndMissingSettings() {
+        assertEquals(1, new CommandLine(new InitCommand(tempDir, RecordingProcessRunner.succeeding()))
+                .execute("--profile", "invalid"));
+        assertEquals(1, new CommandLine(new SkillsCommand.Remove()).execute("unknown-tool"));
+        assertEquals(1, new CommandLine(new ModuleCommand.New())
+                .execute("billing", "-d", tempDir.toString()));
+    }
 }

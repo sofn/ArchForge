@@ -100,6 +100,10 @@ public class SkillsCommand implements Callable<Integer> {
 
         @Override
         public Integer call() {
+            if (!TOOLS.containsKey(tool)) {
+                System.err.println("Unsupported tool '" + tool + "' — supported: " + TOOLS.keySet());
+                return 1;
+            }
             SkillInstaller.remove(ProjectPaths.repoRoot(), tool);
             System.out.println("Removed ArchForge skills block for " + tool);
             return 0;

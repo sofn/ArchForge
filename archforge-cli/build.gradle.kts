@@ -3,7 +3,6 @@ plugins {
 }
 
 group = "com.lesofn.archforge"
-version = "0.1.0-SNAPSHOT"
 
 dependencies {
     implementation(project(":archforge-common:archforge-common-base"))

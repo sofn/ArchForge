@@ -52,8 +52,11 @@ public final class SkillInstaller {
 
     private static String strip(String content) {
         int start = content.indexOf(BEGIN);
-        int end = content.indexOf(END);
-        if (start >= 0 && end > start) {
+        if (start < 0) {
+            return content;
+        }
+        int end = content.indexOf(END, start + BEGIN.length());
+        if (end >= 0) {
             return content.substring(0, start) + content.substring(end + END.length());
         }
         return content;

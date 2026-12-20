@@ -38,13 +38,22 @@ public class InitCommand implements Callable<Integer> {
         this.processRunner = processRunner;
     }
 
+    private static final java.util.Set<String> ALLOWED_PROFILES = java.util.Set.of("dev", "test", "staging", "prod");
+
     @Override
     public Integer call() {
+        if (!ALLOWED_PROFILES.contains(profile)) {
+            System.err.println("Invalid --profile '" + profile + "' — expected one of: dev, test, staging, prod.");
+            return 1;
+        }
+        boolean isDevOrTest = "dev".equals(profile) || "test".equals(profile);
         if (!write) {
             // a dry-run must not touch anything: no .env, no yaml, no containers, no ALTER ROLE, no migration
             System.out.println("Dry-run — nothing was changed. With --write, init would:");
-            System.out.println("  - write " + SecretGenerator.generate().size() + " secret(s) to .env (existing keys kept)");
-            System.out.println("  - patch application-dev/test yaml placeholders where needed");
+            System.out.println("  - ensure required secrets exist in .env (existing keys kept)");
+            if (isDevOrTest) {
+                System.out.println("  - patch application-dev/test yaml placeholders where needed");
+            }
             if ("dev".equals(profile)) {
                 System.out.println("  - start postgres/redis, sync the DB role password, apply Flyway migrations");
             }
@@ -54,8 +63,10 @@ public class InitCommand implements Callable<Integer> {
         Map<String, String> written = SecretGenerator.writeIdempotent(ProjectPaths.envFile(repoRoot));
         System.out.println("Wrote " + written.size() + " new secret(s) to .env (existing keys kept).");
 
-        YamlConfigPatcher.patchDevAndTest(repoRoot);
-        System.out.println("Patched application-dev/test yaml placeholders where needed.");
+        if (isDevOrTest) {
+            YamlConfigPatcher.patchDevAndTest(repoRoot);
+            System.out.println("Patched application-dev/test yaml placeholders where needed.");
+        }
 
         if ("dev".equals(profile)) {
             DbPasswordResolver.Result password = DbPasswordResolver.resolve(repoRoot, null);

@@ -62,9 +62,9 @@ public class ModuleCommand implements Callable<Integer> {
                 return 1;
             }
             Path root = dir != null ? dir.toAbsolutePath().normalize() : findProjectRoot();
-            if (root == null) {
-                System.err.println("No settings.gradle.kts found upward from " + Path.of("").toAbsolutePath() +
-                        " — run inside a project or pass -d.");
+            if (root == null || !Files.exists(root.resolve("settings.gradle.kts"))) {
+                System.err.println("No settings.gradle.kts found in " + (root != null ? root : Path.of("").toAbsolutePath()) +
+                        " — run inside a project or pass -d <project-root>.");
                 return 1;
             }
             String resolvedPackage = basePackage != null

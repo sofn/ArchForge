@@ -165,7 +165,10 @@ public final class DevStack {
 
     private static void ensureDependencies(ProcessRunner runner, Service service) {
         if ("pnpm".equals(service.command().get(0)) && !Files.exists(service.workingDir().resolve("node_modules"))) {
-            runner.run(List.of("pnpm", "install"), service.workingDir(), Map.of(), true);
+            int code = runner.run(List.of("pnpm", "install"), service.workingDir(), Map.of(), true);
+            if (code != 0) {
+                throw new IllegalStateException("pnpm install failed (exit " + code + ") in " + service.workingDir());
+            }
         }
     }
 
