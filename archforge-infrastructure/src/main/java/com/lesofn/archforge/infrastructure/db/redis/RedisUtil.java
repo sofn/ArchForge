@@ -128,7 +128,13 @@ public class RedisUtil {
      * @return 缓存的对象
      */
     public <T> long setCacheList(final String key, final List<T> dataList) {
-        Long count = redisTemplate.opsForList().rightPushAll(key, dataList);
+        if (dataList == null || dataList.isEmpty()) {
+            return 0;
+        }
+        // Explicitly pass Collection<Object> so javac binds rightPushAll(key, Collection<Object>)
+        // rather than the varargs rightPushAll(key, Object...) overload that would nest the List itself.
+        Collection<Object> values = new java.util.ArrayList<>(dataList);
+        Long count = redisTemplate.opsForList().rightPushAll(key, values);
         return count == null ? 0 : count;
     }
 
