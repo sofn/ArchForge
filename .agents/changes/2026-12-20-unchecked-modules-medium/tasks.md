@@ -4,7 +4,7 @@ Each behaviour task: failing test first, then the fix, then module verification.
 
 | # | Scope | Files | Verify | Status |
 |---|-------|-------|--------|--------|
-| T1 | M1 — `McpServerMode` JSON-RPC 2.0 parsing, notifications, id echo, `inputSchema` | `McpServerMode.java`, new `McpServerModeTest.java` | `./gradlew :archforge-cli:test --tests '*Mcp*'` | pending |
+| T1 | M1 — `McpServerMode` JSON-RPC 2.0 parsing, notifications, id echo, `inputSchema` | `McpServerMode.java`, new `McpServerModeTest.java` | `./gradlew :archforge-cli:test --tests '*Mcp*'` | done |
 | T2 | M2–M5 — `DevStack` env precedence + PID startInstant check + duplicate guard; `SecretGenerator` quote-aware `.env` & RSA keypair consistency | `DevStack.java`, `SecretGenerator.java`, CLI tests | `./gradlew :archforge-cli:test` | pending |
 | T3 | M7–M11 — `LogsCommand --stack`, `YamlConfigPatcher` server-web, `TemplateWriter` `NOFOLLOW_LINKS`, scaffold subproject toolchain/in-repo module deps, `DoctorCommand` Java check | `LogsCommand.java`, `ComposeSupport.java`, `YamlConfigPatcher.java`, `TemplateWriter.java`, `ModuleCommand.java`, `DoctorCommand.java`, `templates/new/build.gradle.kts`, CLI tests | `./gradlew :archforge-cli:test` | pending |
 | T4 | M12 — `SchemaDiffEngine` composite unique & DDL ordering & no-op type diff; `ColumnTypeResolver` boolean `"1"` & typed empty array; `FULLTEXT` `'simple'` | `SchemaDiffEngine.java`, `ColumnTypeResolver.java`, `MetaTableDdlGenerator.java`, `AlterTableDdlGenerator.java`, tests | `./gradlew :archforge-builtin:archforge-meta-designer:test` | pending |
