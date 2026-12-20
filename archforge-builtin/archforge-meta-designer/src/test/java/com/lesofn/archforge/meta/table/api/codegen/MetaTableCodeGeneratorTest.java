@@ -246,6 +246,30 @@ class MetaTableCodeGeneratorTest {
         assertThat(indexVue).contains("&lt;b&gt;");
     }
 
+    @Test
+    void supportsAuditExtensionWithImmutableColumnList() throws Exception {
+        CodeGenExtensionRegistry registry = new CodeGenExtensionRegistry();
+        registry.register(new com.lesofn.archforge.meta.table.api.codegen.extension.AuditColumnExtension());
+        MetaTableCodeGenerator auditGenerator = new MetaTableCodeGenerator(registry);
+
+        MetaTable table = new MetaTable();
+        table.setId(4L);
+        table.setTableCode("audit_item");
+        table.setTableName("审计项");
+        List<MetaColumn> immutableColumns = List.of(column("name", "名称", MetaColumnType.STRING, true, true));
+
+        CodeGenOptions opts = new CodeGenOptions();
+        opts.setProjectRoot(tempDir);
+        opts.setBackendOutputDir(tempDir.resolve("backend-audit"));
+        opts.setFrontendOutputDir(tempDir.resolve("src/views/audit_item"));
+        opts.setBasePath("/generated/audit_item");
+        opts.setOverwrite(true);
+
+        GeneratedResult result = auditGenerator.generate(table, immutableColumns, opts);
+        assertThat(result.getFiles()).isNotEmpty();
+        assertThat(immutableColumns).hasSize(1);
+    }
+
     private MetaColumn column(String code, String name, MetaColumnType type, boolean required, boolean listVisible) {
         MetaColumn col = new MetaColumn();
         col.setColumnCode(code);

@@ -76,7 +76,15 @@ public class MetaTableDefinitionServiceImpl implements MetaTableDefinitionServic
                     throw new IllegalStateException("export fidelity check failed for " + table.getTableCode());
                 }
 
-                Path file = dir.resolve(table.getTableCode() + ".yaml");
+                String fileName = table.getTableCode() + ".yaml";
+                if (fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
+                    throw new IllegalArgumentException("Export file escapes target directory: " + table.getTableCode());
+                }
+                Path normalizedDir = dir.toAbsolutePath().normalize();
+                Path file = normalizedDir.resolve(fileName).normalize();
+                if (!file.startsWith(normalizedDir) || !normalizedDir.equals(file.getParent())) {
+                    throw new IllegalArgumentException("Export file escapes target directory: " + table.getTableCode());
+                }
                 Files.writeString(file, yaml, StandardCharsets.UTF_8);
                 written.add(file);
                 log.info("exported {} -> {}", table.getTableCode(), file);

@@ -51,7 +51,7 @@ public class PostgresSchemaIntrospector {
 
     private static final String LIST_TABLES_SQL = """
             SELECT t.table_name AS name,
-                   obj_description(('"' || t.table_schema || '"."' || t.table_name || '"')::regclass, 'pg_class') AS comment,
+                   obj_description(c.oid, 'pg_class') AS comment,
                    GREATEST(c.reltuples, 0)::bigint AS estimated_rows
             FROM information_schema.tables t
             JOIN pg_class c ON c.relname = t.table_name
@@ -70,7 +70,7 @@ public class PostgresSchemaIntrospector {
                    col.numeric_precision AS precision,
                    col.numeric_scale AS scale,
                    col.ordinal_position AS position,
-                   col_description(('"' || col.table_schema || '"."' || col.table_name || '"')::regclass,
+                   col_description(format('%I.%I', col.table_schema, col.table_name)::regclass,
                                    col.ordinal_position) AS comment
             FROM information_schema.columns col
             WHERE col.table_schema = current_schema() AND col.table_name = :tableName

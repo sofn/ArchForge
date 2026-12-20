@@ -93,6 +93,20 @@ class DefinitionSourceTest {
         }
     }
 
+    @Test
+    void fsSourceIgnoresSubdirectoriesAndRejectsEscapingSymlinks() throws IOException {
+        Path dir = Files.createDirectories(tmp.resolve("fs-defs"));
+        Files.writeString(dir.resolve("valid.yaml"), "tableCode: valid\n");
+        Files.createDirectories(dir.resolve("nested.yaml"));
+
+        FsDefinitionSource source = new FsDefinitionSource(dir);
+        assertEquals(List.of("valid.yaml"), List.copyOf(source.load().keySet()));
+
+        Path outside = Files.writeString(tmp.resolve("secret.yaml"), "tableCode: secret\n");
+        Files.createSymbolicLink(dir.resolve("escape.yaml"), outside);
+        assertThrows(IllegalStateException.class, source::load);
+    }
+
     /** A classpath root holding {@code archforge/meta/<file>}. */
     private Path root(String name, String file) throws IOException {
         Path dir = Files.createDirectories(tmp.resolve(name).resolve("archforge/meta"));

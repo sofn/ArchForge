@@ -25,7 +25,14 @@ public class FsDefinitionSource implements DefinitionSource {
         }
         Map<String, String> out = new LinkedHashMap<>();
         try (Stream<Path> files = Files.list(dir)) {
-            for (Path file : files.filter(f -> f.toString().endsWith(".yaml")).sorted().toList()) {
+            Path realDir = dir.toRealPath();
+            for (Path file : files
+                    .filter(f -> Files.isRegularFile(f) && f.toString().endsWith(".yaml"))
+                    .sorted()
+                    .toList()) {
+                if (!file.toRealPath().startsWith(realDir)) {
+                    throw new IllegalStateException("definition file escapes directory: " + file);
+                }
                 String name = java.util.Objects.requireNonNull(file.getFileName()).toString();
                 out.put(name, Files.readString(file, StandardCharsets.UTF_8));
             }

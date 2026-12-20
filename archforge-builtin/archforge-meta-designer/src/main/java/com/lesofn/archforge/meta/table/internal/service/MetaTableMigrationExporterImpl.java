@@ -39,15 +39,25 @@ public class MetaTableMigrationExporterImpl implements MetaTableMigrationExporte
     public Path export(Long tableId, Path outputDir) throws IOException {
         MetaTable table = metaTableAdminService.findById(tableId);
         List<MetaTableMigration> migrations = migrationRepository
-                .findByTableIdAndDeletedFalseOrderByVersionAsc(tableId);
+                .findByTableIdAndDeletedFalseOrderByVersionAsc(tableId)
+                .stream()
+                .filter(m -> "APPLIED".equalsIgnoreCase(m.getStatus()))
+                .toList();
 
-        if (!Files.exists(outputDir)) {
-            Files.createDirectories(outputDir);
+        Path normalizedOutput = outputDir.toAbsolutePath().normalize();
+        if (!Files.exists(normalizedOutput)) {
+            Files.createDirectories(normalizedOutput);
         }
 
-        int nextVersion = resolveNextFlywayVersion(outputDir);
+        long nextVersion = resolveNextFlywayVersion(normalizedOutput);
         String fileName = String.format("V%d__meta_%s_schema.sql", nextVersion, table.getTableCode());
-        Path target = outputDir.resolve(fileName);
+        if (fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
+            throw new IllegalArgumentException("Export target escapes output directory: " + fileName);
+        }
+        Path target = normalizedOutput.resolve(fileName).normalize();
+        if (!target.startsWith(normalizedOutput) || !normalizedOutput.equals(target.getParent())) {
+            throw new IllegalArgumentException("Export target escapes output directory: " + fileName);
+        }
 
         StringBuilder sb = new StringBuilder();
         sb.append("-- Flyway migration for ").append(table.getTableCode()).append("\n");
@@ -62,10 +72,10 @@ public class MetaTableMigrationExporterImpl implements MetaTableMigrationExporte
         return target;
     }
 
-    private int resolveNextFlywayVersion(Path outputDir) throws IOException {
-        int max = 0;
+    private long resolveNextFlywayVersion(Path outputDir) throws IOException {
+        long max = 0L;
         if (!Files.exists(outputDir)) {
-            return max + 1;
+            return max + 1L;
         }
         try (Stream<Path> files = Files.list(outputDir)) {
             for (Path file : files.toList()) {
@@ -76,13 +86,17 @@ public class MetaTableMigrationExporterImpl implements MetaTableMigrationExporte
                 String name = fileName.toString();
                 Matcher matcher = FLYWAY_VERSION_PATTERN.matcher(name);
                 if (matcher.matches()) {
-                    int version = Integer.parseInt(matcher.group(1));
-                    if (version > max) {
-                        max = version;
+                    try {
+                        long version = Long.parseLong(matcher.group(1));
+                        if (version > max) {
+                            max = version;
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Ignore non-long timestamp-style versions exceeding Long.MAX_VALUE
                     }
                 }
             }
         }
-        return max + 1;
+        return max + 1L;
     }
 }

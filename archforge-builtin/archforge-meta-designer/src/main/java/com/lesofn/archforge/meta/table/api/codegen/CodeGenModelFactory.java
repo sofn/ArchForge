@@ -65,11 +65,12 @@ public final class CodeGenModelFactory {
         model.put("moduleSlug", toModuleSlug(tableCode));
         model.put("physicalTableName", table.physicalTableName());
 
-        extensionRegistry.beforeBuildModel(table, columns, options, model);
+        List<MetaColumn> workingColumns = new ArrayList<>(columns);
+        extensionRegistry.beforeBuildModel(table, workingColumns, options, model);
 
         CodeGenTypeRegistry typeRegistry = new CodeGenTypeRegistry();
         List<CodeGenColumn> codeGenColumns = new ArrayList<>();
-        for (MetaColumn column : columns) {
+        for (MetaColumn column : workingColumns) {
             CodeGenColumn col = toCodeGenColumn(column, typeRegistry, dictionaryProvider);
             codeGenColumns.add(col);
         }
@@ -80,7 +81,7 @@ public final class CodeGenModelFactory {
         }
         model.put("columns", columnModels);
 
-        extensionRegistry.afterBuildModel(table, columns, options, model);
+        extensionRegistry.afterBuildModel(table, workingColumns, options, model);
 
         List<Map<String, Object>> searchableColumns = new ArrayList<>();
         List<Map<String, Object>> listVisibleColumns = new ArrayList<>();
