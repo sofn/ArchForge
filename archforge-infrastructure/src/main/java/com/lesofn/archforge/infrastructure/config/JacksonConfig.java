@@ -12,6 +12,6 @@ public class JacksonConfig {
     @Bean
     @Primary
     public ObjectMapper objectMapper() {
-        return JsonUtil.getObjectMapper();
+        return JsonUtil.httpObjectMapper();
     }
 }

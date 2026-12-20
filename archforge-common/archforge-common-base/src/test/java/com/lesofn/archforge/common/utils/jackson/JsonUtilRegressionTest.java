@@ -1,0 +1,76 @@
+package com.lesofn.archforge.common.utils.jackson;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.lesofn.archforge.common.sensitive.Sensitive;
+import com.lesofn.archforge.common.sensitive.SensitiveType;
+import java.math.BigInteger;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class JsonUtilRegressionTest {
+
+    record SampleUser(String name, int age) {
+    }
+
+    record ContactPayload(@Sensitive(SensitiveType.PHONE) String phone) {
+    }
+
+    @Test
+    void getAsObjectAndGetAsListConvertNestedNodesUnderJackson3() {
+        String json = "{\"user\":{\"name\":\"alice\",\"age\":30},\"ids\":[1,2,3],\"empty\":null}";
+
+        SampleUser user = JsonUtil.getAsObject(json, "user", SampleUser.class);
+        assertNotNull(user);
+        assertEquals("alice", user.name());
+        assertEquals(30, user.age());
+        assertNull(JsonUtil.getAsObject(json, "empty", SampleUser.class));
+
+        List<Integer> ids = JsonUtil.getAsList(json, "ids", Integer.class);
+        assertEquals(List.of(1, 2, 3), ids);
+        assertEquals(List.of(), JsonUtil.getAsList(json, "empty", Integer.class));
+    }
+
+    @Test
+    void getAsBigIntegerAndNullNodesReturnSafeDefaults() {
+        assertEquals(BigInteger.ZERO, JsonUtil.getAsBigInteger("", "k"));
+        assertEquals(BigInteger.ZERO, JsonUtil.getAsBigInteger("{}", "missing"));
+        assertEquals(BigInteger.ZERO, JsonUtil.getAsBigInteger("{\"k\":null}", "k"));
+        assertEquals(new BigInteger("12345678901234567890"),
+                JsonUtil.getAsBigInteger("{\"k\":12345678901234567890}", "k"));
+
+        assertNull(JsonUtil.getAsString("{\"k\":null}", "k"));
+        assertEquals(0, JsonUtil.getAsInt("{\"k\":null}", "k"));
+        assertEquals(0L, JsonUtil.getAsLong("{\"k\":null}", "k"));
+        assertFalse(JsonUtil.getAsBoolean("{\"k\":null}", "k"));
+    }
+
+    @Test
+    void isJsonRejectsEmptyAndBlankStringsAndNonNumericNumbers() {
+        assertFalse(JsonUtil.isJson(""));
+        assertFalse(JsonUtil.isJson("   "));
+        assertFalse(JsonUtil.isJson(null));
+        assertTrue(JsonUtil.isJson("{\"ok\":true}"));
+
+        assertThrows(RuntimeException.class, () -> JsonUtil.fromMap("{\"amount\":NaN}"));
+        assertThrows(RuntimeException.class, () -> JsonUtil.httpObjectMapper().readValue("{\"amount\":Infinity}", Map.class));
+    }
+
+    @Test
+    void internalMapperPreservesRawValuesWhileHttpMapperMasksSensitiveFields() {
+        ContactPayload payload = new ContactPayload("13812345678");
+
+        String persisted = JsonUtil.to(payload);
+        assertTrue(persisted.contains("13812345678"), "internal persistence mapper must not mask PII: " + persisted);
+
+        String httpJson = JsonUtil.httpObjectMapper().writeValueAsString(payload);
+        assertFalse(httpJson.contains("13812345678"), "HTTP mapper must mask @Sensitive phone: " + httpJson);
+        assertTrue(httpJson.contains("138****5678"), "unexpected masked output: " + httpJson);
+    }
+}

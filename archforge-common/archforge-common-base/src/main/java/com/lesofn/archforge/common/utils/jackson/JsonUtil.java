@@ -61,6 +61,7 @@ public class JsonUtil {
     private static final String DATE_FORMAT = "yyyy-MM-dd";
 
     private static ObjectMapper mapper;
+    private static ObjectMapper httpMapper;
 
     private static final Set<JsonReadFeature> JSON_READ_FEATURES_ENABLED = ImmutableSet.of(
             // 允许在JSON中使用Java注释
@@ -73,8 +74,6 @@ public class JsonUtil {
             JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS,
             // 允许 json number 类型的数存在前导 0 (例: 0001)
             JsonReadFeature.ALLOW_LEADING_ZEROS_FOR_NUMBERS,
-            // 允许 json 存在 NaN, INF, -INF 作为 number 类型
-            JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS,
             // 允许 只有Key没有Value的情况
             JsonReadFeature.ALLOW_MISSING_VALUES,
             // 允许数组json的结尾多逗号
@@ -82,8 +81,9 @@ public class JsonUtil {
 
     static {
         try {
-            // 初始化
+            // 初始化：内部/持久化 mapper 不加载脱敏模块；HTTP mapper 加载 SensitiveJacksonModule
             mapper = initMapper();
+            httpMapper = initHttpMapper();
         } catch (Exception e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -93,7 +93,19 @@ public class JsonUtil {
         throw new IllegalStateException("Utility class JsonUtil can not be instantiated");
     }
 
+    /** 内部/持久化用 ObjectMapper（不注册 SensitiveJacksonModule，避免把脱敏掩码写进数据库或缓存）。 */
     public static ObjectMapper initMapper() {
+        return baseBuilder().build();
+    }
+
+    /** HTTP 响应序列化用 ObjectMapper（注册 SensitiveJacksonModule，且拒绝非标准 NaN/Infinity）。 */
+    public static ObjectMapper initHttpMapper() {
+        return baseBuilder()
+                .addModule(new SensitiveJacksonModule())
+                .build();
+    }
+
+    private static JsonMapper.Builder baseBuilder() {
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern(DATE_TIME_FORMAT);
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern(DATE_FORMAT);
 
@@ -117,12 +129,14 @@ public class JsonUtil {
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
                 .configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false)
                 .configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, false)
-                .addModule(javaTimeModule)
-                .addModule(new SensitiveJacksonModule())
-                .build();
+                .addModule(javaTimeModule);
     }
 
     public static ObjectMapper getObjectMapper() { return mapper; }
+
+    public static ObjectMapper httpObjectMapper() {
+        return httpMapper;
+    }
 
     /** JSON反序列化 */
     public static <V> V from(URL url, Class<V> type) {
@@ -297,7 +311,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return null;
             }
             return getAsString(jsonNode);
@@ -307,7 +321,7 @@ public class JsonUtil {
     }
 
     private static String getAsString(JsonNode jsonNode) {
-        return jsonNode.asString();
+        return jsonNode.isValueNode() ? jsonNode.asString() : mapper.writeValueAsString(jsonNode);
     }
 
     /**
@@ -321,7 +335,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return 0;
             }
             return jsonNode.isInt() ? jsonNode.intValue() : Integer.parseInt(getAsString(jsonNode));
@@ -341,7 +355,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return 0L;
             }
             return jsonNode.isLong() ? jsonNode.longValue() : Long.parseLong(getAsString(jsonNode));
@@ -361,7 +375,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return 0.0;
             }
             return jsonNode.isDouble()
@@ -375,16 +389,16 @@ public class JsonUtil {
     /**
      * 从json串中获取某个字段
      *
-     * @return BigInteger，默认为 0.0
+     * @return BigInteger，默认为 0
      */
     public static BigInteger getAsBigInteger(String json, String key) {
         if (StringUtils.isEmpty(json)) {
-            return new BigInteger(String.valueOf(0.00));
+            return BigInteger.ZERO;
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
-                return new BigInteger(String.valueOf(0.00));
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
+                return BigInteger.ZERO;
             }
             return jsonNode.isBigInteger()
                     ? jsonNode.bigIntegerValue()
@@ -405,7 +419,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return new BigDecimal("0.00");
             }
             return jsonNode.isBigDecimal()
@@ -427,18 +441,19 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return false;
             }
             if (jsonNode.isBoolean()) {
                 return jsonNode.booleanValue();
-            } else {
-                if (jsonNode.getNodeType() == JsonNodeType.STRING) {
-                    return BooleanUtils.toBoolean(jsonNode.asString());
-                } else { // number
-                    return BooleanUtils.toBoolean(jsonNode.intValue());
-                }
             }
+            if (jsonNode.getNodeType() == JsonNodeType.STRING) {
+                return BooleanUtils.toBoolean(jsonNode.asString());
+            }
+            if (jsonNode.isNumber()) {
+                return jsonNode.asLong() != 0L;
+            }
+            return false;
         } catch (Exception e) {
             throw new RuntimeException(String.format("jackson get boolean error, json: %s, key: %s", json, key), e);
         }
@@ -447,7 +462,7 @@ public class JsonUtil {
     /**
      * 从json串中获取某个字段
      *
-     * @return byte[], 默认为 null
+     * @return byte[], 默认为空数组
      */
     public static byte[] getAsBytes(String json, String key) {
         if (StringUtils.isEmpty(json)) {
@@ -455,7 +470,7 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return new byte[0];
             }
             return jsonNode.isBinary() ? jsonNode.binaryValue() : getAsString(jsonNode).getBytes(UTF_8);
@@ -475,21 +490,21 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return null;
             }
             JavaType javaType = mapper.getTypeFactory().constructType(type);
-            return from(getAsString(jsonNode), javaType);
+            return mapper.convertValue(jsonNode, javaType);
         } catch (Exception e) {
             throw new RuntimeException(String.format(
-                    "jackson get list error, json: %s, key: %s, type: %s", json, key, type), e);
+                    "jackson get object error, json: %s, key: %s, type: %s", json, key, type), e);
         }
     }
 
     /**
      * 从json串中获取某个字段
      *
-     * @return list, 默认为 null
+     * @return list, 默认为空列表
      */
     public static <V> List<V> getAsList(String json, String key, Class<V> type) {
         if (StringUtils.isEmpty(json)) {
@@ -497,11 +512,11 @@ public class JsonUtil {
         }
         try {
             JsonNode jsonNode = getAsJsonObject(json, key);
-            if (null == jsonNode) {
+            if (jsonNode == null || jsonNode.isNull() || jsonNode.isMissingNode()) {
                 return Collections.emptyList();
             }
             CollectionType collectionType = mapper.getTypeFactory().constructCollectionType(ArrayList.class, type);
-            List<V> result = from(getAsString(jsonNode), collectionType);
+            List<V> result = mapper.convertValue(jsonNode, collectionType);
             return result != null ? result : Collections.emptyList();
         } catch (Exception e) {
             throw new RuntimeException(String.format(
@@ -593,10 +608,13 @@ public class JsonUtil {
      *
      * @return json
      */
-    public static boolean isJson(String json) {
+    public static boolean isJson(@Nullable String json) {
+        if (StringUtils.isBlank(json)) {
+            return false;
+        }
         try {
-            mapper.readTree(json);
-            return true;
+            JsonNode node = mapper.readTree(json);
+            return node != null && !node.isMissingNode();
         } catch (Exception e) {
             return false;
         }
