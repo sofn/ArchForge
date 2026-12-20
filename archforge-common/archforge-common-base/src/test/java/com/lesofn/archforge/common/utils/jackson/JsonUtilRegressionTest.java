@@ -73,4 +73,25 @@ class JsonUtilRegressionTest {
         assertFalse(httpJson.contains("13812345678"), "HTTP mapper must mask @Sensitive phone: " + httpJson);
         assertTrue(httpJson.contains("138****5678"), "unexpected masked output: " + httpJson);
     }
+
+    @Test
+    void toFileWritesValidRoundTrippableJsonAndUpdateDoesNotDoubleEncode(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir)
+            throws Exception {
+        java.nio.file.Path listFile = tempDir.resolve("list.json");
+        JsonUtil.toFile(listFile.toString(), List.of("a", "b"));
+        assertEquals(List.of("a", "b"), JsonUtil.fromList(listFile.toFile(), String.class));
+
+        java.nio.file.Path nullFile = tempDir.resolve("null.json");
+        JsonUtil.toFile(nullFile.toString(), (Object) null);
+        assertEquals("null", java.nio.file.Files.readString(nullFile));
+
+        String updated = JsonUtil.update("{\"id\":1}", "user", new SampleUser("bob", 25));
+        SampleUser roundTripped = JsonUtil.getAsObject(updated, "user", SampleUser.class);
+        assertNotNull(roundTripped);
+        assertEquals("bob", roundTripped.name());
+        assertEquals(25, roundTripped.age());
+
+        assertThrows(RuntimeException.class, () -> JsonUtil.update("[1,2]", "k", "v"));
+    }
 }

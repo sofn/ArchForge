@@ -1,7 +1,6 @@
 package com.lesofn.archforge.common.utils.jackson;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.nio.file.StandardOpenOption.APPEND;
 import static java.nio.file.StandardOpenOption.CREATE;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -138,10 +137,19 @@ public class JsonUtil {
         return httpMapper;
     }
 
+    private static final int URL_TIMEOUT_MS = 10_000;
+
+    private static InputStream openUrlStream(URL url) throws java.io.IOException {
+        java.net.URLConnection conn = url.openConnection();
+        conn.setConnectTimeout(URL_TIMEOUT_MS);
+        conn.setReadTimeout(URL_TIMEOUT_MS);
+        return conn.getInputStream();
+    }
+
     /** JSON反序列化 */
     public static <V> V from(URL url, Class<V> type) {
-        try {
-            return mapper.readValue(url.openStream(), type);
+        try (InputStream is = openUrlStream(url)) {
+            return mapper.readValue(is, type);
         } catch (Exception e) {
             throw new RuntimeException(String.format(
                     "jackson from error, url: %s, type: %s", url.getPath(), type.getName()), e);
@@ -150,8 +158,8 @@ public class JsonUtil {
 
     /** JSON反序列化 */
     public static <V> V from(URL url, TypeReference<V> type) {
-        try {
-            return mapper.readValue(url.openStream(), type);
+        try (InputStream is = openUrlStream(url)) {
+            return mapper.readValue(is, type);
         } catch (Exception e) {
             throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", url.getPath(), type), e);
         }
@@ -159,9 +167,9 @@ public class JsonUtil {
 
     /** JSON反序列化（List） */
     public static <V> List<V> fromList(URL url, Class<V> type) {
-        try {
+        try (InputStream is = openUrlStream(url)) {
             CollectionType collectionType = mapper.getTypeFactory().constructCollectionType(ArrayList.class, type);
-            return mapper.readValue(url.openStream(), collectionType);
+            return mapper.readValue(is, collectionType);
         } catch (Exception e) {
             throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", url.getPath(), type), e);
         }
@@ -282,21 +290,23 @@ public class JsonUtil {
         }
     }
 
-    /** 序列化为JSON */
+    /** 序列化为JSON文件（写入合法 JSON 数组并覆盖原文件） */
     public static <V> void toFile(String path, List<V> list) {
-        try (Writer writer = Files.newBufferedWriter(Paths.get(path), UTF_8, CREATE, APPEND)) {
-            mapper.writer().writeValues(writer).writeAll(list);
+        try (Writer writer = Files.newBufferedWriter(Paths.get(path), UTF_8, CREATE,
+                java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+            mapper.writeValue(writer, list);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson to file error, path: %s, list: %s", path, list), e);
+            throw new RuntimeException(String.format("jackson to file error, path: %s", path), e);
         }
     }
 
-    /** 序列化为JSON */
-    public static <V> void toFile(String path, V v) {
-        try (Writer writer = Files.newBufferedWriter(Paths.get(path), UTF_8, CREATE, APPEND)) {
-            mapper.writer().writeValues(writer).write(v);
+    /** 序列化为JSON文件 */
+    public static <V> void toFile(String path, @Nullable V v) {
+        try (Writer writer = Files.newBufferedWriter(Paths.get(path), UTF_8, CREATE,
+                java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+            mapper.writeValue(writer, v);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson to file error, path: %s, data: %s", path, v), e);
+            throw new RuntimeException(String.format("jackson to file error, path: %s", path), e);
         }
     }
 
@@ -543,8 +553,7 @@ public class JsonUtil {
     }
 
     /** 向json中添加属性 */
-    private static <V> void add(JsonNode jsonNode, String key, V value) {
-        ObjectNode node = (ObjectNode) jsonNode;
+    private static <V> void add(ObjectNode node, String key, @Nullable V value) {
         switch (value) {
             case String s -> node.put(key, s);
             case Short s -> node.put(key, s);
@@ -557,8 +566,15 @@ public class JsonUtil {
             case Boolean b -> node.put(key, b);
             case byte[] ba -> node.put(key, ba);
             case null -> node.putNull(key);
-            default -> node.put(key, to(value));
+            default -> node.set(key, mapper.valueToTree(value));
         }
+    }
+
+    private static ObjectNode requireObjectNode(@Nullable JsonNode node) {
+        if (!(node instanceof ObjectNode objectNode)) {
+            throw new IllegalArgumentException("Expected a JSON object");
+        }
+        return objectNode;
     }
 
     /**
@@ -568,8 +584,8 @@ public class JsonUtil {
      */
     public static String remove(String json, String key) {
         try {
-            JsonNode node = mapper.readTree(json);
-            ((ObjectNode) node).remove(key);
+            ObjectNode node = requireObjectNode(mapper.readTree(json));
+            node.remove(key);
             return node.toString();
         } catch (Exception e) {
             throw new RuntimeException(String.format("jackson remove error, json: %s, key: %s", json, key), e);
@@ -577,15 +593,15 @@ public class JsonUtil {
     }
 
     /** 修改json中的属性 */
-    public static <V> String update(String json, String key, V value) {
+    public static <V> String update(String json, String key, @Nullable V value) {
         try {
-            JsonNode node = mapper.readTree(json);
-            ((ObjectNode) node).remove(key);
+            ObjectNode node = requireObjectNode(mapper.readTree(json));
+            node.remove(key);
             add(node, key, value);
             return node.toString();
         } catch (Exception e) {
             throw new RuntimeException(String.format(
-                    "jackson update error, json: %s, key: %s, value: %s", json, key, value), e);
+                    "jackson update error, json: %s, key: %s", json, key), e);
         }
     }
 
