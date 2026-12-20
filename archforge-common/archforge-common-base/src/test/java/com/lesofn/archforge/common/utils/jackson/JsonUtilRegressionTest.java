@@ -94,4 +94,32 @@ class JsonUtilRegressionTest {
 
         assertThrows(RuntimeException.class, () -> JsonUtil.update("[1,2]", "k", "v"));
     }
+
+    static final class CyclicPayload {
+        public CyclicPayload getSelf() { return this; }
+
+        @Override
+        public String toString() {
+            return "SUPER_SECRET_PASSWORD_123";
+        }
+    }
+
+    @Test
+    void handlesBlankStringsNullJsonAndAvoidsLeakingPayloadsOnSerializationError() {
+        assertNull(JsonUtil.from("   ", SampleUser.class));
+        assertEquals(List.of(), JsonUtil.fromList("   ", String.class));
+        assertEquals(Map.of(), JsonUtil.fromMap("   "));
+        assertNull(JsonUtil.getAsJsonObject(null, "k"));
+        assertNull(JsonUtil.getAsJsonObject("   ", "k"));
+
+        CyclicPayload unserializable = new CyclicPayload();
+        RuntimeException err = assertThrows(RuntimeException.class, () -> JsonUtil.to(unserializable));
+        String message = String.valueOf(err.getMessage());
+        assertFalse(message.contains("SUPER_SECRET_PASSWORD_123"),
+                "Serialization exception must not leak raw toString payload: " + message);
+
+        RuntimeException missingFileErr = assertThrows(RuntimeException.class,
+                () -> JsonUtil.from(new java.io.File("/nonexistent/archforge-missing.json"), SampleUser.class));
+        assertTrue(String.valueOf(missingFileErr.getMessage()).contains("file: /nonexistent/archforge-missing.json"));
+    }
 }

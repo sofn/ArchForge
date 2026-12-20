@@ -402,6 +402,51 @@ class MetaTableValidatorTest {
         assertDoesNotThrow(() -> validator.validateValues(Map.of("avatar", 42L), List.of(fileCol), false));
     }
 
+    @Test
+    void enumNullDictionaryAndStringifiedOptionValuesAndTimestamptzAndPgNullFormatters() throws Exception {
+        // 1. DictionaryProvider returning null must fall back cleanly without NPE
+        com.lesofn.archforge.meta.table.api.service.DictionaryProvider nullProvider = org.mockito.Mockito.mock(
+                com.lesofn.archforge.meta.table.api.service.DictionaryProvider.class);
+        when(nullProvider.findItems("status_dict")).thenReturn(null);
+        validator.setDictionaryProvider(nullProvider);
+
+        MetaColumn enumCol = column("status", MetaColumnType.ENUM);
+        enumCol.setDictCode("status_dict");
+        enumCol.setOptions(List.of(new com.lesofn.archforge.meta.table.api.domain.OptionItem("Active", 1)));
+        assertDoesNotThrow(() -> validator.validateValues(Map.of("status", "1"), List.of(enumCol), false));
+        assertDoesNotThrow(() -> validator.validateValues(Map.of("status", 1), List.of(enumCol), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("status", "2"), List.of(enumCol), false));
+
+        // 2. TIMESTAMPTZ accepts Postgres/space-separated offsets (+08, +0800, space before offset)
+        MetaColumn tsCol = column("happened_at", MetaColumnType.TIMESTAMPTZ);
+        for (String sample : List.of(
+                "2026-12-20T10:20:30Z",
+                "2026-12-20T10:20:30+08:00",
+                "2026-12-20 10:20:30+08:00",
+                "2026-12-20 10:20:30 +08:00",
+                "2026-12-20 10:20:30+08",
+                "2026-12-20 10:20:30+0800",
+                "2026-12-20 10:20:30.123456+08")) {
+            assertDoesNotThrow(() -> validator.validateValues(Map.of("happened_at", sample), List.of(tsCol), false),
+                    "Failed to parse valid timestamptz: " + sample);
+            org.junit.jupiter.api.Assertions.assertNotNull(validator.convertValue(tsCol, sample));
+        }
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("happened_at", "not-a-timestamp"), List.of(tsCol), false));
+
+        // 3. PGobject with null value and SQL Array with null underlying array must return ""
+        MetaColumn jsonCol = column("meta", MetaColumnType.JSON);
+        MetaColumn arrCol = column("tags", MetaColumnType.ARRAY);
+        Object nullPg = Class.forName("org.postgresql.util.PGobject").getDeclaredConstructor().newInstance();
+        assertEquals("", validator.formatValue(jsonCol, nullPg));
+        assertEquals("", validator.formatValue(arrCol, nullPg));
+
+        java.sql.Array nullSqlArray = org.mockito.Mockito.mock(java.sql.Array.class);
+        when(nullSqlArray.getArray()).thenReturn(null);
+        assertEquals("", validator.formatValue(arrCol, nullSqlArray));
+    }
+
     private MetaColumn requiredColumn(String code) {
         MetaColumn column = new MetaColumn();
         column.setColumnCode(code);

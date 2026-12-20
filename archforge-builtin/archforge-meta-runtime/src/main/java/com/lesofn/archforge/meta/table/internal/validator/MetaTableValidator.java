@@ -77,8 +77,15 @@ public class MetaTableValidator {
     /** Element types the DDL resolver knows — anything else used to become TEXT[] without a word. */
     private static final Set<String> ARRAY_ELEMENT_TYPES = Set.of("STRING", "INTEGER", "DECIMAL", "BOOLEAN");
     private static final Set<String> TYPED_ARRAY_ELEMENTS = Set.of("INTEGER", "DECIMAL", "BOOLEAN");
-    private static final String TIMESTAMPTZ_PATTERN = "yyyy-MM-dd HH:mm:ssXXX";
-    private static final DateTimeFormatter TIMESTAMPTZ_FORMATTER = DateTimeFormatter.ofPattern(TIMESTAMPTZ_PATTERN);
+    private static final DateTimeFormatter TIMESTAMPTZ_FORMATTER = new java.time.format.DateTimeFormatterBuilder()
+            .appendPattern("yyyy-MM-dd")
+            .optionalStart().appendLiteral('T').optionalEnd()
+            .optionalStart().appendLiteral(' ').optionalEnd()
+            .appendPattern("HH:mm:ss")
+            .appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 0, 9, true)
+            .optionalStart().appendLiteral(' ').optionalEnd()
+            .appendPattern("[XXXXX][XXXX][XXX][XX][X]")
+            .toFormatter(Locale.ROOT);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
             .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
@@ -413,10 +420,12 @@ public class MetaTableValidator {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 的字典 " +
                     column.getDictCode() + " 不存在或没有可选值");
         }
-        Set<Object> optionValues = items.stream()
+        String valueStr = value.toString();
+        boolean matched = items.stream()
                 .map(OptionItem::getValue)
-                .collect(Collectors.toSet());
-        if (!optionValues.contains(value) && !optionValues.contains(value.toString())) {
+                .anyMatch(optionValue -> Objects.equals(optionValue, value) || (optionValue != null && Objects.equals(
+                        optionValue.toString(), valueStr)));
+        if (!matched) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 不是有效枚举值");
         }
     }
@@ -450,7 +459,7 @@ public class MetaTableValidator {
         }
         List<OptionItem> items = dictionaryProvider.findItems(column.getDictCode());
         // legacy inline options still count when the dictionary has not been created (they are an allow-list too)
-        return items.isEmpty() && column.getOptions() != null ? column.getOptions() : items;
+        return (items == null || items.isEmpty()) && column.getOptions() != null ? column.getOptions() : items;
     }
 
     private void validateJson(Object value) {
@@ -576,11 +585,11 @@ public class MetaTableValidator {
     }
 
     private OffsetDateTime parseTimestampTz(String value) {
-        String normalized = value.trim().replace(' ', 'T');
+        String trimmed = value.trim();
         try {
-            return OffsetDateTime.parse(normalized);
+            return OffsetDateTime.parse(trimmed);
         } catch (DateTimeParseException e) {
-            return OffsetDateTime.parse(value, TIMESTAMPTZ_FORMATTER);
+            return OffsetDateTime.parse(trimmed, TIMESTAMPTZ_FORMATTER);
         }
     }
 
@@ -751,14 +760,16 @@ public class MetaTableValidator {
 
     private String formatJsonValue(Object value) {
         if (value instanceof PGobject pgObject) {
-            return pgObject.getValue();
+            String pgValue = pgObject.getValue();
+            return pgValue != null ? pgValue : "";
         }
         return value.toString();
     }
 
     private String formatArrayValue(Object value) {
         if (value instanceof PGobject pgObject) {
-            return pgObject.getValue();
+            String pgValue = pgObject.getValue();
+            return pgValue != null ? pgValue : "";
         }
         if (value instanceof List<?> list) {
             return list.toString();
@@ -766,6 +777,9 @@ public class MetaTableValidator {
         if (value instanceof Array sqlArray) {
             try {
                 Object array = sqlArray.getArray();
+                if (array == null) {
+                    return "";
+                }
                 if (array instanceof Object[] array2) {
                     return Arrays.toString(array2);
                 }

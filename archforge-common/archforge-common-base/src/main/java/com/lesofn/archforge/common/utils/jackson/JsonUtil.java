@@ -152,7 +152,9 @@ public class JsonUtil {
             return mapper.readValue(is, type);
         } catch (Exception e) {
             throw new RuntimeException(String.format(
-                    "jackson from error, url: %s, type: %s", url.getPath(), type.getName()), e);
+                    "jackson from error, url: %s, type: %s",
+                    url == null ? "null" : url.getPath(),
+                    type == null ? "null" : type.getName()), e);
         }
     }
 
@@ -161,7 +163,10 @@ public class JsonUtil {
         try (InputStream is = openUrlStream(url)) {
             return mapper.readValue(is, type);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", url.getPath(), type), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, url: %s, type: %s",
+                    url == null ? "null" : url.getPath(),
+                    type), e);
         }
     }
 
@@ -171,7 +176,10 @@ public class JsonUtil {
             CollectionType collectionType = mapper.getTypeFactory().constructCollectionType(ArrayList.class, type);
             return mapper.readValue(is, collectionType);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", url.getPath(), type), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, url: %s, type: %s",
+                    url == null ? "null" : url.getPath(),
+                    type), e);
         }
     }
 
@@ -180,7 +188,8 @@ public class JsonUtil {
         try {
             return mapper.readValue(inputStream, type);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, type: %s", type.getName()), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, type: %s", type == null ? "null" : type.getName()), e);
         }
     }
 
@@ -189,7 +198,9 @@ public class JsonUtil {
         try {
             return mapper.readValue(inputStream, type);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, type: %s", type.getType().getTypeName()), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, type: %s",
+                    type == null || type.getType() == null ? "null" : type.getType().getTypeName()), e);
         }
     }
 
@@ -199,7 +210,8 @@ public class JsonUtil {
             CollectionType collectionType = mapper.getTypeFactory().constructCollectionType(ArrayList.class, type);
             return mapper.readValue(inputStream, collectionType);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, type: %s", type.getName()), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, type: %s", type == null ? "null" : type.getName()), e);
         }
     }
 
@@ -208,7 +220,10 @@ public class JsonUtil {
         try {
             return mapper.readValue(file, type);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", file.getPath(), type), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, file: %s, type: %s",
+                    file == null ? "null" : file.getPath(),
+                    type), e);
         }
     }
 
@@ -217,7 +232,10 @@ public class JsonUtil {
         try {
             return mapper.readValue(file, type);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", file.getPath(), type), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, file: %s, type: %s",
+                    file == null ? "null" : file.getPath(),
+                    type), e);
         }
     }
 
@@ -227,14 +245,17 @@ public class JsonUtil {
             CollectionType collectionType = mapper.getTypeFactory().constructCollectionType(ArrayList.class, type);
             return mapper.readValue(file, collectionType);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson from error, url: %s, type: %s", file.getPath(), type), e);
+            throw new RuntimeException(String.format(
+                    "jackson from error, file: %s, type: %s",
+                    file == null ? "null" : file.getPath(),
+                    type), e);
         }
     }
 
     /** JSON反序列化 */
     @SuppressWarnings("TypeParameterUnusedInFormals") // 泛型仅用于返回类型：call-site 目标类型化的 cast 辅助
     public static <V> @Nullable V from(@Nullable String json, Type type) {
-        if (StringUtils.isEmpty(json)) {
+        if (StringUtils.isBlank(json)) {
             return null;
         }
         try {
@@ -246,8 +267,8 @@ public class JsonUtil {
     }
 
     /** JSON反序列化（List） */
-    public static <V> List<V> fromList(String json, Class<V> type) {
-        if (StringUtils.isEmpty(json)) {
+    public static <V> List<V> fromList(@Nullable String json, Class<V> type) {
+        if (StringUtils.isBlank(json)) {
             return Collections.emptyList();
         }
         try {
@@ -259,8 +280,8 @@ public class JsonUtil {
     }
 
     /** JSON反序列化（Map） */
-    public static Map<String, Object> fromMap(String json) {
-        if (StringUtils.isEmpty(json)) {
+    public static Map<String, Object> fromMap(@Nullable String json) {
+        if (StringUtils.isBlank(json)) {
             return Collections.emptyMap();
         }
         try {
@@ -277,7 +298,8 @@ public class JsonUtil {
         try {
             return mapper.writeValueAsString(list);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson to error, data: %s", list), e);
+            throw new RuntimeException(String.format(
+                    "jackson to error, type: %s", list == null ? "null" : "List(size=" + list.size() + ")"), e);
         }
     }
 
@@ -286,7 +308,8 @@ public class JsonUtil {
         try {
             return mapper.writeValueAsString(v);
         } catch (Exception e) {
-            throw new RuntimeException(String.format("jackson to error, data: %s", v), e);
+            throw new RuntimeException(String.format(
+                    "jackson to error, type: %s", v == null ? "null" : v.getClass().getName()), e);
         }
     }
 
@@ -540,6 +563,9 @@ public class JsonUtil {
      * @return JsonNode, 默认为 null
      */
     public static @Nullable JsonNode getAsJsonObject(@Nullable String json, String key) {
+        if (StringUtils.isBlank(json)) {
+            return null;
+        }
         try {
             JsonNode node = mapper.readTree(json);
             if (null == node) {

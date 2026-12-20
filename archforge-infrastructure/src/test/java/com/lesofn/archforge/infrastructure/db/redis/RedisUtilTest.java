@@ -89,4 +89,20 @@ class RedisUtilTest {
         Collection<String> keys = redisUtil.keys("session:*");
         assertTrue(keys.isEmpty());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deleteObjectHandlesNullOrEmptyCollectionAndSetCacheObjectRejectsNullTimeout() {
+        RedisTemplate<Object, Object> template = mock(RedisTemplate.class);
+        RedisUtil redisUtil = new RedisUtil(template);
+
+        assertEquals(0L, redisUtil.deleteObject((Collection<String>) null));
+        assertEquals(0L, redisUtil.deleteObject(List.of()));
+        verify(template, never()).delete(anyCollection());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> redisUtil.setCacheObject("k", "v", null, java.util.concurrent.TimeUnit.SECONDS));
+        assertThrows(IllegalArgumentException.class,
+                () -> redisUtil.setCacheObject("k", "v", 10, null));
+    }
 }

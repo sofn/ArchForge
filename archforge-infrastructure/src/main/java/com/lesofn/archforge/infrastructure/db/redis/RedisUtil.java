@@ -49,7 +49,13 @@ public class RedisUtil {
      * @param timeUnit 时间颗粒度
      */
     public <T> void setCacheObject(
-            final String key, final T value, final Integer timeout, final TimeUnit timeUnit) {
+            final String key,
+            final T value,
+            final @org.jspecify.annotations.Nullable Integer timeout,
+            final @org.jspecify.annotations.Nullable TimeUnit timeUnit) {
+        if (timeout == null || timeUnit == null) {
+            throw new IllegalArgumentException("Redis cache timeout and timeUnit must not be null");
+        }
         redisTemplate.opsForValue().set(key, value, Duration.of(timeout, timeUnit.toChronoUnit()));
     }
 
@@ -115,7 +121,10 @@ public class RedisUtil {
      *
      * @param collection 多个对象
      */
-    public Long deleteObject(final Collection<String> collection) {
+    public Long deleteObject(final @org.jspecify.annotations.Nullable Collection<String> collection) {
+        if (collection == null || collection.isEmpty()) {
+            return 0L;
+        }
         Collection<Object> keys = new java.util.ArrayList<>(collection);
         return redisTemplate.delete(keys);
     }
