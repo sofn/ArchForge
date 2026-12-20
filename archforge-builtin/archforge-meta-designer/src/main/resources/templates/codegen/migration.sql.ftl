@@ -7,12 +7,14 @@ CREATE TABLE IF NOT EXISTS "${physicalTableName}" (
     updater_id BIGINT,
     update_time TIMESTAMP,
     deleted INT DEFAULT 0 NOT NULL<#list columns as col>,
-    "${col.columnCode}" ${col.sqlType}<#if !col.nullable> NOT NULL</#if><#if col.hasSqlDefault> DEFAULT ${col.sqlDefault}</#if><#if col.unique> UNIQUE</#if></#list>
+    "${col.columnCode}" ${col.sqlType}<#if !col.nullable> NOT NULL</#if><#if col.hasSqlDefault> DEFAULT ${col.sqlDefault}</#if></#list>
 );
 
 CREATE INDEX IF NOT EXISTS "idx_${physicalTableName}_deleted" ON "${physicalTableName}" (deleted);
 <#list columns as col>
-<#if col.indexed && !col.unique>
+<#if col.unique>
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_${physicalTableName}_${col.columnCode}" ON "${physicalTableName}" ("${col.columnCode}") WHERE deleted = 0;
+<#elseif col.indexed>
 CREATE INDEX IF NOT EXISTS "idx_${physicalTableName}_${col.columnCode}" ON "${physicalTableName}" ("${col.columnCode}");
 </#if>
 </#list>

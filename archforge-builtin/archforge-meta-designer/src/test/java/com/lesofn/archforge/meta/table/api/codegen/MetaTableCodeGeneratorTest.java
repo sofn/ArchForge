@@ -81,8 +81,23 @@ class MetaTableCodeGeneratorTest {
         assertThat(serviceContent).contains("cb.equal(root.get(\"uuidCol\"), request.getUuidCol())");
         assertThat(serviceContent).contains("cb.equal(root.get(\"tags\"), request.getTags())");
         assertThat(serviceContent).contains("StringUtils.hasText(request.getKeyword())");
+        assertThat(serviceContent).contains("Math.min(request.getPageSize(), 100)");
+        assertThat(serviceContent).contains("escapeLike(");
+        assertThat(serviceContent).doesNotContain("import com.lesofn.archforge.generated.demoproject.dto.*;");
+        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"metadata\")");
+        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"location\")");
 
         String controllerContent = Files.readString(controllerFile);
+        assertThat(controllerContent).doesNotContain("import org.springframework.web.bind.annotation.*;");
+
+        String updateReqContent = Files.readString(tempDir.resolve(
+                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/dto/DemoProjectUpdateRequest.java"));
+        assertThat(updateReqContent).doesNotContain("@NotNull");
+        assertThat(updateReqContent).contains("@Size(");
+
+        String itContent = Files.readString(tempDir.resolve(
+                "backend/src/test/java/com/lesofn/archforge/generated/demoproject/DemoProjectIntegrationTest.java"));
+        assertThat(itContent).contains("@Tag(\"slow\")");
         assertThat(controllerContent).contains("@GetMapping(\"/export\")");
         assertThat(controllerContent).contains("@PostMapping(\"/import\")");
         // the generated menu SQL seeds <tableCode>:list/add/edit/remove/export/import — the API must check them

@@ -347,7 +347,8 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("deleted"), false));
             if (StringUtils.hasText(keyword)) {
-                String like = "%" + keyword + "%";
+                String escaped = keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+                String like = "%" + escaped + "%";
                 predicates.add(cb.or(
                         cb.like(root.get("tableCode"), like, '!'),
                         cb.like(root.get("tableName"), like, '!')));

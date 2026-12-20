@@ -2,7 +2,11 @@ package ${packageBase}.service;
 
 import ${packageBase}.dao.${entityName}Dao;
 import ${packageBase}.domain.${entityName};
-import ${packageBase}.dto.*;
+import ${packageBase}.dto.${entityName}CreateRequest;
+import ${packageBase}.dto.${entityName}ListRequest;
+import ${packageBase}.dto.${entityName}PageResult;
+import ${packageBase}.dto.${entityName}Response;
+import ${packageBase}.dto.${entityName}UpdateRequest;
 import ${packageBase}.error.${entityName}ErrorCode;
 import ${packageBase}.error.${entityName}Exception;
 import jakarta.persistence.criteria.Predicate;
@@ -66,7 +70,7 @@ public class ${entityName}Service {
                 ? request.getCurrentPage()
                 : 1;
         int pageSize = request.getPageSize() != null && request.getPageSize() > 0
-                ? request.getPageSize()
+                ? Math.min(request.getPageSize(), 100)
                 : 10;
         Pageable pageable = PageRequest.of(currentPage - 1, pageSize);
 
@@ -105,5 +109,9 @@ public class ${entityName}Service {
 </#list>
         response.setCreateTime(entity.getCreateTime() == null ? null : entity.getCreateTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
         return response;
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

@@ -6,6 +6,7 @@ import ${packageBase}.service.${entityName}Service;
 <#list imports as imp>
 import ${imp};
 </#list>
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("slow")
 @SpringBootTest(classes = GeneratedTestApplication.class)
 @Testcontainers
 @Transactional

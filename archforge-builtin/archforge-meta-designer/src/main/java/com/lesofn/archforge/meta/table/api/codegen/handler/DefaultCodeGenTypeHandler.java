@@ -425,7 +425,10 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
 
     private @Nullable String buildColumnAnnotation(CodeGenColumn col) {
         List<String> attrs = new ArrayList<>();
-        if (col.isRequired()) {
+        if (col.getColumnCode() != null && !col.getColumnCode().isEmpty()) {
+            attrs.add("name = \"" + col.getColumnCode() + "\"");
+        }
+        if (!col.isNullable()) {
             attrs.add("nullable = false");
         }
         if (col.isUnique()) {
@@ -452,10 +455,15 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
     }
 
     private String buildJsonbColumnAnnotation(CodeGenColumn col) {
-        if (col.isRequired()) {
-            return "@Column(nullable = false, columnDefinition = \"jsonb\")";
+        List<String> attrs = new ArrayList<>();
+        if (col.getColumnCode() != null && !col.getColumnCode().isEmpty()) {
+            attrs.add("name = \"" + col.getColumnCode() + "\"");
         }
-        return "@Column(columnDefinition = \"jsonb\")";
+        if (!col.isNullable()) {
+            attrs.add("nullable = false");
+        }
+        attrs.add("columnDefinition = \"jsonb\"");
+        return "@Column(" + String.join(", ", attrs) + ")";
     }
 
     private String buildSearchCondition(CodeGenColumn col) {
@@ -486,7 +494,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
                     ") : cb.conjunction())";
         }
         if (col.isLikeSearch()) {
-            return "cb.like(" + rootGet + ", \"%\" + " + getter + " + \"%\", '!')";
+            return "cb.like(" + rootGet + ", \"%\" + escapeLike(" + getter + ") + \"%\", '!')";
         }
         return "cb.equal(" + rootGet + ", " + getter + ")";
     }
@@ -495,7 +503,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         if (!col.isKeywordSearchable()) {
             return null;
         }
-        return "cb.like(root.get(\"" + col.getFieldName() + "\"), \"%\" + request.getKeyword() + \"%\", '!')";
+        return "cb.like(root.get(\"" + col.getFieldName() + "\"), \"%\" + escapeLike(request.getKeyword()) + \"%\", '!')";
     }
 
     private String cap(String name) {
@@ -526,7 +534,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
 
     private String defaultSearchType(MetaColumnType type) {
         return switch (type) {
-            case STRING, TEXT, ENUM, JSON, GEO -> "LIKE";
+            case STRING, TEXT, ENUM -> "LIKE";
             default -> "EXACT";
         };
     }
