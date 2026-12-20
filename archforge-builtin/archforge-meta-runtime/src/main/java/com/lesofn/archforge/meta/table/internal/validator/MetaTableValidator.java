@@ -187,13 +187,7 @@ public class MetaTableValidator {
         try {
             switch (column.getDataType()) {
                 case INTEGER, FILE, IMAGE, REFERENCE -> Long.parseLong(value.trim());
-                case DECIMAL -> {
-                    BigDecimal decimal = new BigDecimal(value.trim());
-                    if (decimal.scale() > MAX_DEFAULT_DECIMAL_DIGITS || decimal.precision() - decimal
-                            .scale() > MAX_DEFAULT_DECIMAL_DIGITS) {
-                        throw new IllegalArgumentException("decimal too long");
-                    }
-                }
+                case DECIMAL -> validateDecimalBounds(new BigDecimal(value.trim()));
                 case ARRAY -> {
                     String elementType = column.getArrayElementType() == null ? "STRING"
                             : column.getArrayElementType().toUpperCase(Locale.ROOT);
@@ -458,6 +452,15 @@ public class MetaTableValidator {
         }
     }
 
+    private static void validateDecimalBounds(BigDecimal decimal) {
+        long scale = decimal.scale();
+        long integerDigits = (long) decimal.precision() - scale;
+        if (scale > MAX_DEFAULT_DECIMAL_DIGITS || scale < -MAX_DEFAULT_DECIMAL_DIGITS ||
+                integerDigits > MAX_DEFAULT_DECIMAL_DIGITS) {
+            throw new IllegalArgumentException("decimal too long");
+        }
+    }
+
     private void validateArray(MetaColumn column, Object value) {
         List<String> elements = parseArrayElements(value);
         String elementType = column.getArrayElementType() == null ? "STRING"
@@ -465,7 +468,7 @@ public class MetaTableValidator {
         for (String element : elements) {
             switch (elementType) {
                 case "INTEGER" -> Long.parseLong(element);
-                case "DECIMAL" -> new BigDecimal(element);
+                case "DECIMAL" -> validateDecimalBounds(new BigDecimal(element));
                 case "BOOLEAN" -> parseBooleanString(element);
                 case "STRING" -> {
                     // 字符串无需额外校验

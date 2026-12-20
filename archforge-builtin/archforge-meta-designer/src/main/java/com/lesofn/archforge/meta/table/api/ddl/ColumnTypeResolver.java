@@ -96,7 +96,9 @@ public class ColumnTypeResolver {
     private static String parseDecimal(MetaColumn column, String value) {
         try {
             BigDecimal decimal = new BigDecimal(value.trim());
-            if (decimal.scale() > MAX_DECIMAL_DIGITS || decimal.precision() - decimal.scale() > MAX_DECIMAL_DIGITS) {
+            long scale = decimal.scale();
+            long integerDigits = (long) decimal.precision() - scale;
+            if (scale > MAX_DECIMAL_DIGITS || scale < -MAX_DECIMAL_DIGITS || integerDigits > MAX_DECIMAL_DIGITS) {
                 throw invalidDefault(column, "小数");
             }
             return decimal.toPlainString();

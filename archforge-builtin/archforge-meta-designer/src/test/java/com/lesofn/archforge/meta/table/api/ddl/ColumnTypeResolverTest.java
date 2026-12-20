@@ -112,6 +112,18 @@ class ColumnTypeResolverTest {
     }
 
     @Test
+    void decimalDefaultRejectsInt32OverflowExponent() {
+        MetaColumn dec = newColumn(MetaColumnType.DECIMAL);
+        dec.setDefaultValue("1e2147483647");
+        assertThrows(MetaTableException.class, () -> resolver.formatDefaultValue(dec));
+
+        MetaColumn arrDec = newColumn(MetaColumnType.ARRAY);
+        arrDec.setArrayElementType("DECIMAL");
+        arrDec.setDefaultValue("[1e2147483647]");
+        assertThrows(MetaTableException.class, () -> resolver.formatDefaultValue(arrDec));
+    }
+
+    @Test
     void numericDefaultsRenderCanonically() {
         assertEquals("42", defaultOf(MetaColumnType.INTEGER, " 42 "));
         assertEquals("-7", defaultOf(MetaColumnType.REFERENCE, "-7"));

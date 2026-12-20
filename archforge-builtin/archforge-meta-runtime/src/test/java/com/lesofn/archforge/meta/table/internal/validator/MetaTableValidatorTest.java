@@ -305,6 +305,24 @@ class MetaTableValidatorTest {
         return column;
     }
 
+    @Test
+    void decimalDefaultRejectsInt32OverflowExponentAndArrayDecimalOverflow() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("t_dec");
+
+        MetaColumn dec = column("amount", MetaColumnType.DECIMAL);
+        dec.setDefaultValue("1e2147483647");
+        assertThrows(MetaTableException.class, () -> validator.validate(table, List.of(dec)));
+
+        MetaColumn arrDec = column("amounts", MetaColumnType.ARRAY);
+        arrDec.setArrayElementType("DECIMAL");
+        arrDec.setDefaultValue("[1e2147483647]");
+        assertThrows(MetaTableException.class, () -> validator.validate(table, List.of(arrDec)));
+
+        arrDec.setDefaultValue("[1e999999]");
+        assertThrows(MetaTableException.class, () -> validator.validate(table, List.of(arrDec)));
+    }
+
     private MetaColumn requiredColumn(String code) {
         MetaColumn column = new MetaColumn();
         column.setColumnCode(code);
