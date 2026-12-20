@@ -1,6 +1,6 @@
 # Spec: fix Low findings from the 2026-12-20 unchecked-modules audit
 
-Date: 2026-12-20 · Status: approved 2026-12-20 (in_progress)
+Date: 2026-12-20 · Status: done 2026-12-21 (verified via `./gradlew verify`)
 
 ## Scope (3 clean module commits + verify)
 

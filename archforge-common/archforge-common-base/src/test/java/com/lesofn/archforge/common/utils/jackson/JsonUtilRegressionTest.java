@@ -105,7 +105,8 @@ class JsonUtilRegressionTest {
     }
 
     @Test
-    void handlesBlankStringsNullJsonAndAvoidsLeakingPayloadsOnSerializationError() {
+    void handlesBlankStringsNullJsonAndAvoidsLeakingPayloadsOnSerializationError(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) {
         assertNull(JsonUtil.from("   ", SampleUser.class));
         assertEquals(List.of(), JsonUtil.fromList("   ", String.class));
         assertEquals(Map.of(), JsonUtil.fromMap("   "));
@@ -118,8 +119,9 @@ class JsonUtilRegressionTest {
         assertFalse(message.contains("SUPER_SECRET_PASSWORD_123"),
                 "Serialization exception must not leak raw toString payload: " + message);
 
+        java.io.File missing = tempDir.resolve("archforge-missing.json").toFile();
         RuntimeException missingFileErr = assertThrows(RuntimeException.class,
-                () -> JsonUtil.from(new java.io.File("/nonexistent/archforge-missing.json"), SampleUser.class));
-        assertTrue(String.valueOf(missingFileErr.getMessage()).contains("file: /nonexistent/archforge-missing.json"));
+                () -> JsonUtil.from(missing, SampleUser.class));
+        assertTrue(String.valueOf(missingFileErr.getMessage()).contains("file: " + missing.getPath()));
     }
 }
