@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
@@ -78,7 +79,8 @@ public class MetaTableValidator {
     private static final Set<String> TYPED_ARRAY_ELEMENTS = Set.of("INTEGER", "DECIMAL", "BOOLEAN");
     private static final String TIMESTAMPTZ_PATTERN = "yyyy-MM-dd HH:mm:ssXXX";
     private static final DateTimeFormatter TIMESTAMPTZ_FORMATTER = DateTimeFormatter.ofPattern(TIMESTAMPTZ_PATTERN);
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     /** 校验表定义与字段定义。 */
     public void validate(MetaTable table, List<MetaColumn> columns) {
@@ -331,7 +333,7 @@ public class MetaTableValidator {
                 case GEO -> validateGeo(value);
                 case ARRAY -> validateArray(column, value);
             }
-        } catch (DateTimeParseException | IllegalArgumentException e) {
+        } catch (DateTimeParseException | IllegalArgumentException | ArithmeticException e) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 格式错误: " +
                     value);
         }
@@ -347,16 +349,12 @@ public class MetaTableValidator {
     }
 
     private void validateFileReference(MetaColumn column, Object value) {
-        if (value instanceof Number) {
-            return;
-        }
-        String str = value.toString();
-        if (str.isBlank()) {
+        if (value instanceof String str && str.isBlank()) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 文件引用不能为空");
         }
         try {
-            Long.parseLong(str);
-        } catch (NumberFormatException e) {
+            parseLong(value);
+        } catch (IllegalArgumentException | ArithmeticException e) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() +
                     " 文件引用必须是 fileId");
         }
@@ -492,12 +490,36 @@ public class MetaTableValidator {
 
     private List<String> parseArrayElements(Object value) {
         if (value instanceof Collection<?> collection) {
-            return collection.stream().map(Object::toString).toList();
+            List<String> elements = new ArrayList<>(collection.size());
+            for (Object item : collection) {
+                if (item == null) {
+                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "ARRAY 元素不能为空");
+                }
+                elements.add(item.toString());
+            }
+            return elements;
         }
         if (value instanceof String string) {
             String trimmed = string.trim();
             if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                trimmed = trimmed.substring(1, trimmed.length() - 1);
+                try {
+                    JsonNode node = OBJECT_MAPPER.readTree(trimmed);
+                    if (node.isArray()) {
+                        List<String> elements = new ArrayList<>(node.size());
+                        for (JsonNode child : node) {
+                            if (child.isNull() || child.isContainerNode()) {
+                                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "ARRAY 元素必须为非空标量");
+                            }
+                            elements.add(child.asText());
+                        }
+                        return elements;
+                    }
+                } catch (MetaTableException e) {
+                    throw e;
+                } catch (Exception ignored) {
+                    // 非标准 JSON 缩写（如 [TRUE, 0, false]），回退到逗号拆分
+                }
+                trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
             }
             if (trimmed.isEmpty()) {
                 return List.of();
@@ -505,7 +527,7 @@ public class MetaTableValidator {
             return Arrays.stream(trimmed.split(","))
                     .map(s -> {
                         String e = s.trim();
-                        if (e.startsWith("\"") && e.endsWith("\"")) {
+                        if (e.length() >= 2 && e.startsWith("\"") && e.endsWith("\"")) {
                             e = e.substring(1, e.length() - 1);
                         }
                         return e;
@@ -525,10 +547,23 @@ public class MetaTableValidator {
     }
 
     private long parseLong(Object value) {
-        if (value instanceof Number number) {
-            return number.longValue();
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
+            return ((Number) value).longValue();
         }
-        return Long.parseLong(value.toString());
+        if (value instanceof java.math.BigInteger bi) {
+            return bi.longValueExact();
+        }
+        if (value instanceof BigDecimal bd) {
+            return bd.longValueExact();
+        }
+        if (value instanceof Double || value instanceof Float) {
+            double d = ((Number) value).doubleValue();
+            if (!Double.isFinite(d) || d != Math.rint(d)) {
+                throw new IllegalArgumentException("Not an exact integer: " + value);
+            }
+            return BigDecimal.valueOf(d).longValueExact();
+        }
+        return Long.parseLong(value.toString().trim());
     }
 
     private boolean parseBoolean(Object value) {

@@ -24,6 +24,8 @@ public class ColumnTypeResolver {
     private static final int DEFAULT_DECIMAL_PRECISION = 18;
     private static final int DEFAULT_DECIMAL_SCALE = 2;
     private static final int MAX_DECIMAL_DIGITS = 100;
+    private static final tools.jackson.databind.json.JsonMapper STRICT_JSON = tools.jackson.databind.json.JsonMapper
+            .builder().build();
 
     /** 根据字段定义解析 PostgreSQL 类型字符串。 */
     public String resolve(MetaColumn column) {
@@ -185,7 +187,24 @@ public class ColumnTypeResolver {
     private List<String> parseArrayElements(String value) {
         String trimmed = value.trim();
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-            trimmed = trimmed.substring(1, trimmed.length() - 1);
+            try {
+                tools.jackson.databind.JsonNode node = STRICT_JSON.readTree(trimmed);
+                if (node != null && node.isArray()) {
+                    List<String> parsed = new ArrayList<>(node.size());
+                    for (tools.jackson.databind.JsonNode child : node) {
+                        if (child.isNull() || !child.isValueNode()) {
+                            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "数组默认值元素必须为非空标量");
+                        }
+                        parsed.add(child.asString());
+                    }
+                    return parsed;
+                }
+            } catch (MetaTableException e) {
+                throw e;
+            } catch (Exception ignored) {
+                // 非标准 JSON 缩写回退到逗号拆分
+            }
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
         }
         if (trimmed.isEmpty()) {
             return List.of();
@@ -193,7 +212,7 @@ public class ColumnTypeResolver {
         List<String> result = new ArrayList<>();
         for (String e : Arrays.asList(trimmed.split(","))) {
             String element = e.trim();
-            if (element.startsWith("\"") && element.endsWith("\"")) {
+            if (element.length() >= 2 && element.startsWith("\"") && element.endsWith("\"")) {
                 element = element.substring(1, element.length() - 1);
             }
             result.add(element);

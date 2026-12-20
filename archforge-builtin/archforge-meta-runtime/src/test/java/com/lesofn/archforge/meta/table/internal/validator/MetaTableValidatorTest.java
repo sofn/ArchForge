@@ -13,6 +13,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -321,6 +322,45 @@ class MetaTableValidatorTest {
 
         arrDec.setDefaultValue("[1e999999]");
         assertThrows(MetaTableException.class, () -> validator.validate(table, List.of(arrDec)));
+    }
+
+    @Test
+    void arrayParsingHandlesSingleQuoteNullElementsAndEmbeddedCommasSafely() {
+        MetaColumn arrStr = column("tags", MetaColumnType.ARRAY);
+        arrStr.setArrayElementType("STRING");
+
+        // Single quote char must not throw StringIndexOutOfBoundsException
+        assertDoesNotThrow(() -> validator.validateValues(Map.of("tags", "[\"]"), List.of(arrStr), false));
+        // Null element inside collection or JSON array must fail with MetaTableException (not NPE)
+        List<Object> withNull = new ArrayList<>();
+        withNull.add("a");
+        withNull.add(null);
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("tags", withNull), List.of(arrStr), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("tags", "[\"a\", null]"), List.of(arrStr), false));
+        // Quoted comma inside JSON array must stay intact as a single element
+        Object converted = validator.convertValue(arrStr, "[\"a,b\", \"c\"]");
+        assertEquals("{\"a,b\",\"c\"}", java.util.Objects.requireNonNull(converted).toString());
+    }
+
+    @Test
+    void integerAndFileRejectFractionalNanAndOverflowingBigInteger() {
+        MetaColumn intCol = column("count", MetaColumnType.INTEGER);
+        MetaColumn fileCol = column("avatar", MetaColumnType.FILE);
+
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("count", 12.99d), List.of(intCol), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("count", Double.NaN), List.of(intCol), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("count", new java.math.BigInteger("99999999999999999999999")),
+                        List.of(intCol), false));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("avatar", 12.5d), List.of(fileCol), false));
+
+        assertDoesNotThrow(() -> validator.validateValues(Map.of("count", 42), List.of(intCol), false));
+        assertDoesNotThrow(() -> validator.validateValues(Map.of("avatar", 42L), List.of(fileCol), false));
     }
 
     private MetaColumn requiredColumn(String code) {
