@@ -77,7 +77,7 @@ public class RedisUtil {
      * @return true=设置成功；false=设置失败
      */
     public boolean expire(final String key, final long timeout) {
-        return expire(key, timeout, TimeUnit.SECONDS);
+        return Boolean.TRUE.equals(expire(key, timeout, TimeUnit.SECONDS));
     }
 
     /**
@@ -158,8 +158,8 @@ public class RedisUtil {
      */
     public <T> BoundSetOperations<Object, Object> setCacheSet(final String key, final Set<T> dataSet) {
         BoundSetOperations<Object, Object> setOperation = redisTemplate.boundSetOps(key);
-        for (T t : dataSet) {
-            setOperation.add(t);
+        if (dataSet != null && !dataSet.isEmpty()) {
+            setOperation.add(dataSet.toArray());
         }
         return setOperation;
     }
@@ -225,14 +225,19 @@ public class RedisUtil {
         return (List<T>) redisTemplate.opsForHash().multiGet(key, hKeys);
     }
 
+    private static final int MAX_SCAN_KEYS = 10_000;
+
     /**
-     * 使用 SCAN 命令迭代匹配 pattern 的键，避免 Redis KEYS 命令阻塞。
+     * 使用 SCAN 命令迭代匹配 pattern 的键，避免 Redis KEYS 命令阻塞；最多返回 {@value #MAX_SCAN_KEYS} 个键。
      *
-     * @param pattern 字符串前缀
-     * @return 对象列表
+     * @param pattern 匹配模式（不能为空白）
+     * @return 匹配的键集合（永不为 null）
      */
     public Collection<String> keys(final String pattern) {
-        return redisTemplate.execute(
+        if (pattern == null || pattern.isBlank()) {
+            throw new IllegalArgumentException("Redis key scan pattern must not be blank");
+        }
+        Collection<String> result = redisTemplate.execute(
                 (RedisCallback<Collection<String>>) connection -> {
                     Set<String> keys = new HashSet<>();
                     ScanOptions options = ScanOptions.scanOptions()
@@ -240,11 +245,12 @@ public class RedisUtil {
                             .count(100)
                             .build();
                     try (Cursor<byte[]> cursor = connection.keyCommands().scan(options)) {
-                        while (cursor.hasNext()) {
+                        while (cursor.hasNext() && keys.size() < MAX_SCAN_KEYS) {
                             keys.add(new String(cursor.next(), StandardCharsets.UTF_8));
                         }
                     }
                     return keys;
                 });
+        return result != null ? result : java.util.Collections.emptySet();
     }
 }
