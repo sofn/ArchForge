@@ -39,7 +39,7 @@ class CliOpsMediumTest {
     @Test
     void yamlConfigPatcherAlsoPatchesServerWebDevYaml() throws Exception {
         Path webDev = tempDir.resolve("archforge-server-web/src/main/resources/application-dev.yaml");
-        Files.createDirectories(webDev.getParent());
+        Files.createDirectories(java.util.Objects.requireNonNull(webDev.getParent()));
         Files.writeString(webDev, "spring:\r\n  datasource:\r\n    password: ${DB_PASSWORD:archforge}\r\n");
 
         Map<String, Boolean> result = YamlConfigPatcher.patchDevAndTest(tempDir);

@@ -1,6 +1,6 @@
 # Spec: fix Medium findings (M1–M17) from the 2026-12-20 unchecked-modules audit
 
-Date: 2026-12-20 · Status: approved 2026-12-20 (in_progress)
+Date: 2026-12-20 · Status: done 2026-12-20 (approved 2026-12-20)
 
 ## Background & Goals
 

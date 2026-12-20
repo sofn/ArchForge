@@ -380,10 +380,10 @@ public class MetaTableValidator {
     private void validateMultiImage(Object value) {
         if (value instanceof Collection<?> collection) {
             for (Object item : collection) {
-                if (item == null) {
-                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素不能为空");
+                if (item == null || (item instanceof String s && s.isBlank()) || item instanceof Map<?, ?> ||
+                        item instanceof Collection<?>) {
+                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素必须为非空 fileId 或图片地址");
                 }
-                parseLong(item);
             }
             return;
         }
@@ -397,10 +397,9 @@ public class MetaTableValidator {
                 throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片必须是 JSON 数组");
             }
             for (JsonNode child : node) {
-                if (child.isNull() || child.isContainerNode()) {
-                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素必须为有效的 fileId");
+                if (child.isNull() || child.isContainerNode() || (child.isTextual() && child.asText().isBlank())) {
+                    throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片元素必须为非空 fileId 或图片地址");
                 }
-                parseLong(child.asText());
             }
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "多图片格式错误");
