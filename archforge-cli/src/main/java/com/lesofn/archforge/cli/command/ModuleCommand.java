@@ -80,7 +80,18 @@ public class ModuleCommand implements Callable<Integer> {
                 return 1;
             }
 
-            TemplateWriter writer = new TemplateWriter(Map.of("NAME", name, "PACKAGE", resolvedPackage));
+            boolean inRepo = Files.isDirectory(root.resolve("archforge-common/archforge-common-jpa"));
+            String jpaDep = inRepo
+                    ? "project(\":archforge-common:archforge-common-jpa\")"
+                    : "\"com.lesofn.archforge:archforge-common-jpa\"";
+            String errorDep = inRepo
+                    ? "project(\":archforge-common:archforge-common-error\")"
+                    : "\"com.lesofn.archforge:archforge-common-error\"";
+            TemplateWriter writer = new TemplateWriter(Map.of(
+                    "NAME", name,
+                    "PACKAGE", resolvedPackage,
+                    "JPA_DEP", jpaDep,
+                    "ERROR_DEP", errorDep));
             String packagePath = resolvedPackage.replace('.', '/');
             System.out.println("Scaffolding module " + name + " → " + module);
             writer.write("/templates/module/build.gradle.kts", module.resolve("build.gradle.kts"), false);

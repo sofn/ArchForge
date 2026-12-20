@@ -46,34 +46,36 @@ public class DoctorCommand implements Callable<Integer> {
     }
 
     private void checkJava(ProcessRunner runner) {
-        ProcessRunner.RunResult version = runner.runCapture(List.of("java", "-version"), Path.of("."));
-        // `java -version` prints to stderr; runCapture merges nothing, so parse via the process directly.
-        int major = javaMajor();
+        ProcessRunner.RunResult version;
+        try {
+            version = runner.runCapture(List.of("java", "-version"), Path.of("."), true);
+        } catch (IllegalStateException e) {
+            fail("java not found on PATH");
+            return;
+        }
+        if (version.exitCode() != 0) {
+            fail("java not runnable: exit " + version.exitCode());
+            return;
+        }
+        int major = parseJavaMajor(version.stdout());
         if (major >= 25) {
             ok("java " + major + " (need >= 25)");
         } else {
             fail("java " + major + " - need JDK 25+ on PATH (or fix JAVA_HOME)");
         }
-        if (version.exitCode() != 0) {
-            fail("java not runnable: exit " + version.exitCode());
-        }
     }
 
-    private static int javaMajor() {
-        String v = System.getProperty("java.version", "0");
-        StringBuilder digits = new StringBuilder();
-        for (int i = 0; i < v.length(); i++) {
-            char c = v.charAt(i);
-            if (!Character.isDigit(c)) {
-                break;
+    static int parseJavaMajor(String output) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("version \"(\\d+)(?:\\.(\\d+))?").matcher(output);
+        if (matcher.find()) {
+            int first = Integer.parseInt(matcher.group(1));
+            if (first == 1 && matcher.group(2) != null) {
+                return Integer.parseInt(matcher.group(2));
             }
-            digits.append(c);
+            return first;
         }
-        try {
-            return Integer.parseInt(digits.toString());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        return 0;
     }
 
     private void checkTool(ProcessRunner runner, List<String> command, String label) {

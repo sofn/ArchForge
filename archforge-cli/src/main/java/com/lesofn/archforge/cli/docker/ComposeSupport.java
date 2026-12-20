@@ -240,6 +240,20 @@ public class ComposeSupport {
         return processRunner.run(command, ProjectPaths.dockerDir(repoRoot), Map.of(), true);
     }
 
+    public int logsStack(Profile profile, boolean follow, @org.jspecify.annotations.Nullable String service) {
+        List<String> command = stackBase(profile);
+        command.add("logs");
+        command.add("--tail");
+        command.add("100");
+        if (follow) {
+            command.add("-f");
+        }
+        if (service != null && !service.isBlank()) {
+            command.add(service);
+        }
+        return processRunner.run(command, ProjectPaths.dockerDir(repoRoot), Map.of(), true);
+    }
+
     public boolean stackFileExists(Profile profile) {
         return Files.exists(stackFile(profile));
     }

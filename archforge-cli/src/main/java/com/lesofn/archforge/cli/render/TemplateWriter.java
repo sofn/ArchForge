@@ -5,7 +5,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 
 /**
@@ -24,7 +26,7 @@ public final class TemplateWriter {
 
     /** Write one classpath template to {@code target}; returns false when it already exists. */
     public boolean write(String resource, Path target, boolean binary) {
-        if (Files.exists(target)) {
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             System.out.println("  skip (exists): " + target.getFileName());
             return false;
         }
@@ -45,7 +47,7 @@ public final class TemplateWriter {
                     }
                     content = text.getBytes(StandardCharsets.UTF_8);
                 }
-                Files.write(target, content);
+                Files.write(target, content, StandardOpenOption.CREATE_NEW);
             }
             System.out.println("  wrote: " + target);
             return true;

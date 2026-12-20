@@ -21,6 +21,9 @@ public final class YamlConfigPatcher {
                 "application-dev.yaml",
                 patchFile(repoRoot.resolve("archforge-server-admin/src/main/resources/application-dev.yaml"), true));
         result.put(
+                "web-application-dev.yaml",
+                patchFile(repoRoot.resolve("archforge-server-web/src/main/resources/application-dev.yaml"), true));
+        result.put(
                 "application-test.yaml",
                 patchFile(repoRoot.resolve("archforge-server-admin/src/test/resources/application-test.yaml"), false));
         return result;
@@ -32,7 +35,7 @@ public final class YamlConfigPatcher {
         }
         try {
             String original = Files.readString(file, StandardCharsets.UTF_8);
-            String updated = original;
+            String updated = original.replace("\r\n", "\n");
             updated = replaceEnvDefault(updated, "DB_PASSWORD", "archforge");
             if (includeDevFixes) {
                 if (!updated.contains("open-in-view:")) {

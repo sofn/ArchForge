@@ -25,6 +25,14 @@ allprojects {
 // inherit implementation — the platform must be attached there too.
 subprojects {
     apply(plugin = "java-library")
+    extensions.configure<JavaPluginExtension> {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+    tasks.withType<Test>().configureEach {
+        useJUnitPlatform()
+    }
     dependencies {
         "api"(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
         "api"(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))

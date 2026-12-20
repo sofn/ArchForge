@@ -59,14 +59,7 @@ public class LogsCommand implements Callable<Integer> {
             return compose.logsInfra(follow);
         }
         if (stack) {
-            return new ProcessRunner()
-                    .run(
-                            List.of(
-                                    "docker", "compose", "-f",
-                                    compose.stackFile(profile).toString(), "logs", "--tail", "100"),
-                            ProjectPaths.dockerDir(root),
-                            Map.of(),
-                            true);
+            return compose.logsStack(profile, follow, service);
         }
         Path logs = DevStack.logsDir(root);
         if (!Files.isDirectory(logs)) {

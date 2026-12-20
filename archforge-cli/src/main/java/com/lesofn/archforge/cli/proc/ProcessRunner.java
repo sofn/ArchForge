@@ -120,13 +120,22 @@ public class ProcessRunner {
 
     /** Runs silently and captures stdout — for checks like {@code compose ps -q}. */
     public RunResult runCapture(List<String> command, Path workingDir) {
+        return runCapture(command, workingDir, false);
+    }
+
+    /** Captures stdout, optionally merging stderr (needed for {@code java -version}). */
+    public RunResult runCapture(List<String> command, Path workingDir, boolean mergeError) {
         echo(command, workingDir);
         try {
             ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
             if (workingDir != null) {
                 builder.directory(workingDir.toFile());
             }
-            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            if (mergeError) {
+                builder.redirectErrorStream(true);
+            } else {
+                builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            }
             Process process = builder.start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             return new RunResult(process.waitFor(), output);

@@ -5,8 +5,8 @@ plugins {
 description = "%NAME% business module"
 
 dependencies {
-    api("com.lesofn.archforge:archforge-common-jpa")
-    api("com.lesofn.archforge:archforge-common-error")
+    api(%JPA_DEP%)
+    api(%ERROR_DEP%)
 
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")
