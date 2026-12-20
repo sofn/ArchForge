@@ -141,12 +141,26 @@ public class AlterTableDdlGenerator {
 
     private List<SchemaDdl> generateAlterType(MetaTable table, SchemaChange change) {
         String physicalName = SqlIdentifier.quote(table.physicalTableName());
+        MetaColumn oldColumn = change.getOldColumn();
         MetaColumn newColumn = change.getNewColumn();
+        String quotedCol = SqlIdentifier.quote(newColumn.getColumnCode());
         String oldType = change.getOldType();
         String newType = change.getNewType();
         String using = buildUsingExpression(newColumn.getColumnCode(), oldType, newType);
-        return List.of(new SchemaDdl(change, List.of("ALTER TABLE " + physicalName + " ALTER COLUMN " + SqlIdentifier.quote(
-                newColumn.getColumnCode()) + " TYPE " + newType + " USING " + using)));
+        List<String> statements = new ArrayList<>();
+        String oldDefault = oldColumn == null ? null : oldColumn.getDefaultValue();
+        String newDefault = newColumn.getDefaultValue();
+        boolean hadDefault = oldDefault != null && !oldDefault.isEmpty();
+        if (hadDefault) {
+            // PostgreSQL rejects ALTER COLUMN TYPE when an existing DEFAULT cannot auto-cast to the new type.
+            statements.add("ALTER TABLE " + physicalName + " ALTER COLUMN " + quotedCol + " DROP DEFAULT");
+        }
+        statements.add("ALTER TABLE " + physicalName + " ALTER COLUMN " + quotedCol + " TYPE " + newType + " USING " + using);
+        if (hadDefault && newDefault != null && !newDefault.isEmpty() && java.util.Objects.equals(oldDefault, newDefault)) {
+            statements.add("ALTER TABLE " + physicalName + " ALTER COLUMN " + quotedCol + " SET DEFAULT " + columnTypeResolver
+                    .formatDefaultValue(newColumn));
+        }
+        return List.of(new SchemaDdl(change, statements));
     }
 
     private List<SchemaDdl> generateAlterDefault(MetaTable table, SchemaChange change) {
@@ -229,7 +243,7 @@ public class AlterTableDdlGenerator {
     private String indexExpression(MetaColumn column, String indexType) {
         String quoted = SqlIdentifier.quote(column.getColumnCode());
         if ("FULLTEXT".equalsIgnoreCase(indexType)) {
-            return "to_tsvector('chinese', " + quoted + ")";
+            return "to_tsvector('simple', " + quoted + ")";
         }
         return quoted;
     }

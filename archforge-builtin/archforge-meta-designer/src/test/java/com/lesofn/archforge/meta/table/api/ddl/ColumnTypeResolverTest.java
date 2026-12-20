@@ -130,6 +130,18 @@ class ColumnTypeResolverTest {
         assertEquals("1.50", defaultOf(MetaColumnType.DECIMAL, "1.50"));
         assertEquals("100", defaultOf(MetaColumnType.DECIMAL, "1E+2"));
         assertEquals("-0.5", defaultOf(MetaColumnType.DECIMAL, "-0.5"));
+        assertEquals("TRUE", defaultOf(MetaColumnType.BOOLEAN, "1"));
+        assertEquals("FALSE", defaultOf(MetaColumnType.BOOLEAN, "0"));
+
+        MetaColumn emptyStrArr = newColumn(MetaColumnType.ARRAY);
+        emptyStrArr.setArrayElementType("STRING");
+        emptyStrArr.setDefaultValue("[]");
+        assertEquals("ARRAY[]::text[]", resolver.formatDefaultValue(emptyStrArr));
+
+        MetaColumn emptyBoolArr = newColumn(MetaColumnType.ARRAY);
+        emptyBoolArr.setArrayElementType("BOOLEAN");
+        emptyBoolArr.setDefaultValue("[]");
+        assertEquals("ARRAY[]::boolean[]", resolver.formatDefaultValue(emptyBoolArr));
     }
 
     @Test

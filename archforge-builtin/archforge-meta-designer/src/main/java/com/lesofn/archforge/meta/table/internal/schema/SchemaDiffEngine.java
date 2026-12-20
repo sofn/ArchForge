@@ -52,7 +52,14 @@ public class SchemaDiffEngine {
 
         List<SchemaChange> changes = new ArrayList<>();
 
-        // 1. RENAME
+        // 1. DROP (must run before RENAME so dropping b and renaming a -> b does not collide)
+        for (MetaColumn old : oldColumns) {
+            if (old.getId() != null && !newById.containsKey(old.getId())) {
+                changes.add(drop(old));
+            }
+        }
+
+        // 2. RENAME
         for (MetaColumn next : newColumns) {
             if (next.getId() == null) {
                 continue;
@@ -60,13 +67,6 @@ public class SchemaDiffEngine {
             MetaColumn old = oldById.get(next.getId());
             if (old != null && !Objects.equals(old.getColumnCode(), next.getColumnCode())) {
                 changes.add(rename(old, next));
-            }
-        }
-
-        // 2. DROP
-        for (MetaColumn old : oldColumns) {
-            if (old.getId() != null && !newById.containsKey(old.getId())) {
-                changes.add(drop(old));
             }
         }
 
@@ -145,19 +145,17 @@ public class SchemaDiffEngine {
     private List<SchemaChange> alter(MetaColumn oldColumn, MetaColumn newColumn) {
         List<SchemaChange> changes = new ArrayList<>();
 
-        boolean typeChanged = !Objects.equals(oldColumn.getDataType(), newColumn.getDataType()) ||
-                !Objects.equals(oldColumn.getLength(), newColumn.getLength()) ||
-                !Objects.equals(oldColumn.getPrecision(), newColumn.getPrecision()) ||
-                !Objects.equals(oldColumn.getScale(), newColumn.getScale()) ||
-                !Objects.equals(oldColumn.getArrayElementType(), newColumn.getArrayElementType());
+        String oldSqlType = columnTypeResolver.resolve(oldColumn);
+        String newSqlType = columnTypeResolver.resolve(newColumn);
+        boolean typeChanged = !Objects.equals(oldSqlType, newSqlType);
 
         if (typeChanged) {
             SchemaChange change = new SchemaChange();
             change.setType(SchemaChangeType.ALTER_TYPE);
             change.setOldColumn(oldColumn);
             change.setNewColumn(newColumn);
-            change.setOldType(columnTypeResolver.resolve(oldColumn));
-            change.setNewType(columnTypeResolver.resolve(newColumn));
+            change.setOldType(oldSqlType);
+            change.setNewType(newSqlType);
             changes.add(change);
         }
 
@@ -251,7 +249,7 @@ public class SchemaDiffEngine {
         if (oldDef != null) {
             MetaColumn representative = oldDef.members.get(0);
             change.setOldColumn(representative);
-            change.setOldUnique(representative.getUnique());
+            change.setOldUnique(oldDef.unique);
             change.setOldIndex(representative.getIndex());
             change.setOldIndexType(oldDef.indexType);
             change.setOldIndexGroup(oldDef.name);
@@ -260,7 +258,7 @@ public class SchemaDiffEngine {
         if (newDef != null) {
             MetaColumn representative = newDef.members.get(0);
             change.setNewColumn(representative);
-            change.setNewUnique(representative.getUnique());
+            change.setNewUnique(newDef.unique);
             change.setNewIndex(representative.getIndex());
             change.setNewIndexType(newDef.indexType);
             change.setNewIndexGroup(newDef.name);

@@ -79,7 +79,7 @@ class AlterTableDdlGeneratorTest {
 
         List<SchemaDdl> result = generator.generate(table, List.of(change));
         List<String> sqls = result.get(0).sqls();
-        assertTrue(sqls.get(0).contains("to_tsvector('chinese', \"content\")"));
+        assertTrue(sqls.get(0).contains("to_tsvector('simple', \"content\")"));
         assertTrue(sqls.get(0).contains("USING GIN"));
     }
 

@@ -102,4 +102,49 @@ class SchemaDiffEngineTest {
         column.setLength(length);
         return column;
     }
+
+    @Test
+    void compositeUniqueIndexHonorsAnyUniqueMemberAndDropRunsBeforeRename() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("t_idx");
+
+        MetaColumn col1 = column("a", MetaColumnType.STRING, 50);
+        col1.setId(null);
+        col1.setIndex(true);
+        col1.setUnique(false);
+        col1.setIndexGroup("grp");
+        col1.setSort(1);
+
+        MetaColumn col2 = column("b", MetaColumnType.STRING, 50);
+        col2.setId(null);
+        col2.setIndex(true);
+        col2.setUnique(true);
+        col2.setIndexGroup("grp");
+        col2.setSort(2);
+
+        List<SchemaChange> idxChanges = engine.diff(table, List.of(), List.of(col1, col2));
+        SchemaChange idxChange = idxChanges.stream()
+                .filter(c -> c.getType() == SchemaChangeType.ALTER_INDEX)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(true, idxChange.getNewUnique(), "composite index with any unique member must stay unique");
+
+        // Dropping b while renaming a -> b must emit DROP before RENAME
+        MetaColumn oldA = column("a", MetaColumnType.STRING, 50);
+        oldA.setId(1L);
+        MetaColumn oldB = column("b", MetaColumnType.STRING, 50);
+        oldB.setId(2L);
+        MetaColumn renamedA = column("b", MetaColumnType.STRING, 50);
+        renamedA.setId(1L);
+        List<SchemaChange> dropRename = engine.diff(table, List.of(oldA, oldB), List.of(renamedA));
+        assertEquals(SchemaChangeType.DROP_COLUMN, dropRename.get(0).getType());
+        assertEquals(SchemaChangeType.RENAME_COLUMN, dropRename.get(1).getType());
+
+        // Equivalent default VARCHAR length (null vs 255) must not emit spurious ALTER_TYPE
+        MetaColumn implicitLen = column("note", MetaColumnType.STRING, null);
+        implicitLen.setId(1L);
+        MetaColumn explicitLen = column("note", MetaColumnType.STRING, 255);
+        explicitLen.setId(1L);
+        assertTrue(engine.diff(table, List.of(implicitLen), List.of(explicitLen)).isEmpty());
+    }
 }

@@ -159,7 +159,7 @@ public class MetaTableDdlGenerator {
     private String indexExpression(MetaColumn column, String indexType) {
         String quoted = SqlIdentifier.quote(column.getColumnCode());
         if ("FULLTEXT".equalsIgnoreCase(indexType)) {
-            return "to_tsvector('chinese', " + quoted + ")";
+            return "to_tsvector('simple', " + quoted + ")";
         }
         return quoted;
     }

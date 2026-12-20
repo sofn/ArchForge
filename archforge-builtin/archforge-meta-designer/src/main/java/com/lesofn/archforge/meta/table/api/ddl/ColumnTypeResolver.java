@@ -74,7 +74,7 @@ public class ColumnTypeResolver {
             case STRING, TEXT, ENUM, DATE, DATETIME -> quote(value);
             case FILE, IMAGE, REFERENCE, INTEGER -> Long.toString(parseLong(column, value));
             case DECIMAL -> parseDecimal(column, value);
-            case BOOLEAN -> Boolean.parseBoolean(value) ? "TRUE" : "FALSE";
+            case BOOLEAN -> "true".equals(parseBoolean(column, value)) ? "TRUE" : "FALSE";
             case TIMESTAMPTZ -> quote(value) + "::timestamptz";
             case JSON, GEO, MULTI_IMAGE -> quote(value) + "::jsonb";
             case UUID -> quote(value) + "::uuid";
@@ -175,8 +175,8 @@ public class ColumnTypeResolver {
         return switch (elementType.toUpperCase(Locale.ROOT)) {
             case "INTEGER" -> arrayOf(elements, e -> Long.toString(parseLong(column, e))) + "::bigint[]";
             case "DECIMAL" -> arrayOf(elements, e -> parseDecimal(column, e)) + "::numeric[]";
-            case "BOOLEAN" -> arrayOf(elements, e -> parseBoolean(column, e));
-            default -> arrayOf(elements, ColumnTypeResolver::quote);
+            case "BOOLEAN" -> arrayOf(elements, e -> parseBoolean(column, e)) + (elements.isEmpty() ? "::boolean[]" : "");
+            default -> arrayOf(elements, ColumnTypeResolver::quote) + (elements.isEmpty() ? "::text[]" : "");
         };
     }
 
