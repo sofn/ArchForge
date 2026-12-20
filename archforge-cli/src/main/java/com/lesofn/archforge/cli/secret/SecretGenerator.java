@@ -30,7 +30,7 @@ public final class SecretGenerator {
     };
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final Pattern ENV_LINE = Pattern.compile("^([A-Z0-9_]+)=(.*)$");
+    private static final Pattern ENV_LINE = Pattern.compile("^(?:export\\s+)?([A-Z0-9_]+)\\s*=(.*)$");
 
     private SecretGenerator() {
     }
@@ -57,7 +57,7 @@ public final class SecretGenerator {
     public static Map<String, String> writeIdempotent(Path envFile) {
         try {
             Map<String, String> existing = readEnv(envFile);
-            Map<String, String> generated = generate();
+            Map<String, String> targetValues = resolveConsistentSecrets(existing);
             Map<String, String> written = new LinkedHashMap<>();
             List<String> lines = Files.exists(envFile)
                     ? new ArrayList<>(Files.readAllLines(envFile, StandardCharsets.UTF_8))
@@ -66,8 +66,11 @@ public final class SecretGenerator {
                 if (existing.containsKey(key) && !existing.get(key).isBlank()) {
                     continue;
                 }
-                String value = generated.get(key);
-                lines.add(key + "=" + value);
+                String value = targetValues.get(key);
+                if (value == null) {
+                    continue;
+                }
+                upsertEnvLine(lines, key, value);
                 written.put(key, value);
             }
             createOwnerOnlyFileIfAbsent(envFile);
@@ -77,6 +80,43 @@ public final class SecretGenerator {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to write env file: " + envFile, e);
         }
+    }
+
+    private static Map<String, String> resolveConsistentSecrets(Map<String, String> existing) {
+        Map<String, String> generated = generate();
+        String existingPrivate = firstNonBlank(
+                existing.get("ARCH_FORGE_RSA_PRIVATE_KEY"),
+                existing.get("RSA_PRIVATE_KEY"));
+        if (existingPrivate != null) {
+            try {
+                String derivedPublic = RsaEncrypter.publicKeyOf(existingPrivate);
+                generated.put("RSA_PRIVATE_KEY", existingPrivate);
+                generated.put("ARCH_FORGE_RSA_PRIVATE_KEY", existingPrivate);
+                generated.put("RSA_PUBLIC_KEY", derivedPublic);
+            } catch (Exception ignored) {
+                // Existing private key is unusable; keep freshly generated consistent pair for missing entries.
+            }
+        }
+        return generated;
+    }
+
+    private static @org.jspecify.annotations.Nullable String firstNonBlank(
+            @org.jspecify.annotations.Nullable String a, @org.jspecify.annotations.Nullable String b) {
+        if (a != null && !a.isBlank()) {
+            return a;
+        }
+        return (b != null && !b.isBlank()) ? b : null;
+    }
+
+    private static void upsertEnvLine(List<String> lines, String key, String value) {
+        for (int i = 0; i < lines.size(); i++) {
+            Matcher matcher = ENV_LINE.matcher(lines.get(i).trim());
+            if (matcher.matches() && key.equals(matcher.group(1))) {
+                lines.set(i, key + "=" + value);
+                return;
+            }
+        }
+        lines.add(key + "=" + value);
     }
 
     /** Creates {@code file} with POSIX {@code 0600} permissions when absent (safe fallback on non-POSIX FS). */
@@ -114,10 +154,19 @@ public final class SecretGenerator {
         for (String line : Files.readAllLines(envFile, StandardCharsets.UTF_8)) {
             Matcher matcher = ENV_LINE.matcher(line.trim());
             if (matcher.matches()) {
-                values.put(matcher.group(1), matcher.group(2));
+                values.put(matcher.group(1), unquoteEnvValue(matcher.group(2)));
             }
         }
         return values;
+    }
+
+    static String unquoteEnvValue(String raw) {
+        String trimmed = raw.trim();
+        if (trimmed.length() >= 2 && ((trimmed.startsWith("\"") && trimmed.endsWith("\"")) || (trimmed.startsWith("'") &&
+                trimmed.endsWith("'")))) {
+            return trimmed.substring(1, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 
     /** 16-char strong password for the local dev DB (used when the user provides none). */

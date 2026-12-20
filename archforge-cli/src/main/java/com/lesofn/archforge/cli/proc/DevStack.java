@@ -53,19 +53,26 @@ public final class DevStack {
         if (infra != 0) {
             return infra;
         }
-        compose.syncDbPassword(DbPasswordResolver.resolveDbUsername(root), password.value());
+        String dbUsername = DbPasswordResolver.resolveDbUsername(root);
+        compose.syncDbPassword(dbUsername, password.value());
         try {
             Files.createDirectories(logsDir(root));
             Files.createDirectories(runDir(root));
         } catch (IOException e) {
             throw new IllegalStateException("Cannot create logs/ or run/ directories", e);
         }
-        Map<String, String> env = loadDotEnv(root);
+        Map<String, String> env = resolveServiceEnv(root, System.getenv(), dbUsername, password.value());
         for (Service service : services(root)) {
+            Optional<ProcessHandle> existing = liveProcess(root, service.name());
+            if (existing.isPresent()) {
+                System.out.println("already running " + service.name() + " (pid " + existing.get().pid() +
+                        ") — skipping (use `archforge restart` to restart)");
+                continue;
+            }
             ensureDependencies(runner, service);
             Process process = runner.startDetached(
                     service.command(), service.workingDir(), new java.io.File(service.logFile()), env);
-            writePid(root, service.name(), process.pid());
+            writePid(root, service.name(), process.toHandle());
             System.out.println("started " + service.name() + " (pid " + process.pid() + ") → " + service.logFile());
         }
         System.out.println("Dev stack running. Logs under " + logsDir(root) + " — `archforge logs -f` to tail.");
@@ -129,30 +136,31 @@ public final class DevStack {
         return root.resolve("run");
     }
 
-    /** Loads .env so detached bootRun processes can resolve ${DB_PASSWORD} etc. */
-    private static Map<String, String> loadDotEnv(Path root) {
+    /**
+     * Loads {@code .env} without overriding variables already present in {@code shellEnv}, and pins
+     * the resolved {@code DB_USERNAME} / {@code DB_PASSWORD} so detached services match Postgres.
+     */
+    static Map<String, String> resolveServiceEnv(
+            Path root, Map<String, String> shellEnv, String dbUsername, String dbPassword) {
+        Map<String, String> merged = new java.util.HashMap<>();
         Path envFile = ProjectPaths.envFile(root);
         if (!Files.exists(envFile)) {
             System.out.println("note: no .env found — dev processes inherit the current shell env only.");
-            return Map.of();
-        }
-        try {
-            Map<String, String> env = new java.util.HashMap<>();
-            for (String line : Files.readAllLines(envFile, StandardCharsets.UTF_8)) {
-                String trimmed = line.trim();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                    continue;
+        } else {
+            try {
+                for (Map.Entry<String, String> entry : com.lesofn.archforge.cli.secret.SecretGenerator
+                        .readEnv(envFile).entrySet()) {
+                    if (!shellEnv.containsKey(entry.getKey())) {
+                        merged.put(entry.getKey(), entry.getValue());
+                    }
                 }
-                int eq = trimmed.indexOf('=');
-                if (eq > 0) {
-                    env.put(trimmed.substring(0, eq).trim(), trimmed.substring(eq + 1).trim());
-                }
+            } catch (IOException e) {
+                System.out.println("note: could not read .env: " + e.getMessage());
             }
-            return env;
-        } catch (IOException e) {
-            System.out.println("note: could not read .env: " + e.getMessage());
-            return Map.of();
         }
+        merged.put("DB_USERNAME", dbUsername);
+        merged.put("DB_PASSWORD", dbPassword);
+        return merged;
     }
 
     private static void ensureDependencies(ProcessRunner runner, Service service) {
@@ -161,22 +169,33 @@ public final class DevStack {
         }
     }
 
-    private static void writePid(Path root, String name, long pid) {
+    static void writePid(Path root, String name, ProcessHandle handle) {
         try {
-            Files.writeString(runDir(root).resolve(name + ".pid"), Long.toString(pid), StandardCharsets.UTF_8);
+            Files.createDirectories(runDir(root));
+            String entry = handle.info().startInstant()
+                    .map(instant -> handle.pid() + ":" + instant.toEpochMilli())
+                    .orElse(Long.toString(handle.pid()));
+            Files.writeString(runDir(root).resolve(name + ".pid"), entry, StandardCharsets.UTF_8);
         } catch (IOException e) {
             System.out.println("note: could not write run/" + name + ".pid: " + e.getMessage());
         }
     }
 
-    private static Optional<ProcessHandle> liveProcess(Path root, String name) {
+    static Optional<ProcessHandle> liveProcess(Path root, String name) {
         Path pidFile = runDir(root).resolve(name + ".pid");
         if (!Files.exists(pidFile)) {
             return Optional.empty();
         }
         try {
-            long pid = Long.parseLong(Files.readString(pidFile, StandardCharsets.UTF_8).trim());
-            return ProcessHandle.of(pid).filter(ProcessHandle::isAlive);
+            String content = Files.readString(pidFile, StandardCharsets.UTF_8).trim();
+            int colon = content.indexOf(':');
+            long pid = Long.parseLong(colon >= 0 ? content.substring(0, colon) : content);
+            Long expectedStartMs = colon >= 0 ? Long.parseLong(content.substring(colon + 1)) : null;
+            return ProcessHandle.of(pid)
+                    .filter(ProcessHandle::isAlive)
+                    .filter(handle -> expectedStartMs == null || handle.info().startInstant()
+                            .map(instant -> instant.toEpochMilli() == expectedStartMs)
+                            .orElse(false));
         } catch (IOException | NumberFormatException e) {
             return Optional.empty();
         }

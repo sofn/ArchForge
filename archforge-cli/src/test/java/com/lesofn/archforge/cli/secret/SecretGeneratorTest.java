@@ -46,6 +46,25 @@ class SecretGeneratorTest {
         assertTrue(written.containsKey("ARCH_FORGE_RSA_PRIVATE_KEY"));
     }
 
+    @Test
+    void partialRsaEnvReusesExistingPrivateKeyAndReplacesBlankPlaceholderInPlace() throws Exception {
+        Map<String, String> pair = com.lesofn.archforge.common.encrypt.RsaEncrypter.generateKeyPair();
+        Path envFile = tempDir.resolve(".env");
+        Files.writeString(envFile,
+                "DB_PASSWORD=\nexport RSA_PRIVATE_KEY=\"" + pair.get("privateKey") + "\"\n");
+
+        SecretGenerator.writeIdempotent(envFile);
+        Map<String, String> readBack = SecretGenerator.readEnv(envFile);
+
+        assertEquals(pair.get("privateKey"), readBack.get("RSA_PRIVATE_KEY"));
+        assertEquals(pair.get("privateKey"), readBack.get("ARCH_FORGE_RSA_PRIVATE_KEY"));
+        assertEquals(pair.get("publicKey"), readBack.get("RSA_PUBLIC_KEY"));
+        long dbPasswordLines = Files.readAllLines(envFile).stream()
+                .filter(l -> l.startsWith("DB_PASSWORD="))
+                .count();
+        assertEquals(1L, dbPasswordLines, "blank placeholder must be replaced in place, not duplicated");
+    }
+
     private static @Nullable String readEnv(String content, String key) {
         for (String line : Splitter.on('\n').split(content)) {
             if (line.startsWith(key + "=")) {
