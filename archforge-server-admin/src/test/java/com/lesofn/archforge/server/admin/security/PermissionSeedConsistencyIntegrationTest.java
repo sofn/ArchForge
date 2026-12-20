@@ -76,7 +76,7 @@ class PermissionSeedConsistencyIntegrationTest extends AbstractIntegrationTest {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         List<Class<?>> controllers = new ArrayList<>();
-        for (BeanDefinition definition : scanner.findCandidateComponents("com.lesofn.archforge.server.admin")) {
+        for (BeanDefinition definition : scanner.findCandidateComponents("com.lesofn.archforge")) {
             controllers.add(Class.forName(Objects.requireNonNull(definition.getBeanClassName())));
         }
         return controllers;
