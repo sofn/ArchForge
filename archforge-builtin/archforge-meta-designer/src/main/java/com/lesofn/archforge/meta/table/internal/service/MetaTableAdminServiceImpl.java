@@ -131,6 +131,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
                 existing.setStatus(table.getStatus());
             }
             saveGuarded(existing);
+            persistUpdatedColumns(id, oldColumns, columns, operatorId);
             return;
         }
 
@@ -154,21 +155,22 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         }
         saveGuarded(existing);
 
-        // 软删除被 DROP 的字段
+        // 软删除被 DROP 的字段，并在新增/更新列前 flush 避免同一次请求中"删+重建同名列"触发 uq_meta_table_column
+        boolean anyDropped = false;
         for (MetaColumn old : oldColumns) {
             if (changes.stream().anyMatch(c -> c.getType() == SchemaChangeType.DROP_COLUMN && old.getId() != null && Objects
                     .equals(old.getId(), c.getOldColumn().getId()))) {
                 old.setDeleted(true);
+                old.setUpdaterId(operatorId);
                 metaColumnRepository.save(old);
+                anyDropped = true;
             }
+        }
+        if (anyDropped) {
+            metaColumnRepository.flush();
         }
 
-        for (MetaColumn col : columns) {
-            if (col.getTableId() == null) {
-                col.setTableId(id);
-            }
-        }
-        metaColumnRepository.saveAll(columns);
+        persistUpdatedColumns(id, oldColumns, columns, operatorId);
 
         LocalDateTime executedAt = LocalDateTime.now(ZoneId.systemDefault());
         records.forEach(r -> {
@@ -176,6 +178,62 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
             r.setExecutedAt(executedAt);
         });
         migrationService.saveAll(records);
+    }
+
+    private void persistUpdatedColumns(
+            Long tableId, List<MetaColumn> oldColumns, List<MetaColumn> incomingColumns, Long operatorId) {
+        java.util.Map<Long, MetaColumn> existingById = new java.util.HashMap<>();
+        for (MetaColumn old : oldColumns) {
+            if (old.getId() != null) {
+                existingById.put(old.getId(), old);
+            }
+        }
+        List<MetaColumn> toSave = new ArrayList<>(incomingColumns.size());
+        for (MetaColumn incoming : incomingColumns) {
+            MetaColumn managed = incoming.getId() != null ? existingById.get(incoming.getId()) : null;
+            if (managed != null) {
+                copyColumnDefinition(incoming, managed);
+                managed.setTableId(tableId);
+                managed.setUpdaterId(operatorId);
+                toSave.add(managed);
+            } else {
+                incoming.setTableId(tableId);
+                if (incoming.getCreatorId() == null) {
+                    incoming.setCreatorId(operatorId);
+                }
+                incoming.setUpdaterId(operatorId);
+                toSave.add(incoming);
+            }
+        }
+        metaColumnRepository.saveAll(toSave);
+    }
+
+    private static void copyColumnDefinition(MetaColumn source, MetaColumn target) {
+        target.setColumnCode(source.getColumnCode());
+        target.setColumnName(source.getColumnName());
+        target.setDataType(source.getDataType());
+        target.setLength(source.getLength());
+        target.setPrecision(source.getPrecision());
+        target.setScale(source.getScale());
+        target.setNullable(source.getNullable());
+        target.setDefaultValue(source.getDefaultValue());
+        target.setUnique(source.getUnique());
+        target.setRequired(source.getRequired());
+        target.setSearchable(source.getSearchable());
+        target.setListVisible(source.getListVisible());
+        target.setIndex(source.getIndex());
+        target.setSort(source.getSort());
+        target.setOptions(source.getOptions());
+        target.setReferenceTable(source.getReferenceTable());
+        target.setReferenceColumn(source.getReferenceColumn());
+        target.setDisplayExpression(source.getDisplayExpression());
+        target.setTenantColumn(source.getTenantColumn());
+        target.setOwnerColumn(source.getOwnerColumn());
+        target.setIndexType(source.getIndexType());
+        target.setIndexGroup(source.getIndexGroup());
+        target.setArrayElementType(source.getArrayElementType());
+        target.setSearchType(source.getSearchType());
+        target.setDictCode(source.getDictCode());
     }
 
     /**

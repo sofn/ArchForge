@@ -193,6 +193,49 @@ class MetaTableAdminServiceImplTest {
         verify(jdbcOperations).execute(alterSql);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void nonDdlColumnMetadataEditIsPersistedAndPreservesAuditFields() {
+        MetaColumn managed = existingColumn();
+        managed.setCreatorId(99L);
+        java.time.LocalDateTime originalCreateTime = java.time.LocalDateTime.of(2025, 1, 1, 10, 0);
+        managed.setCreateTime(originalCreateTime);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(managed));
+        stubDiff(List.of(), null, List.of());
+
+        MetaColumn detachedEdit = existingColumn();
+        detachedEdit.setColumnName("新名称");
+        detachedEdit.setSearchable(true);
+
+        service.update(TABLE_ID, incoming(), List.of(detachedEdit), 42L);
+
+        org.mockito.ArgumentCaptor<List<MetaColumn>> savedCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(metaColumnRepository).saveAll(savedCaptor.capture());
+        MetaColumn saved = savedCaptor.getValue().getFirst();
+        assertEquals("新名称", saved.getColumnName());
+        assertEquals(true, saved.getSearchable());
+        assertEquals(99L, saved.getCreatorId());
+        assertEquals(originalCreateTime, saved.getCreateTime());
+        assertEquals(42L, saved.getUpdaterId());
+    }
+
+    @Test
+    void dropAndReaddFlushesSoftDeletesBeforeSavingNewColumns() {
+        MetaColumn old = existingColumn();
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(old));
+        SchemaChange drop = new SchemaChange();
+        drop.setType(SchemaChangeType.DROP_COLUMN);
+        drop.setOldColumn(old);
+        stubDiff(List.of(drop), null, List.of("ALTER TABLE \"meta_orders\" DROP COLUMN \"name\""));
+
+        service.update(TABLE_ID, incoming(), List.of(newColumn()), 42L);
+
+        InOrder order = inOrder(metaColumnRepository);
+        order.verify(metaColumnRepository).save(old);
+        order.verify(metaColumnRepository).flush();
+        order.verify(metaColumnRepository).saveAll(anyList());
+    }
+
     private void stubDiff(List<SchemaChange> changes, @Nullable String violationSql, List<String> ddlSqls) {
         when(schemaDiffEngine.diff(any(), anyList(), anyList())).thenReturn(changes);
         when(alterTableDdlGenerator.generate(any(), anyList()))
