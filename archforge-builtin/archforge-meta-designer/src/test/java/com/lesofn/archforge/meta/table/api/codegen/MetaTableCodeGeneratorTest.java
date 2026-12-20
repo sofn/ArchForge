@@ -5,6 +5,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.domain.OptionItem;
 import com.lesofn.archforge.meta.table.api.codegen.extension.CodeGenExtensionRegistry;
+import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MetaTableCodeGeneratorTest {
 
@@ -110,6 +112,68 @@ class MetaTableCodeGeneratorTest {
         assertThat(typesContent).doesNotContain(": ,");
         assertThat(typesContent).contains("uuidCol?: string");
         assertThat(typesContent).contains("tags?: string[]");
+    }
+
+    @Test
+    void refusesDeletingProjectRootOrGitRepoOrSymlinkEscape() throws Exception {
+        MetaTable table = new MetaTable();
+        table.setId(2L);
+        table.setTableCode("safe_item");
+        table.setTableName("安全项");
+        List<MetaColumn> columns = List.of(column("name", "名称", MetaColumnType.STRING, true, true));
+
+        Path sentinel = Files.writeString(tempDir.resolve("keep.txt"), "do-not-delete");
+
+        // 1. Output dir equal to projectRoot must be rejected before any deletion
+        CodeGenOptions rootOpts = new CodeGenOptions();
+        rootOpts.setProjectRoot(tempDir);
+        rootOpts.setBackendOutputDir(tempDir);
+        rootOpts.setFrontendOutputDir(tempDir.resolve("src/views/safe_item"));
+        rootOpts.setOverwrite(true);
+        assertThatThrownBy(() -> generator.generate(table, columns, rootOpts))
+                .isInstanceOf(MetaTableException.class);
+        assertThat(sentinel).exists();
+
+        // 2. Output dir that is a Git repository root must be rejected
+        Path repoDir = Files.createDirectories(tempDir.resolve("repo"));
+        Files.createDirectories(repoDir.resolve(".git"));
+        CodeGenOptions gitOpts = new CodeGenOptions();
+        gitOpts.setProjectRoot(tempDir);
+        gitOpts.setBackendOutputDir(repoDir);
+        gitOpts.setFrontendOutputDir(tempDir.resolve("src/views/safe_item"));
+        gitOpts.setOverwrite(true);
+        assertThatThrownBy(() -> generator.generate(table, columns, gitOpts))
+                .isInstanceOf(MetaTableException.class);
+        assertThat(repoDir.resolve(".git")).exists();
+
+        // 3. Symlink inside projectRoot pointing outside projectRoot must be rejected
+        Path outside = Files.createTempDirectory("archforge-outside-");
+        try {
+            Path link = Files.createSymbolicLink(tempDir.resolve("escape"), outside);
+            CodeGenOptions symOpts = new CodeGenOptions();
+            symOpts.setProjectRoot(tempDir);
+            symOpts.setBackendOutputDir(link.resolve("sub"));
+            symOpts.setFrontendOutputDir(tempDir.resolve("src/views/safe_item"));
+            symOpts.setOverwrite(true);
+            assertThatThrownBy(() -> generator.generate(table, columns, symOpts))
+                    .isInstanceOf(MetaTableException.class);
+            assertThat(outside).exists();
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+
+        // 4. overwrite=false must protect existing src/api/<tableCode>.ts
+        Path apiFile = tempDir.resolve("src/api/safe_item.ts");
+        Files.createDirectories(apiFile.getParent());
+        Files.writeString(apiFile, "// existing api");
+        CodeGenOptions noOverwriteOpts = new CodeGenOptions();
+        noOverwriteOpts.setProjectRoot(tempDir);
+        noOverwriteOpts.setBackendOutputDir(tempDir.resolve("backend-new"));
+        noOverwriteOpts.setFrontendOutputDir(tempDir.resolve("src/views/safe_item"));
+        noOverwriteOpts.setOverwrite(false);
+        assertThatThrownBy(() -> generator.generate(table, columns, noOverwriteOpts))
+                .isInstanceOf(MetaTableException.class);
+        assertThat(Files.readString(apiFile)).isEqualTo("// existing api");
     }
 
     private MetaColumn column(String code, String name, MetaColumnType type, boolean required, boolean listVisible) {

@@ -6,6 +6,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.codegen.extension.CodeGenExtensionRegistry;
+import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
 import freemarker.template.TemplateExceptionHandler;
@@ -55,14 +56,16 @@ public class MetaTableCodeGenerator {
         Objects.requireNonNull(columns, "columns must not be null");
         Objects.requireNonNull(options, "CodeGenOptions must not be null");
 
+        String tableCode = table.getTableCode();
+        SqlIdentifier.validateTableCode(tableCode);
+
         Path projectRoot = requireDirectory(options.getProjectRoot(), "projectRoot");
         Path backendOutputDir = resolveOutputDir(projectRoot, options.getBackendOutputDir(), "backendOutputDir");
         Path frontendOutputDir = resolveOutputDir(projectRoot, options.getFrontendOutputDir(), "frontendOutputDir");
 
-        validateWithinProjectRoot(projectRoot, backendOutputDir);
-        validateWithinProjectRoot(projectRoot, frontendOutputDir);
+        validateOutputDirectory(projectRoot, backendOutputDir, "backendOutputDir");
+        validateOutputDirectory(projectRoot, frontendOutputDir, "frontendOutputDir");
 
-        String tableCode = table.getTableCode();
         Path frontendRoot = resolveFrontendRoot(frontendOutputDir, tableCode);
         if (!isWithinProjectRoot(projectRoot, frontendRoot)) {
             throw new MetaTableException("frontendRoot must be inside project root: " + frontendRoot);
@@ -71,6 +74,8 @@ public class MetaTableCodeGenerator {
         if (!options.isOverwrite()) {
             checkNotEmpty(backendOutputDir);
             checkNotEmpty(frontendOutputDir);
+            checkFileNotExists(frontendRoot.resolve("src/api/" + tableCode + ".ts"));
+            checkFileNotExists(frontendRoot.resolve("src/router/modules/" + tableCode + ".ts"));
         } else {
             deleteIfExists(backendOutputDir);
             deleteIfExists(frontendOutputDir);
@@ -109,16 +114,61 @@ public class MetaTableCodeGenerator {
         return projectRoot.resolve(outputDir).normalize();
     }
 
-    private void validateWithinProjectRoot(Path projectRoot, Path target) {
+    private void validateOutputDirectory(Path projectRoot, Path target, String name) {
         if (!isWithinProjectRoot(projectRoot, target)) {
-            throw new MetaTableException("Output directory must be inside project root: " + target);
+            throw new MetaTableException(name + " must be inside project root: " + target);
+        }
+        Path realRoot = resolveRealOrNormalized(projectRoot);
+        Path realTarget = resolveRealOrNormalized(target);
+        if (realTarget.equals(realRoot)) {
+            throw new MetaTableException(name + " must be a subdirectory inside project root, not project root itself: " +
+                    target);
+        }
+        if (Files.exists(realTarget.resolve(".git"))) {
+            throw new MetaTableException(name + " must not target a Git repository root: " + target);
         }
     }
 
     private boolean isWithinProjectRoot(Path projectRoot, Path target) {
-        Path root = projectRoot.toAbsolutePath().normalize();
-        Path absolute = target.toAbsolutePath().normalize();
+        Path root = resolveRealOrNormalized(projectRoot);
+        Path absolute = resolveRealOrNormalized(target);
         return absolute.startsWith(root);
+    }
+
+    /**
+     * Resolves symlinks along the longest existing ancestor of {@code path}, then re-appends any
+     * non-existent suffix segments so symlink escapes outside {@code projectRoot} are caught before
+     * any directory deletion or file creation.
+     */
+    private static Path resolveRealOrNormalized(Path path) {
+        Path normalized = path.toAbsolutePath().normalize();
+        Path cursor = normalized;
+        List<Path> tail = new ArrayList<>();
+        while (cursor != null && !Files.exists(cursor)) {
+            Path fileName = cursor.getFileName();
+            if (fileName != null) {
+                tail.add(fileName);
+            }
+            cursor = cursor.getParent();
+        }
+        if (cursor == null) {
+            return normalized;
+        }
+        try {
+            Path resolved = cursor.toRealPath();
+            for (int i = tail.size() - 1; i >= 0; i--) {
+                resolved = resolved.resolve(tail.get(i));
+            }
+            return resolved.normalize();
+        } catch (IOException e) {
+            throw new MetaTableException("Failed to resolve real path: " + path, e);
+        }
+    }
+
+    private void checkFileNotExists(Path file) {
+        if (Files.exists(file)) {
+            throw new MetaTableException("Generated file already exists (enable overwrite to replace): " + file);
+        }
     }
 
     private Path resolveFrontendRoot(Path frontendOutputDir, String tableCode) {
@@ -234,18 +284,18 @@ public class MetaTableCodeGenerator {
             templateToPath.put(entry.getKey(), entry.getValue());
         }
 
-        List<Path> files = new ArrayList<>();
-        for (Map.Entry<String, String> entry : templateToPath.entrySet()) {
-            Path target = frontendRoot.resolve(entry.getValue());
-            files.add(renderTemplate(entry.getKey(), target, model));
-        }
-        return files;
+        return renderAll(frontendRoot, templateToPath, model);
     }
 
     private List<Path> renderAll(Path baseDir, Map<String, String> templateToPath, Map<String, Object> model) {
+        Path safeBase = resolveRealOrNormalized(baseDir);
         List<Path> files = new ArrayList<>();
         for (Map.Entry<String, String> entry : templateToPath.entrySet()) {
-            Path target = baseDir.resolve(entry.getValue());
+            Path target = baseDir.resolve(entry.getValue()).normalize();
+            Path realTarget = resolveRealOrNormalized(target);
+            if (!realTarget.startsWith(safeBase)) {
+                throw new MetaTableException("Generated file escapes output directory: " + entry.getValue());
+            }
             files.add(renderTemplate(entry.getKey(), target, model));
         }
         return files;
