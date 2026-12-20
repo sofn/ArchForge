@@ -19,16 +19,16 @@ WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE permission = '${tableCode}:list')
 <#list buttonDefs as btn>
 INSERT INTO sys_menu (menu_name, menu_type, router_name, parent_id, path, is_button, permission, meta_info,
                       status, creator_id, create_time, deleted)
-SELECT '${btn[1]}', 0, ' ',
+SELECT '${btn[1]}', 1, ' ',
        (SELECT menu_id FROM sys_menu WHERE permission = '${tableCode}:list'),
        '', 1, '${tableCode}:${btn[0]}',
        '{"title":"${btn[1]}"}', 1, 0, CURRENT_TIMESTAMP, 0
 WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE permission = '${tableCode}:${btn[0]}');
 
 </#list>
--- 绑定管理员角色（role_id=2），按 permission 前缀批量绑定
+-- 绑定超级管理员角色（role_id=1），按精确权限列表绑定（避免 LIKE 中 '_' 通配误匹配）
 INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT 2, menu_id FROM sys_menu
-WHERE permission LIKE '${tableCode}:%'
+SELECT 1, menu_id FROM sys_menu
+WHERE permission IN ('${tableCode}:manage', '${tableCode}:list', '${tableCode}:add', '${tableCode}:edit', '${tableCode}:remove', '${tableCode}:export', '${tableCode}:import')
   AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm
-                  WHERE rm.role_id = 2 AND rm.menu_id = sys_menu.menu_id);
+                  WHERE rm.role_id = 1 AND rm.menu_id = sys_menu.menu_id);

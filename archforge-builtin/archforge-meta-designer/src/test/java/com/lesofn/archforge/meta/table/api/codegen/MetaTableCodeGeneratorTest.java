@@ -104,6 +104,11 @@ class MetaTableCodeGeneratorTest {
         String menuContent = Files.readString(menuSql);
         assertThat(menuContent).contains("'demo_project:list'");
         assertThat(menuContent).doesNotContain("OVERRIDING SYSTEM VALUE");
+        assertThat(menuContent).contains("SELECT 1, menu_id FROM sys_menu");
+        assertThat(menuContent).doesNotContain("SELECT 2, menu_id");
+        assertThat(menuContent).doesNotContain("SELECT '新增', 0,");
+        assertThat(menuContent).contains("SELECT '新增', 1,");
+        assertThat(menuContent).doesNotContain("LIKE 'demo_project:%'");
         assertThat(tempDir.resolve(
                 "backend/src/main/java/com/lesofn/archforge/generated/demoproject/config/DemoProjectDbConfig.java"))
                 .doesNotExist();
