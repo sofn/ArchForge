@@ -1,8 +1,10 @@
 package com.lesofn.archforge.starter.cache;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.listener.MessageListener;
@@ -17,34 +19,59 @@ import org.springframework.cache.caffeine.CaffeineCacheManager;
  * <p>
  * Every L1-affecting mutation is published on a Redis topic; each instance evicts its own
  * L1 on receipt and ignores its own messages so there is no broadcast loop. The shared L2
- * (Redis) tier is not touched on receipt.
+ * (Redis) tier is not touched on receipt. Unknown cache names are ignored so a pub/sub message
+ * can never allocate unbounded dynamic L1 caches.
  */
 @Slf4j
 public class CacheSyncBroadcaster {
 
-    private static final String TOPIC = "arch:cache:l1-invalidation";
+    private static final String DEFAULT_TOPIC = "arch:cache:l1-invalidation";
     /** Explicit non-polymorphic JSON codec pinned to {@link CacheInvalidationMessage} (no Kryo/JavaSerializer). */
     static final Codec TOPIC_CODEC = new TypedJsonJackson3Codec(CacheInvalidationMessage.class);
 
     private final RedissonClient redissonClient;
     private final CaffeineCacheManager caffeineCacheManager;
+    private final String topicName;
     private final String instanceId = UUID.randomUUID().toString();
+    private volatile @Nullable Integer listenerId;
 
     public CacheSyncBroadcaster(RedissonClient redissonClient, CaffeineCacheManager caffeineCacheManager) {
+        this(redissonClient, caffeineCacheManager, "");
+    }
+
+    public CacheSyncBroadcaster(RedissonClient redissonClient, CaffeineCacheManager caffeineCacheManager,
+            String namespacePrefix) {
         this.redissonClient = redissonClient;
         this.caffeineCacheManager = caffeineCacheManager;
+        this.topicName = namespacePrefix == null || namespacePrefix.isBlank()
+                ? DEFAULT_TOPIC
+                : namespacePrefix + ":" + DEFAULT_TOPIC;
     }
 
     @PostConstruct
     public void subscribe() {
-        RTopic topic = redissonClient.getTopic(TOPIC, TOPIC_CODEC);
-        topic.addListener(CacheInvalidationMessage.class, (MessageListener<CacheInvalidationMessage>) (channel, msg) -> {
-            if (msg == null || instanceId.equals(msg.getOrigin())) {
-                return;
+        RTopic topic = redissonClient.getTopic(topicName, TOPIC_CODEC);
+        this.listenerId = topic.addListener(CacheInvalidationMessage.class,
+                (MessageListener<CacheInvalidationMessage>) (channel, msg) -> {
+                    if (msg == null || instanceId.equals(msg.getOrigin())) {
+                        return;
+                    }
+                    applyLocally(msg);
+                });
+        log.info("[arch-cache] L1 invalidation broadcaster subscribed on '{}' (instance {})", topicName, instanceId);
+    }
+
+    @PreDestroy
+    public void unsubscribe() {
+        Integer id = this.listenerId;
+        if (id != null) {
+            this.listenerId = null;
+            try {
+                redissonClient.getTopic(topicName, TOPIC_CODEC).removeListener(id);
+            } catch (Exception e) {
+                log.debug("[arch-cache] Failed to remove L1 invalidation listener {}: {}", id, e.getMessage());
             }
-            applyLocally(msg);
-        });
-        log.info("[arch-cache] L1 invalidation broadcaster subscribed (instance {})", instanceId);
+        }
     }
 
     /** Evict a single key from every instance's L1. */
@@ -59,15 +86,24 @@ public class CacheSyncBroadcaster {
 
     private void publish(CacheInvalidationMessage msg) {
         try {
-            redissonClient.getTopic(TOPIC, TOPIC_CODEC).publish(msg);
+            redissonClient.getTopic(topicName, TOPIC_CODEC).publish(msg);
         } catch (Exception e) {
             log.warn("[arch-cache] Failed to broadcast L1 invalidation for cache '{}': {}",
                     msg.getCacheName(), e.getMessage());
         }
     }
 
-    private void applyLocally(CacheInvalidationMessage msg) {
-        Cache l1 = caffeineCacheManager.getCache(msg.getCacheName());
+    void applyLocally(CacheInvalidationMessage msg) {
+        String cacheName = msg.getCacheName();
+        if (cacheName == null || cacheName.isBlank()) {
+            return;
+        }
+        // Only invalidate caches already materialized on this node; never let a pub/sub message
+        // dynamically allocate unbounded CaffeineCache instances.
+        if (!caffeineCacheManager.getCacheNames().contains(cacheName)) {
+            return;
+        }
+        Cache l1 = caffeineCacheManager.getCache(cacheName);
         if (l1 == null) {
             return;
         }

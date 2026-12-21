@@ -3,6 +3,8 @@ package com.lesofn.archforge.starter.cache;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.jspecify.annotations.Nullable;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -17,6 +19,7 @@ public class CompositeCacheManager implements CacheManager {
     private final @Nullable CaffeineCacheManager caffeineCacheManager;
     private final @Nullable RedisCacheManager redisCacheManager;
     private final @Nullable CacheSyncBroadcaster broadcaster;
+    private final ConcurrentMap<String, Cache> caches = new ConcurrentHashMap<>();
 
     public CompositeCacheManager(@Nullable CaffeineCacheManager caffeineCacheManager,
             @Nullable RedisCacheManager redisCacheManager,
@@ -28,12 +31,14 @@ public class CompositeCacheManager implements CacheManager {
 
     @Override
     public @Nullable Cache getCache(String name) {
-        Cache caffeineCache = caffeineCacheManager != null ? caffeineCacheManager.getCache(name) : null;
-        Cache redisCache = redisCacheManager != null ? redisCacheManager.getCache(name) : null;
-        if (caffeineCache == null && redisCache == null) {
-            return null;
-        }
-        return new CompositeCache(name, caffeineCache, redisCache, broadcaster);
+        return caches.computeIfAbsent(name, cacheName -> {
+            Cache caffeineCache = caffeineCacheManager != null ? caffeineCacheManager.getCache(cacheName) : null;
+            Cache redisCache = redisCacheManager != null ? redisCacheManager.getCache(cacheName) : null;
+            if (caffeineCache == null && redisCache == null) {
+                return null;
+            }
+            return new CompositeCache(cacheName, caffeineCache, redisCache, broadcaster);
+        });
     }
 
     @Override

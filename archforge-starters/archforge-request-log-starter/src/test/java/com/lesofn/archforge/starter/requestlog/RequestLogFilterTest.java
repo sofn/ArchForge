@@ -29,6 +29,8 @@ class RequestLogFilterTest {
     @BeforeEach
     void setUp() {
         properties = new RequestLogProperties();
+        properties.setIncludeRequestPayload(true);
+        properties.setIncludeResponsePayload(true);
         captured = new ArrayList<>();
         @SuppressWarnings("unchecked")
         ObjectProvider<RequestLogEnricher> enrichers = mock(ObjectProvider.class);
@@ -216,16 +218,63 @@ class RequestLogFilterTest {
     @Test
     void masksCredentialVariantsInFormBodies() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/password");
-        request.setContentType("application/x-www-form-urlencoded");
-        request.setContent("username=u&newPassword=zzz&refresh_token=rrr".getBytes(StandardCharsets.UTF_8));
+        request.setContentType("text/plain");
+        request.setContent("username=u&newPassword=zzz&refresh_token=rrr&user[password]=nested&user%5Btoken%5D=enc"
+                .getBytes(StandardCharsets.UTF_8));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, (req, res) -> {
         });
 
         String payload = java.util.Objects.requireNonNull(captured.get(0).getPayload());
-        assertFalse(payload.contains("zzz") || payload.contains("rrr"), payload);
+        assertFalse(payload.contains("zzz") || payload.contains("rrr") || payload.contains("nested") || payload.contains("enc"),
+                payload);
         assertTrue(payload.contains("username=u"), payload);
+    }
+
+    /** M9: JSON arrays/objects under sensitive keys and unicode-escaped keys are masked; payload capture defaults off. */
+    @Test
+    void masksSensitiveJsonArraysObjectsUnicodeKeysAndDefaultsPayloadsOff() throws Exception {
+        RequestLogProperties defaults = new RequestLogProperties();
+        assertFalse(defaults.isIncludeRequestPayload());
+        assertFalse(defaults.isIncludeResponsePayload());
+
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/m9");
+        request.setContentType("application/json");
+        request.setContent(("{\"tokens\":[\"t1\",\"t2\"],\"apiKey\":{\"value\":\"k1\"}," +
+                "\"\\u0070assword\":\"unicodePass\",\"ok\":\"visible\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+        });
+
+        String payload = java.util.Objects.requireNonNull(captured.get(0).getPayload());
+        assertFalse(payload.contains("t1"), payload);
+        assertFalse(payload.contains("k1"), payload);
+        assertFalse(payload.contains("unicodePass"), payload);
+        assertTrue(payload.contains("\"ok\":\"visible\""), payload);
+    }
+
+    /** M10: realIp supports CIDR trusted-proxies and ignores forged non-IP X-Real-IP values. */
+    @Test
+    void realIpSupportsCidrAndRejectsNonIpHeaders() throws Exception {
+        @SuppressWarnings("unchecked")
+        ObjectProvider<RequestLogEnricher> none = mock(ObjectProvider.class);
+        when(none.orderedStream()).thenAnswer(invocation -> Stream.empty());
+        RequestLogFilter cidrFilter = new RequestLogFilter(properties, none, captured::add, List.of("10.0.0.0/8"));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/cidr");
+        request.setRemoteAddr("10.12.34.56");
+        request.addHeader("X-Forwarded-For", "198.51.100.42, 10.99.0.1");
+
+        cidrFilter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+        });
+        assertEquals("198.51.100.42", captured.get(0).getIp());
+
+        MockHttpServletRequest badHeaderReq = new MockHttpServletRequest("GET", "/bad-ip");
+        badHeaderReq.setRemoteAddr("10.12.34.56");
+        badHeaderReq.addHeader("X-Real-IP", "not-an-ip\r\ninjected");
+        cidrFilter.doFilter(badHeaderReq, new MockHttpServletResponse(), (req, res) -> {
+        });
+        assertEquals("10.12.34.56", captured.get(1).getIp());
     }
 
     @Test

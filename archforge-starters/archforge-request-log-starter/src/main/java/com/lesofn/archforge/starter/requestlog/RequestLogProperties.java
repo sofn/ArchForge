@@ -18,11 +18,11 @@ public class RequestLogProperties {
     /** 是否启用请求日志过滤器。 */
     private boolean enabled = true;
 
-    /** 是否记录请求体（仅 JSON/text/form/xml 等可文本化内容）。 */
-    private boolean includeRequestPayload = true;
+    /** 是否记录请求体（默认安全关闭；dev 环境可显式开启，仅 JSON/text 等可文本化内容）。 */
+    private boolean includeRequestPayload = false;
 
-    /** 是否记录响应体（仅 content-type 含 application/json 时写入日志）。 */
-    private boolean includeResponsePayload = true;
+    /** 是否记录响应体（默认安全关闭；dev 环境可显式开启，仅 content-type 含 application/json 时写入日志）。 */
+    private boolean includeResponsePayload = false;
 
     /** 单条日志最大长度；超过则降级为摘要行（不打印参数与响应体）。 */
     private int maxPayloadLength = 2048;
@@ -36,7 +36,8 @@ public class RequestLogProperties {
      */
     private List<String> maskFields = new ArrayList<>(List.of(
             "password", "passwd", "pwd", "secret", "token", "authorization", "apikey", "privatekey", "credential",
-            "captcha", "verification", "smscode", "idcard", "bankcard", "mobile", "phone"));
+            "captcha", "verification", "smscode", "idcard", "bankcard", "mobile", "phone",
+            "cookie", "session", "jwt", "bearer", "otp", "totp", "cvv", "salt"));
 
     /** 不参与日志记录的路径前缀/后缀匹配（静态资源、文档、二进制下载）。 */
     private List<String> excludePatterns = new ArrayList<>(List.of(

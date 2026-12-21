@@ -6,6 +6,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +45,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
     /** Set once a request has been recorded, so the /error dispatch that may follow does not record it again. */
     private static final String RECORDED_ATTRIBUTE = RequestLogFilter.class.getName() + ".RECORDED";
     private static final List<String> JSON_LITERALS = List.of("true", "false", "null");
+    private static final Pattern IP_LITERAL_PATTERN = Pattern.compile("^[0-9a-fA-F:.]+$");
 
     private final RequestLogProperties properties;
     private final ObjectProvider<RequestLogEnricher> enrichers;
@@ -191,8 +195,10 @@ public class RequestLogFilter extends OncePerRequestFilter {
             return request;
         }
         String lower = contentType.toLowerCase(Locale.ROOT);
-        boolean textual = lower.startsWith("application/json") || lower.startsWith("text/") ||
-                lower.startsWith("application/x-www-form-urlencoded") || lower.contains("xml");
+        // Do NOT eagerly consume application/x-www-form-urlencoded streams (breaks downstream @RequestParam
+        // binding; form params are already captured via maskParameters(getParameterMap())), and skip raw XML
+        // bodies which lack an XML-aware field masker.
+        boolean textual = lower.startsWith("application/json") || lower.startsWith("text/");
         return textual ? new RequestLogRequestWrapper(request, maxCaptureBytes) : request;
     }
 
@@ -255,7 +261,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
                 continue;
             }
             int valueStart = skipWhitespace(s, colon + 1);
-            int valueEnd = isSensitiveKey(s.substring(i + 1, keyEnd - 1)) ? scalarEnd(s, valueStart) : -1;
+            String rawKey = s.substring(i + 1, keyEnd - 1);
+            int valueEnd = isSensitiveKey(unescapeJsonKey(rawKey)) ? jsonValueEnd(s, valueStart) : -1;
             if (valueEnd > valueStart) {
                 if (out == null) {
                     out = new StringBuilder(n);
@@ -291,7 +298,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
             while (valueEnd < n && s.charAt(valueEnd) != '&' && !Character.isWhitespace(s.charAt(valueEnd))) {
                 valueEnd++;
             }
-            if (isSensitiveKey(s.substring(i, keyEnd))) {
+            String key = decodeFormKey(s.substring(i, keyEnd));
+            if (isSensitiveKey(key)) {
                 if (out == null) {
                     out = new StringBuilder(n);
                 }
@@ -316,14 +324,35 @@ public class RequestLogFilter extends OncePerRequestFilter {
         return s.length();
     }
 
-    /** End of the JSON scalar at {@code start}, or -1 for an object, an array or nothing at all. */
-    private static int scalarEnd(String s, int start) {
+    /** End of any JSON value (scalar, array, or object) at {@code start}, in one linear scan. */
+    private static int jsonValueEnd(String s, int start) {
         if (start >= s.length()) {
             return -1;
         }
         char c = s.charAt(start);
         if (c == '"') {
             return stringEnd(s, start); // an unterminated sensitive string is masked to the end
+        }
+        if (c == '{' || c == '[') {
+            int depth = 0;
+            int j = start;
+            while (j < s.length()) {
+                char ch = s.charAt(j);
+                if (ch == '"') {
+                    j = stringEnd(s, j);
+                    continue;
+                }
+                if (ch == '{' || ch == '[') {
+                    depth++;
+                } else if (ch == '}' || ch == ']') {
+                    depth--;
+                    if (depth == 0) {
+                        return j + 1;
+                    }
+                }
+                j++;
+            }
+            return s.length();
         }
         if (c == '-' || (c >= '0' && c <= '9')) {
             int j = start + 1;
@@ -340,6 +369,39 @@ public class RequestLogFilter extends OncePerRequestFilter {
         return -1;
     }
 
+    private static String unescapeJsonKey(String raw) {
+        if (raw.indexOf('\\') < 0) {
+            return raw;
+        }
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' && i + 5 < raw.length() && raw.charAt(i + 1) == 'u') {
+                try {
+                    int codePoint = Integer.parseInt(raw.substring(i + 2, i + 6), 16);
+                    out.append((char) codePoint);
+                    i += 5;
+                    continue;
+                } catch (NumberFormatException ignored) {
+                    // fall through
+                }
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private static String decodeFormKey(String raw) {
+        if (raw.indexOf('%') < 0) {
+            return raw;
+        }
+        try {
+            return URLDecoder.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return raw;
+        }
+    }
+
     private static int skipWhitespace(String s, int start) {
         int j = start;
         while (j < s.length() && Character.isWhitespace(s.charAt(j))) {
@@ -350,7 +412,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
 
     private static boolean isFormKeyChar(char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' ||
-                c == '-';
+                c == '-' || c == '[' || c == ']' || c == '%';
     }
 
     /** TSV 单列约束：载荷里的制表/换行会破坏日志列对齐，折叠为空格。 */
@@ -370,7 +432,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
      */
     private @Nullable String realIp(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
-        if (remote == null || !trustedProxies.contains(remote)) {
+        if (remote == null || !isTrustedProxy(remote)) {
             return remote;
         }
         String forwarded = request.getHeader("X-Forwarded-For");
@@ -378,12 +440,85 @@ public class RequestLogFilter extends OncePerRequestFilter {
             String[] hops = StringUtils.split(forwarded, ',');
             for (int i = hops.length - 1; i >= 0; i--) {
                 String hop = hops[i].trim();
-                if (!hop.isEmpty() && !trustedProxies.contains(hop)) {
+                if (!hop.isEmpty() && isValidIpLiteral(hop) && !isTrustedProxy(hop)) {
                     return hop;
                 }
             }
         }
         String realIp = request.getHeader("X-Real-IP");
-        return realIp != null && !realIp.isBlank() ? realIp.trim() : remote;
+        if (realIp != null) {
+            String trimmed = realIp.trim();
+            if (isValidIpLiteral(trimmed) && !isTrustedProxy(trimmed)) {
+                return trimmed;
+            }
+        }
+        return remote;
+    }
+
+    private boolean isTrustedProxy(String ip) {
+        for (String entry : trustedProxies) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.contains("/")) {
+                if (inCidr(ip, trimmed)) {
+                    return true;
+                }
+            } else if (trimmed.equals(ip)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isValidIpLiteral(String candidate) {
+        if (candidate.isEmpty() || candidate.length() > 45 || !IP_LITERAL_PATTERN.matcher(candidate).matches()) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(candidate);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean inCidr(String ip, String cidr) {
+        int slash = cidr.indexOf('/');
+        if (slash <= 0 || slash >= cidr.length() - 1) {
+            return false;
+        }
+        String networkPart = cidr.substring(0, slash);
+        int prefix;
+        try {
+            prefix = Integer.parseInt(cidr.substring(slash + 1));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        if (!isValidIpLiteral(ip) || !isValidIpLiteral(networkPart)) {
+            return false;
+        }
+        try {
+            byte[] ipBytes = InetAddress.getByName(ip).getAddress();
+            byte[] netBytes = InetAddress.getByName(networkPart).getAddress();
+            if (ipBytes.length != netBytes.length || prefix < 0 || prefix > ipBytes.length * 8) {
+                return false;
+            }
+            int fullBytes = prefix / 8;
+            int remainingBits = prefix % 8;
+            for (int i = 0; i < fullBytes; i++) {
+                if (ipBytes[i] != netBytes[i]) {
+                    return false;
+                }
+            }
+            if (remainingBits > 0) {
+                int mask = (0xFF << (8 - remainingBits)) & 0xFF;
+                return (ipBytes[fullBytes] & mask) == (netBytes[fullBytes] & mask);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

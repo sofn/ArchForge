@@ -3,6 +3,8 @@ package com.lesofn.archforge.starter.cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.lesofn.archforge.starter.redisson.RedisJsonSerializers;
 import com.lesofn.archforge.starter.redisson.RedissonAutoConfiguration;
+import java.time.Duration;
+import java.util.concurrent.ThreadLocalRandom;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -16,6 +18,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -54,12 +57,19 @@ public class CacheAutoConfiguration {
             matchIfMissing = true)
     @ConditionalOnMissingBean(name = "redisCacheManager")
     public RedisCacheManager redisCacheManager(RedisConnectionFactory connectionFactory,
-            CacheProperties cacheProperties) {
+            CacheProperties cacheProperties, Environment env) {
         GenericJacksonJsonRedisSerializer valueSerializer = RedisJsonSerializers.safeJson(
                 cacheProperties.getAllowedTypePrefixes());
 
+        String namespace = resolveNamespace(cacheProperties, env);
+        Duration baseTtl = cacheProperties.getRedisTtl();
+        double jitterRatio = Math.clamp(cacheProperties.getRedisTtlJitterRatio(), 0.0, 0.5);
+
         RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(cacheProperties.getRedisTtl())
+                .entryTtl((key, value) -> applyJitter(baseTtl, jitterRatio))
+                .computePrefixWith(cacheName -> namespace.isEmpty()
+                        ? cacheName + "::"
+                        : namespace + ":" + cacheName + "::")
                 .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                 .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(valueSerializer))
                 .disableCachingNullValues();
@@ -78,8 +88,8 @@ public class CacheAutoConfiguration {
             matchIfMissing = true)
     @ConditionalOnMissingBean(CacheSyncBroadcaster.class)
     public CacheSyncBroadcaster cacheSyncBroadcaster(RedissonClient redissonClient,
-            CaffeineCacheManager caffeineCacheManager) {
-        return new CacheSyncBroadcaster(redissonClient, caffeineCacheManager);
+            CaffeineCacheManager caffeineCacheManager, CacheProperties cacheProperties, Environment env) {
+        return new CacheSyncBroadcaster(redissonClient, caffeineCacheManager, resolveNamespace(cacheProperties, env));
     }
 
     @Bean
@@ -90,5 +100,23 @@ public class CacheAutoConfiguration {
             ObjectProvider<CacheSyncBroadcaster> cacheSyncBroadcaster) {
         return new CompositeCacheManager(caffeineCacheManager.getIfAvailable(), redisCacheManager
                 .getIfAvailable(), cacheSyncBroadcaster.getIfAvailable());
+    }
+
+    static String resolveNamespace(CacheProperties properties, Environment env) {
+        String configured = properties.getKeyPrefix();
+        if (configured != null && !configured.isBlank()) {
+            return configured.trim();
+        }
+        String appName = env.getProperty("spring.application.name");
+        return appName != null ? appName.trim() : "";
+    }
+
+    static Duration applyJitter(Duration baseTtl, double jitterRatio) {
+        if (jitterRatio <= 0.0 || baseTtl.isZero() || baseTtl.isNegative()) {
+            return baseTtl;
+        }
+        long baseMillis = baseTtl.toMillis();
+        long maxExtra = Math.max(1L, Math.round(baseMillis * jitterRatio));
+        return Duration.ofMillis(baseMillis + ThreadLocalRandom.current().nextLong(maxExtra + 1));
     }
 }

@@ -36,6 +36,15 @@ public class CacheProperties {
     /** Redis L2 default entry TTL. */
     private Duration redisTtl = Duration.ofMinutes(30);
 
+    /** Optional random jitter fraction (0.0–0.5) applied to Redis L2 TTL to prevent synchronized cache avalanches. */
+    private double redisTtlJitterRatio = 0.1;
+
+    /**
+     * Optional Redis key & invalidation topic namespace prefix. Defaults to {@code spring.application.name}
+     * when blank so multiple services sharing a Redis DB never collide.
+     */
+    private String keyPrefix = "";
+
     /**
      * Extra class-name prefixes (for example "com.acme.order.") whose types may be restored from the L2 cache.
      * Project types, collections, maps, numbers, strings and java.time values are always allowed; any other class

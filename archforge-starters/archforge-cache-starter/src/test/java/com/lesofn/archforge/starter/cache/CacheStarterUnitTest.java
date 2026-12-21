@@ -71,4 +71,62 @@ class CacheStarterUnitTest {
         assertThat(wrapper).isNotNull();
         assertThat(java.util.Objects.requireNonNull(wrapper).get()).isNull();
     }
+
+    @Test
+    void broadcasterIgnoresUnknownCacheNamesWithoutAllocatingNewL1Caches() {
+        CaffeineCacheManager l1Manager = new CaffeineCacheManager();
+        l1Manager.getCache("known");
+        org.redisson.api.RedissonClient redisson = mock(org.redisson.api.RedissonClient.class);
+        CacheSyncBroadcaster broadcaster = new CacheSyncBroadcaster(redisson, l1Manager, "svc");
+
+        broadcaster.applyLocally(new CacheInvalidationMessage("other", "attacker-cache-1", "k", false));
+        broadcaster.applyLocally(new CacheInvalidationMessage("other", "", "k", false));
+
+        assertThat(l1Manager.getCacheNames()).containsExactly("known");
+    }
+
+    @Test
+    void compositeCacheDefersL1MutationUntilTransactionCommitAndDropsOnRollback() {
+        CaffeineCacheManager l1Manager = new CaffeineCacheManager();
+        Cache l1 = java.util.Objects.requireNonNull(l1Manager.getCache("tx"));
+        Cache l2 = mock(Cache.class);
+        CompositeCache composite = new CompositeCache("tx", l1, l2, null);
+
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            composite.put("k1", "v1");
+            // Not yet committed -> L1 must not observe uncommitted value
+            assertThat(l1.get("k1")).isNull();
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+        // Rolled back -> L1 still clean
+        assertThat(l1.get("k1")).isNull();
+    }
+
+    @Test
+    void compositeCacheCoversCommitClearEvictPutIfAbsentAndL1OnlyLoader() {
+        CaffeineCacheManager l1Manager = new CaffeineCacheManager();
+        Cache l1 = java.util.Objects.requireNonNull(l1Manager.getCache("ops"));
+        CompositeCache l1Only = new CompositeCache("ops", l1, null, null);
+
+        assertThat(l1Only.get("loader-key", () -> "loaded")).isEqualTo("loaded");
+        assertThat(l1Only.get("loader-key", String.class)).isEqualTo("loaded");
+        assertThat(l1Only.putIfAbsent("loader-key", "other")).isNotNull();
+        assertThat(l1Only.putIfAbsent("new-key", "v2")).isNull();
+        assertThat(l1Only.evictIfPresent("new-key")).isTrue();
+        assertThat(l1Only.invalidate()).isTrue();
+        l1Only.clear();
+
+        org.springframework.mock.env.MockEnvironment env = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.application.name", "archforge-admin");
+        CacheProperties props = new CacheProperties();
+        assertThat(CacheAutoConfiguration.resolveNamespace(props, env)).isEqualTo("archforge-admin");
+        props.setKeyPrefix("custom");
+        assertThat(CacheAutoConfiguration.resolveNamespace(props, env)).isEqualTo("custom");
+        java.time.Duration base = java.time.Duration.ofSeconds(60);
+        java.time.Duration jittered = CacheAutoConfiguration.applyJitter(base, 0.1);
+        assertThat(jittered).isBetween(base, base.plusSeconds(6));
+        assertThat(CacheAutoConfiguration.applyJitter(base, 0.0)).isEqualTo(base);
+    }
 }

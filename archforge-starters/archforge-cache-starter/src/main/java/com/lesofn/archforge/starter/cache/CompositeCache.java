@@ -3,6 +3,8 @@ package com.lesofn.archforge.starter.cache;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 import org.springframework.cache.Cache;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Composite Cache: L1 (Caffeine) + L2 (Redis).
@@ -10,7 +12,10 @@ import org.springframework.cache.Cache;
  * <p>
  * Reads go L1 -> L2; a miss in L1 but hit in L2 promotes the value back to L1.
  * Writes go L2 -> L1, then broadcast an L1 invalidation so other instances reload
- * from L2 lazily.
+ * from L2 lazily. When running inside an active Spring transaction (where L2 uses
+ * {@code transactionAware()}), L1 mutations and peer broadcasts are deferred to
+ * {@code afterCommit()} so rolled-back writes never pollute L1 and peers never reload
+ * uncommitted L2 state.
  */
 public class CompositeCache implements Cache {
 
@@ -25,6 +30,19 @@ public class CompositeCache implements Cache {
         this.l1Cache = l1Cache;
         this.l2Cache = l2Cache;
         this.broadcaster = broadcaster;
+    }
+
+    private void runAfterCommitOrNow(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     private void broadcastEvict(Object key) {
@@ -87,6 +105,9 @@ public class CompositeCache implements Cache {
 
     @Override
     public <T> @Nullable T get(Object key, Callable<T> valueLoader) {
+        if (l2Cache == null && l1Cache != null) {
+            return l1Cache.get(key, valueLoader);
+        }
         if (l1Cache != null) {
             ValueWrapper wrapper = l1Cache.get(key);
             if (wrapper != null) {
@@ -118,8 +139,6 @@ public class CompositeCache implements Cache {
 
     @Override
     public void put(Object key, @Nullable Object value) {
-        // Write the shared L2 first, then the local L1, so a concurrent reader on this
-        // instance never promotes a value newer than what L2 holds.
         // L2 (RedisCache) disables caching null values: evict stale L2 entry on null instead
         // of triggering IllegalArgumentException, while L1 still caches the null sentinel.
         if (l2Cache != null) {
@@ -129,19 +148,40 @@ public class CompositeCache implements Cache {
                 l2Cache.evict(key);
             }
         }
-        if (l1Cache != null) {
-            l1Cache.put(key, value);
-        }
-        broadcastEvict(key);
+        runAfterCommitOrNow(() -> {
+            if (l1Cache != null) {
+                l1Cache.put(key, value);
+            }
+            broadcastEvict(key);
+        });
     }
 
     @Override
     public @Nullable ValueWrapper putIfAbsent(Object key, @Nullable Object value) {
-        ValueWrapper existing = get(key);
-        if (existing != null) {
-            return existing;
+        if (l2Cache != null && value != null) {
+            ValueWrapper existing = l2Cache.putIfAbsent(key, value);
+            if (existing != null) {
+                if (l1Cache != null) {
+                    l1Cache.put(key, existing.get());
+                }
+                return existing;
+            }
+            runAfterCommitOrNow(() -> {
+                if (l1Cache != null) {
+                    l1Cache.put(key, value);
+                }
+                broadcastEvict(key);
+            });
+            return null;
         }
-        put(key, value);
+        if (l1Cache != null) {
+            ValueWrapper existing = l1Cache.putIfAbsent(key, value);
+            if (existing != null) {
+                return existing;
+            }
+            runAfterCommitOrNow(() -> broadcastEvict(key));
+            return null;
+        }
         return null;
     }
 
@@ -150,10 +190,12 @@ public class CompositeCache implements Cache {
         if (l2Cache != null) {
             l2Cache.evict(key);
         }
-        if (l1Cache != null) {
-            l1Cache.evict(key);
-        }
-        broadcastEvict(key);
+        runAfterCommitOrNow(() -> {
+            if (l1Cache != null) {
+                l1Cache.evict(key);
+            }
+            broadcastEvict(key);
+        });
     }
 
     @Override
@@ -162,10 +204,17 @@ public class CompositeCache implements Cache {
         if (l2Cache != null) {
             evicted = l2Cache.evictIfPresent(key);
         }
-        if (l1Cache != null) {
+        if (l1Cache != null && !TransactionSynchronizationManager.isSynchronizationActive()) {
             evicted = l1Cache.evictIfPresent(key) || evicted;
+            broadcastEvict(key);
+            return evicted;
         }
-        broadcastEvict(key);
+        runAfterCommitOrNow(() -> {
+            if (l1Cache != null) {
+                l1Cache.evictIfPresent(key);
+            }
+            broadcastEvict(key);
+        });
         return evicted;
     }
 
@@ -174,10 +223,12 @@ public class CompositeCache implements Cache {
         if (l2Cache != null) {
             l2Cache.clear();
         }
-        if (l1Cache != null) {
-            l1Cache.clear();
-        }
-        broadcastClear();
+        runAfterCommitOrNow(() -> {
+            if (l1Cache != null) {
+                l1Cache.clear();
+            }
+            broadcastClear();
+        });
     }
 
     @Override
@@ -186,10 +237,17 @@ public class CompositeCache implements Cache {
         if (l2Cache != null) {
             invalidated = l2Cache.invalidate();
         }
-        if (l1Cache != null) {
+        if (l1Cache != null && !TransactionSynchronizationManager.isSynchronizationActive()) {
             invalidated = l1Cache.invalidate() || invalidated;
+            broadcastClear();
+            return invalidated;
         }
-        broadcastClear();
+        runAfterCommitOrNow(() -> {
+            if (l1Cache != null) {
+                l1Cache.invalidate();
+            }
+            broadcastClear();
+        });
         return invalidated;
     }
 }
