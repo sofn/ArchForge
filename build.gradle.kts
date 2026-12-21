@@ -143,6 +143,11 @@ subprojects {
                 "jacocoTestCoverageVerification",
             ) {
                 dependsOn(tasks.named("test"))
+                // Floors were measured with the full suite; a filtered run cannot be held to them (ADR-0014).
+                val filteredRun = listOf("excludeTags", "tags").any {
+                    !(rootProject.findProperty(it) as String?).isNullOrBlank()
+                }
+                onlyIf("coverage floors need the full test suite") { !filteredRun }
                 violationRules {
                     rule {
                         limit {
@@ -443,7 +448,12 @@ val checkSlowTags = tasks.register("checkSlowTags") {
         val untagged = sources.files.filter { file ->
             val text = file.readText()
             val runsTests = text.contains("@Test") || Regex("""def\s+"""").containsMatchIn(text)
-            runsTests && text.contains("org.testcontainers") && !text.contains("@Tag(\"slow\")")
+            // A Spock Specification cannot inherit AbstractIntegrationTest's JUnit tag, and one that only delegates to
+            // it never mentions org.testcontainers — so also catch the delegation and every untagged @SpringBootTest.
+            val containerBacked = text.contains("org.testcontainers") ||
+                text.contains("AbstractIntegrationTest.registerInfrastructureProperties") ||
+                (text.contains("@SpringBootTest") && !Regex("""extends\s+Abstract\w*IntegrationTest""").containsMatchIn(text))
+            runsTests && containerBacked && !text.contains("@Tag(\"slow\")")
         }.map { it.relativeTo(rootDir).path }.sorted()
         if (untagged.isNotEmpty()) {
             throw GradleException("Container-backed tests without @Tag(\"slow\"):\n  " + untagged.joinToString("\n  "))
@@ -464,6 +474,11 @@ tasks.register("verify") {
     dependsOn(subprojects.mapNotNull { it.tasks.findByName("build")?.path })
     doLast {
         val skipped = (findProperty("excludeTags") as String?)?.takeIf { it.isNotBlank() }
+        val coverage = if (skipped != null) {
+            "[SKIP] coverage floors (need the full suite — enforced by CI)"
+        } else {
+            "[PASS] coverage floors"
+        }
         println(
             """
             |
@@ -473,7 +488,8 @@ tasks.register("verify") {
             | [PASS] checkstyle + errorprone/nullaway + spotbugs
             | [PASS] forbiddenapis (incl. test-skip annotation ban)
             | [PASS] unit + integration tests${if (skipped != null) " (excluded tags: $skipped)" else ""}
-            | [PASS] archunit contract + coverage floors
+            | [PASS] archunit contract
+            | $coverage
             | Result: PASS
             |============================================================
             """.trimMargin(),

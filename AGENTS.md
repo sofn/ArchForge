@@ -175,15 +175,15 @@ Every code edit must be verified BEFORE moving on — "configured" is not
    `./gradlew spotlessApply compileJava compileTestJava checkstyleMain checkstyleTest forbiddenApisMain spotbugsMain`
    then the targeted tests. For the full gate including all tests:
    `./gradlew build` — or the single agent-facing entry **`./gradlew verify`**
-   (runs every gate across all modules and prints a normalized PASS/FAIL
-   banner; Docker-less environments: `./gradlew verify -PexcludeTags=slow`
-   skips Testcontainers ITs while pure contract tests still run).
+   (runs every gate across all modules and prints a PASS banner; Docker-less
+   environments: `./gradlew verify -PexcludeTags=slow` skips the container-backed
+   tests and the coverage floors — CI runs the full suite and enforces both, ADR-0014).
 7. **Never batch unverified edits** — fix loop violations immediately while
    the context is small; do not park them for a "final pass".
 
-Known sandbox caveat: `build`/`test` require Docker (Testcontainers). In
-Docker-less environments the protocol above (compile + checkstyle + unit
-tests without @Tag("slow")/@Tag("contract")) is the verification floor.
+Known sandbox caveat: the full `build`/`verify` needs Docker (Testcontainers). Without Docker,
+`./gradlew verify -PexcludeTags=slow` must be green before you claim a task complete; the full
+suite and the coverage floors are CI's verdict.
 
 ## Verification Checklist
 

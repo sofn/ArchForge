@@ -9,6 +9,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import spock.lang.Specification
 import spock.lang.Stepwise
+import spock.lang.Tag
 
 /**
  * 完整的管理端 API 增删改查集成测试
@@ -20,6 +21,7 @@ import spock.lang.Stepwise
  */
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Stepwise
+@Tag("slow")
 class AdminApiIntegrationTest extends Specification {
 
     @DynamicPropertySource

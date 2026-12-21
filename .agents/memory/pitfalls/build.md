@@ -36,3 +36,7 @@
   tests nothing; a deployment without an exporter loses trace ids in the logs.
 - **New Error Prone / commons-csv / Redisson releases turn into compile errors through `-Werror`** (deprecations and
   new checks). Fix the code; do not downgrade the check.
+- **A Spock `Specification` does not inherit `AbstractIntegrationTest`'s `@Tag("slow")`** (it cannot extend it), and a
+  spec that only delegates to `registerInfrastructureProperties` never mentions `org.testcontainers`: `checkSlowTags`
+  missed `AdminApiIntegrationTest.groovy`, so the Docker-less `verify` was red on a clean `main` (2026-12). Tag such
+  specs with `spock.lang.Tag("slow")`; `checkSlowTags` now also flags the delegation and any untagged `@SpringBootTest`.

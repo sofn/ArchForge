@@ -44,3 +44,4 @@ test additions.
 | 0011 | [sa-token instead of Spring Security + JWT](0011-sa-token-not-spring-security-jwt.md) | accepted |
 | 0012 | [Four sibling repositories, not a monorepo](0012-sibling-repositories.md) | accepted |
 | 0013 | [Spring Data JPA + static metamodel instead of MyBatis](0013-jpa-static-metamodel.md) | accepted |
+| 0014 | [Coverage floors apply to the full test suite only](0014-coverage-floors-full-suite-only.md) | accepted |
