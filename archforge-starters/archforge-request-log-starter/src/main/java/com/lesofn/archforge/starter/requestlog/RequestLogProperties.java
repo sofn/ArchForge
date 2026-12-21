@@ -27,6 +27,9 @@ public class RequestLogProperties {
     /** 单条日志最大长度；超过则降级为摘要行（不打印参数与响应体）。 */
     private int maxPayloadLength = 2048;
 
+    /** 请求/响应体内存镜像捕获上限（字节），防止大请求或大文件下载耗尽堆内存。 */
+    private int maxCaptureBytes = 64 * 1024;
+
     /**
      * 需要脱敏的字段名片段：字段名（忽略大小写、下划线与连字符）包含任一片段即命中，值替换为 ***。
      * 片段匹配（而非整词）是刻意的：例如登录响应里的 accessToken、refreshToken 靠片段 token 覆盖。

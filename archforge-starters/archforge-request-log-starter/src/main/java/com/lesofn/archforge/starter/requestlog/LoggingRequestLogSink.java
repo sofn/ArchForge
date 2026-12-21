@@ -25,13 +25,13 @@ public class LoggingRequestLogSink implements Consumer<RequestLogRecord> {
             if (recordString.length() > maxPayloadLength) {
                 log.info(
                         "Output too long, ignoring detailed log output. RequestId: {}, API: {}, Method: {}, Status: {}, UseTime: {}ms",
-                        record.getRequestId(),
-                        record.getApi(),
-                        record.getMethod(),
+                        RequestLogRecord.sanitizeField(record.getRequestId()),
+                        RequestLogRecord.sanitizeField(record.getApi()),
+                        RequestLogRecord.sanitizeField(record.getMethod()),
                         record.getResponseStatus(),
                         record.getUseTime());
             } else {
-                log.info(recordString);
+                log.info("{}", recordString);
             }
         } finally {
             MDC.remove("CUSTOM_LOG");

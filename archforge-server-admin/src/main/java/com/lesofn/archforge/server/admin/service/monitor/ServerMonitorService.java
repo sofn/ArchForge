@@ -1,5 +1,7 @@
 package com.lesofn.archforge.server.admin.service.monitor;
 
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.RuntimeMXBean;
@@ -11,8 +13,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.StructuredTaskScope;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import oshi.SystemInfo;
@@ -49,11 +53,14 @@ public class ServerMonitorService {
             GlobalMemory memory = hal.getMemory();
 
             try (StructuredTaskScope<Object, Void> scope = StructuredTaskScope.open()) {
-                StructuredTaskScope.Subtask<Map<String, Object>> cpuTask = scope.fork(() -> getCpuInfo(processor));
-                StructuredTaskScope.Subtask<Map<String, Object>> memTask = scope.fork(() -> getMemoryInfo(memory));
-                StructuredTaskScope.Subtask<Map<String, Object>> jvmTask = scope.fork(() -> getJvmInfo());
-                StructuredTaskScope.Subtask<Map<String, Object>> osTask = scope.fork(() -> getOsInfo(os));
-                StructuredTaskScope.Subtask<List<Map<String, Object>>> diskTask = scope.fork(() -> getDiskInfo(os));
+                StructuredTaskScope.Subtask<Map<String, Object>> cpuTask = scope.fork(
+                        withContext(() -> getCpuInfo(processor)));
+                StructuredTaskScope.Subtask<Map<String, Object>> memTask = scope.fork(
+                        withContext(() -> getMemoryInfo(memory)));
+                StructuredTaskScope.Subtask<Map<String, Object>> jvmTask = scope.fork(withContext(this::getJvmInfo));
+                StructuredTaskScope.Subtask<Map<String, Object>> osTask = scope.fork(withContext(() -> getOsInfo(os)));
+                StructuredTaskScope.Subtask<List<Map<String, Object>>> diskTask = scope.fork(
+                        withContext(() -> getDiskInfo(os)));
                 scope.join();
 
                 result.put("cpu", cpuTask.get());
@@ -187,6 +194,28 @@ public class ServerMonitorService {
             disks.add(disk);
         }
         return disks;
+    }
+
+    private <T> Callable<T> withContext(Callable<T> task) {
+        Map<String, String> capturedMdc = MDC.getCopyOfContextMap();
+        Context capturedOtel = Context.current();
+        return () -> {
+            Map<String, String> previousMdc = MDC.getCopyOfContextMap();
+            if (capturedMdc != null) {
+                MDC.setContextMap(capturedMdc);
+            } else {
+                MDC.clear();
+            }
+            try (Scope ignored = capturedOtel.makeCurrent()) {
+                return task.call();
+            } finally {
+                if (previousMdc != null) {
+                    MDC.setContextMap(previousMdc);
+                } else {
+                    MDC.clear();
+                }
+            }
+        };
     }
 
     private String formatBytes(long bytes) {

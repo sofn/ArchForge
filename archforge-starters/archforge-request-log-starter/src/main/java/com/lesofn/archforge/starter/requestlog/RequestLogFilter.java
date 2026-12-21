@@ -89,14 +89,16 @@ public class RequestLogFilter extends OncePerRequestFilter {
             return;
         }
 
-        HttpServletRequest requestToUse = wrapRequest(request);
-        HttpServletResponse responseToUse = properties.isIncludeResponsePayload()
-                ? new RequestLogResponseWrapper(response)
-                : response;
         if (request.getDispatcherType() == DispatcherType.ERROR && request.getAttribute(RECORDED_ATTRIBUTE) != null) {
             filterChain.doFilter(request, response);
             return;
         }
+
+        int maxCaptureBytes = Math.max(1024, properties.getMaxCaptureBytes());
+        HttpServletRequest requestToUse = wrapRequest(request, maxCaptureBytes);
+        HttpServletResponse responseToUse = properties.isIncludeResponsePayload()
+                ? new RequestLogResponseWrapper(response, maxCaptureBytes)
+                : response;
         long startTime = System.currentTimeMillis();
         boolean completed = false;
         try {
@@ -130,13 +132,27 @@ public class RequestLogFilter extends OncePerRequestFilter {
         Object errorUri = original.getAttribute(ERROR_URI_ATTRIBUTE);
         record.setApi(errorUri instanceof String uri ? uri : path);
 
-        if (request instanceof RequestLogRequestWrapper wrapper && wrapper.getBody().length > 0) {
-            record.setPayload(maskPayload(sanitize(new String(wrapper.getBody(), StandardCharsets.UTF_8))));
+        if (request instanceof RequestLogRequestWrapper wrapper) {
+            if (wrapper.isOverflowed()) {
+                long contentLength = request.getContentLengthLong();
+                record.setPayload(contentLength > 0
+                        ? "[" + contentLength + " chars omitted]"
+                        : "[>" + wrapper.getMaxCaptureBytes() + " bytes omitted]");
+            } else {
+                byte[] bodyBytes = wrapper.getBody();
+                if (bodyBytes.length > 0) {
+                    record.setPayload(maskPayload(sanitize(new String(bodyBytes, StandardCharsets.UTF_8))));
+                }
+            }
         }
         if (response instanceof RequestLogResponseWrapper wrapper) {
             // 非 JSON 响应不打印 body（与旧行为一致）
-            if (Strings.CS.contains(response.getContentType(), "application/json")) {
-                record.setResponse(maskPayload(sanitize(new String(wrapper.toByteArray(), StandardCharsets.UTF_8))));
+            if (Strings.CI.contains(response.getContentType(), "application/json")) {
+                if (wrapper.isOverflowed()) {
+                    record.setResponse("[>" + wrapper.getMaxCaptureBytes() + " bytes omitted]");
+                } else {
+                    record.setResponse(maskPayload(sanitize(new String(wrapper.toByteArray(), StandardCharsets.UTF_8))));
+                }
             } else {
                 record.setResponse("");
                 record.setWriteBody(false);
@@ -166,7 +182,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
         return false;
     }
 
-    private HttpServletRequest wrapRequest(HttpServletRequest request) throws IOException {
+    private HttpServletRequest wrapRequest(HttpServletRequest request, int maxCaptureBytes) throws IOException {
         if (!properties.isIncludeRequestPayload() || request instanceof RequestLogRequestWrapper) {
             return request;
         }
@@ -177,7 +193,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
         String lower = contentType.toLowerCase(Locale.ROOT);
         boolean textual = lower.startsWith("application/json") || lower.startsWith("text/") ||
                 lower.startsWith("application/x-www-form-urlencoded") || lower.contains("xml");
-        return textual ? new RequestLogRequestWrapper(request) : request;
+        return textual ? new RequestLogRequestWrapper(request, maxCaptureBytes) : request;
     }
 
     private Map<String, String[]> maskParameters(Map<String, String[]> parameters) {

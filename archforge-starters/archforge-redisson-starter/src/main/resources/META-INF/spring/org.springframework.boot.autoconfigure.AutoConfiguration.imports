@@ -1,1 +1,2 @@
 com.lesofn.archforge.starter.redisson.RedissonAutoConfiguration
+com.lesofn.archforge.starter.redisson.SafeRedisTemplateAutoConfiguration

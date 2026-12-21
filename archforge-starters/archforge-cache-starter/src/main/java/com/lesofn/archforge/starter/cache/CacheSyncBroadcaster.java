@@ -6,6 +6,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.listener.MessageListener;
+import org.redisson.client.codec.Codec;
+import org.redisson.codec.TypedJsonJackson3Codec;
 import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 
@@ -21,6 +23,8 @@ import org.springframework.cache.caffeine.CaffeineCacheManager;
 public class CacheSyncBroadcaster {
 
     private static final String TOPIC = "arch:cache:l1-invalidation";
+    /** Explicit non-polymorphic JSON codec pinned to {@link CacheInvalidationMessage} (no Kryo/JavaSerializer). */
+    static final Codec TOPIC_CODEC = new TypedJsonJackson3Codec(CacheInvalidationMessage.class);
 
     private final RedissonClient redissonClient;
     private final CaffeineCacheManager caffeineCacheManager;
@@ -33,7 +37,7 @@ public class CacheSyncBroadcaster {
 
     @PostConstruct
     public void subscribe() {
-        RTopic topic = redissonClient.getTopic(TOPIC);
+        RTopic topic = redissonClient.getTopic(TOPIC, TOPIC_CODEC);
         topic.addListener(CacheInvalidationMessage.class, (MessageListener<CacheInvalidationMessage>) (channel, msg) -> {
             if (msg == null || instanceId.equals(msg.getOrigin())) {
                 return;
@@ -55,7 +59,7 @@ public class CacheSyncBroadcaster {
 
     private void publish(CacheInvalidationMessage msg) {
         try {
-            redissonClient.getTopic(TOPIC).publish(msg);
+            redissonClient.getTopic(TOPIC, TOPIC_CODEC).publish(msg);
         } catch (Exception e) {
             log.warn("[arch-cache] Failed to broadcast L1 invalidation for cache '{}': {}",
                     msg.getCacheName(), e.getMessage());

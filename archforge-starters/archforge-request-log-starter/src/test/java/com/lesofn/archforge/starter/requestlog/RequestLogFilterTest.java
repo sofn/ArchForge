@@ -346,4 +346,71 @@ class RequestLogFilterTest {
 
         assertNull(captured.get(0).getPayload());
     }
+
+    /** H1: WebUtils.getNativeResponse must unwrap RequestLogResponseWrapper without StackOverflowError. */
+    @Test
+    void responseWrapperUnwrapsToUnderlyingNativeResponse() {
+        MockHttpServletResponse inner = new MockHttpServletResponse();
+        RequestLogResponseWrapper wrapper = new RequestLogResponseWrapper(inner);
+
+        MockHttpServletResponse unwrapped = org.springframework.web.util.WebUtils.getNativeResponse(
+                wrapper, MockHttpServletResponse.class);
+        assertEquals(inner, unwrapped);
+    }
+
+    /** H2: Oversized request body stays bounded in heap while downstream reads the complete stream. */
+    @Test
+    void oversizedRequestRemainsBoundedAndReadableDownstream() throws Exception {
+        properties.setMaxCaptureBytes(2048);
+        String body = "{\"data\":\"" + "z".repeat(10_000) + "\"}";
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/upload-text");
+        request.setContentType("text/plain");
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        String[] downstream = new String[1];
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> downstream[0] = new String(req.getInputStream()
+                .readAllBytes(), StandardCharsets.UTF_8));
+
+        assertEquals(body, downstream[0]);
+        String payload = java.util.Objects.requireNonNull(captured.get(0).getPayload());
+        assertTrue(payload.contains("omitted"), payload);
+        assertFalse(payload.contains("zzzz"));
+    }
+
+    /** H2: TeePrintWriter captures char[] writes and response wrapper skips buffering binary streams. */
+    @Test
+    void responseWrapperCapturesCharArrayWritesAndSkipsBinaryBuffering() throws Exception {
+        MockHttpServletResponse jsonRes = new MockHttpServletResponse();
+        filter.doFilter(new MockHttpServletRequest("GET", "/char-array"), jsonRes, (req, res) -> {
+            res.setContentType("application/json");
+            char[] chars = "{\"ok\":true}".toCharArray();
+            res.getWriter().write(chars, 0, chars.length);
+        });
+        assertEquals("{\"ok\":true}", captured.get(0).getResponse());
+
+        MockHttpServletResponse binRes = new MockHttpServletResponse();
+        RequestLogResponseWrapper wrapper = new RequestLogResponseWrapper(binRes, 2048);
+        wrapper.setContentType("application/octet-stream");
+        wrapper.getOutputStream().write(new byte[8192]);
+        assertEquals(0, wrapper.toByteArray().length);
+        assertEquals(8192, binRes.getContentAsByteArray().length);
+    }
+
+    /** H5: CR/LF/TAB in query parameters and User-Agent must not inject forged lines or columns. */
+    @Test
+    void queryParamsAndHeadersAreSanitizedAgainstLogInjection() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/search");
+        request.setParameter("q\tcol", "hello\r\nFAKE_LOG\tcolumn");
+        request.addHeader("User-Agent", "UA\twith\r\ninjection");
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+        });
+
+        String line = captured.get(0).toString();
+        assertFalse(line.contains("\n"), line);
+        assertFalse(line.contains("\r"), line);
+        // RequestLogRecord has 13 fixed tab-separated fields -> exactly 12 tabs
+        long tabCount = line.chars().filter(c -> c == '\t').count();
+        assertEquals(12, tabCount, "Unexpected TSV columns in: " + line);
+    }
 }

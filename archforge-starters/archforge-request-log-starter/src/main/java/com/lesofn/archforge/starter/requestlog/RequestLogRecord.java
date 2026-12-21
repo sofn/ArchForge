@@ -137,11 +137,11 @@ public class RequestLogRecord {
     @Override
     public String toString() {
         StringBuilder buf = new StringBuilder();
-        buf.append(this.requestId);
+        buf.append(sanitizeField(this.requestId));
         buf.append(SPLIT);
-        buf.append(api);
+        buf.append(sanitizeField(api));
         buf.append(SPLIT);
-        buf.append(this.method);
+        buf.append(sanitizeField(this.method));
         buf.append(SPLIT);
         buf.append(this.getParameterString());
         buf.append(SPLIT);
@@ -154,17 +154,17 @@ public class RequestLogRecord {
         }
         buf.append(this.useTime);
         buf.append(SPLIT);
-        buf.append(StringUtils.isBlank(source) ? "unknow" : source);
+        buf.append(StringUtils.isBlank(source) ? "unknow" : sanitizeField(source));
         buf.append(SPLIT);
         buf.append(uid);
         buf.append(SPLIT);
-        buf.append(this.ip);
+        buf.append(sanitizeField(this.ip));
         buf.append(SPLIT);
-        buf.append(this.clientVersion != null ? this.clientVersion : "unknow");
+        buf.append(this.clientVersion != null ? sanitizeField(this.clientVersion) : "unknow");
         buf.append(SPLIT);
-        buf.append(this.userAgent);
+        buf.append(sanitizeField(this.userAgent));
         buf.append(SPLIT);
-        buf.append(this.writeBody ? this.response : "");
+        buf.append(this.writeBody ? sanitizeField(this.response) : "");
         return buf.toString();
     }
 
@@ -172,9 +172,9 @@ public class RequestLogRecord {
         if (this.parameterString == null) {
             StringBuilder paramBuf = new StringBuilder();
             for (Map.Entry<String, String[]> e : this.parameters.entrySet()) {
-                String key = e.getKey();
+                String key = sanitizeField(e.getKey());
                 for (String value : e.getValue()) {
-                    paramBuf.append(key).append("=").append(value).append("&");
+                    paramBuf.append(key).append("=").append(sanitizeField(value)).append("&");
                 }
             }
             if (!paramBuf.isEmpty() && paramBuf.charAt(paramBuf.length() - 1) == '&') {
@@ -184,10 +184,31 @@ public class RequestLogRecord {
                 if (!paramBuf.isEmpty()) {
                     paramBuf.append("&");
                 }
-                paramBuf.append("body=").append(this.payload);
+                paramBuf.append("body=").append(sanitizeField(this.payload));
             }
             this.parameterString = paramBuf.toString();
         }
         return parameterString;
+    }
+
+    /** Neutralizes CR, LF, TAB, and C0/DEL control characters to prevent TSV column and multiline log injection. */
+    static @Nullable String sanitizeField(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        StringBuilder out = null;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < 0x20 || c == 0x7f) {
+                if (out == null) {
+                    out = new StringBuilder(value.length());
+                    out.append(value, 0, i);
+                }
+                out.append(' ');
+            } else if (out != null) {
+                out.append(c);
+            }
+        }
+        return out != null ? out.toString() : value;
     }
 }

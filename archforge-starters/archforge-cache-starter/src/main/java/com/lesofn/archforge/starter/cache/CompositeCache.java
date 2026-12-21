@@ -96,25 +96,38 @@ public class CompositeCache implements Cache {
             }
         }
         if (l2Cache != null) {
-            T value = l2Cache.get(key, valueLoader);
-            if (value != null && l1Cache != null) {
-                l1Cache.put(key, value);
+            ValueWrapper l2Wrapper = l2Cache.get(key);
+            if (l2Wrapper != null) {
+                @SuppressWarnings("unchecked")
+                T value = (T) l2Wrapper.get();
+                if (l1Cache != null) {
+                    l1Cache.put(key, value);
+                }
+                return value;
             }
-            return value;
         }
+        T loaded;
         try {
-            return valueLoader.call();
+            loaded = valueLoader.call();
         } catch (Exception e) {
             throw new ValueRetrievalException(key, valueLoader, e);
         }
+        put(key, loaded);
+        return loaded;
     }
 
     @Override
     public void put(Object key, @Nullable Object value) {
         // Write the shared L2 first, then the local L1, so a concurrent reader on this
         // instance never promotes a value newer than what L2 holds.
+        // L2 (RedisCache) disables caching null values: evict stale L2 entry on null instead
+        // of triggering IllegalArgumentException, while L1 still caches the null sentinel.
         if (l2Cache != null) {
-            l2Cache.put(key, value);
+            if (value != null) {
+                l2Cache.put(key, value);
+            } else {
+                l2Cache.evict(key);
+            }
         }
         if (l1Cache != null) {
             l1Cache.put(key, value);

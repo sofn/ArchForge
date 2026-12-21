@@ -14,13 +14,13 @@ import org.springframework.data.redis.cache.RedisCacheManager;
  */
 public class CompositeCacheManager implements CacheManager {
 
-    private final CaffeineCacheManager caffeineCacheManager;
-    private final RedisCacheManager redisCacheManager;
-    private final CacheSyncBroadcaster broadcaster;
+    private final @Nullable CaffeineCacheManager caffeineCacheManager;
+    private final @Nullable RedisCacheManager redisCacheManager;
+    private final @Nullable CacheSyncBroadcaster broadcaster;
 
-    public CompositeCacheManager(CaffeineCacheManager caffeineCacheManager,
-            RedisCacheManager redisCacheManager,
-            CacheSyncBroadcaster broadcaster) {
+    public CompositeCacheManager(@Nullable CaffeineCacheManager caffeineCacheManager,
+            @Nullable RedisCacheManager redisCacheManager,
+            @Nullable CacheSyncBroadcaster broadcaster) {
         this.caffeineCacheManager = caffeineCacheManager;
         this.redisCacheManager = redisCacheManager;
         this.broadcaster = broadcaster;

@@ -17,7 +17,11 @@ import java.util.concurrent.TimeUnit;
 @Documented
 public @interface DistributedLock {
 
-    /** Lock key; supports SpEL (e.g. {@code "order:#{id}"}). */
+    /**
+     * Lock key; supports static names (e.g. {@code "sync:job"}), SpEL templates
+     * (e.g. {@code "order:#{#id}"} or {@code "order:#{id}"}), or SpEL expressions
+     * (e.g. {@code "'order:' + #id"}).
+     */
     String name();
 
     /** Lock type. */

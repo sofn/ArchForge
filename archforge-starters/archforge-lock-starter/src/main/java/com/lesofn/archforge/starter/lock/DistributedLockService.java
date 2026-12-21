@@ -28,6 +28,9 @@ public class DistributedLockService {
 
     public <T> T executeWithLock(String lockName, LockType lockType, long waitTime, long leaseTime,
             TimeUnit timeUnit, Supplier<T> supplier) {
+        if (lockName == null || lockName.isBlank()) {
+            throw new DistributedLockException("Distributed lock name must not be blank");
+        }
         String key = LOCK_KEY_PREFIX + lockName;
         RLock lock = lockType.getLock(redissonClient, key);
         boolean acquired = false;
@@ -46,9 +49,15 @@ public class DistributedLockService {
             Thread.currentThread().interrupt();
             throw new DistributedLockException("Lock acquisition interrupted for [" + key + "]", e);
         } finally {
-            if (acquired && lock.isHeldByCurrentThread()) {
-                lock.unlock();
-                log.debug("Released distributed lock [{}]", key);
+            if (acquired) {
+                try {
+                    if (lock.isHeldByCurrentThread()) {
+                        lock.unlock();
+                        log.debug("Released distributed lock [{}]", key);
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("Failed to release distributed lock [{}] (lease may have expired): {}", key, e.getMessage());
+                }
             }
         }
     }
