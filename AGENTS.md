@@ -166,8 +166,8 @@ Requires **Java 25** (`JAVA_HOME` must point to a JDK 25). Dev mode needs the de
 ## Code Style
 
 - Spotless (Eclipse formatter, 4-space indent) — enforced on build.
-- **No `var`** — always write the type. **No `cn.hutool`** — use the JDK, Apache Commons, Guava or Spring.
-- **No field injection** — constructor injection via `@RequiredArgsConstructor`.
+- **No `var`** — always write the type (Checkstyle). **No `cn.hutool`** — use the JDK, Apache Commons, Guava or Spring (Gradle fails the resolution).
+- **No field injection** — constructor injection via `@RequiredArgsConstructor` (ARCH-016).
 - Every package has a `package-info.java` with JSpecify `@NullMarked`; mark nullable parameters and returns `@Nullable`.
 - Lombok for boilerplate (`@Data`, `@Getter`, `@Builder`, `@RequiredArgsConstructor`, `@Slf4j`).
 - The full standard, section by section: skill `archforge-project-standard`.

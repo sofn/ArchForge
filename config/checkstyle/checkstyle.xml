@@ -42,6 +42,14 @@
         </module>
         <module name="IllegalImport"/>
 
+        <!-- ================= Project bans ================= -->
+        <!-- "No var — always write the type" (AGENTS.md → Code Style, ADR-0015). Matches local variables,
+             try-with-resources, enhanced for and lambda parameters. -->
+        <module name="MatchXpath">
+            <property name="query" value="//TYPE/IDENT[@text='var']"/>
+            <message key="matchxpath.match" value="Do not use ''var'' — write the explicit type."/>
+        </module>
+
         <!-- ================= Naming ================= -->
         <module name="ClassTypeParameterName">
             <property name="format" value="^[A-Z][A-Z0-9]*$"/>

@@ -370,6 +370,12 @@ subprojects {
                             "Pulled in: ${requested.group}:${requested.name}:${requested.version}"
                     )
                 }
+                if (requested.group == "cn.hutool") {
+                    throw GradleException(
+                        "hutool is forbidden in ArchForge (AGENTS.md → Code Style). Use the JDK, Apache Commons, " +
+                            "Guava or Spring. Pulled in: ${requested.group}:${requested.name}:${requested.version}"
+                    )
+                }
             }
         }
         

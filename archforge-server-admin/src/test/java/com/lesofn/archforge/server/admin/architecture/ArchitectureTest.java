@@ -2,6 +2,7 @@ package com.lesofn.archforge.server.admin.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -327,6 +328,19 @@ class ArchitectureTest {
                         .byAnyPackage("..meta.table..", "..archforge.server.admin..")
                         .because("ARCH-014: meta-designer is design-time only — reached inside meta.table" +
                                 " or from the server-admin design shell"))
+                .check(classes);
+    }
+
+    /**
+     * ARCH-016 (ADR-0015): constructor injection only. An {@code @Autowired} field hides a dependency from the
+     * constructor, from tests, and from NullAway.
+     */
+    @Test
+    void noFieldInjection() {
+        noFields()
+                .should()
+                .beAnnotatedWith(org.springframework.beans.factory.annotation.Autowired.class)
+                .because("ARCH-016: inject through the constructor (@RequiredArgsConstructor), never an @Autowired field")
                 .check(classes);
     }
 }

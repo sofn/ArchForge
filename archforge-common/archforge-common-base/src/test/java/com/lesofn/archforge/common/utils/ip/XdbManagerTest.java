@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -150,7 +151,7 @@ class XdbManagerTest {
     void downloadFailureReturnsNullAndKeepsTmpClean() throws Exception {
         XdbManager.configure(url("/missing.xdb"), null, tempDir.toString(), true);
         assertNull(XdbManager.ensureXdb(false));
-        try (var listing = Files.list(tempDir)) {
+        try (Stream<Path> listing = Files.list(tempDir)) {
             assertEquals(0, listing.filter(p -> {
                 java.nio.file.Path fn = p.getFileName();
                 return fn != null && fn.toString().endsWith(".tmp");
