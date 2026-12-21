@@ -3,17 +3,41 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JAR="${ROOT}/archforge-cli/build/libs/archforge-cli.jar"
+JAVA_BIN=""
 
-check_jdk() {
-  # ArchForge needs JDK 25+; give a readable error instead of UnsupportedClassVersionError.
-  local version major
-  version="$(java -version 2>&1 | head -n1)"
-  major="$(echo "${version}" | sed -E 's/.*version "([0-9]+).*/\1/')"
-  if ! [[ "${major}" =~ ^[0-9]+$ ]] || (( major < 25 )); then
-    echo "ERROR: ArchForge requires JDK 25+ (found: ${version:-none})." >&2
-    echo "       Fix JAVA_HOME or PATH — e.g. Azul Zulu 25." >&2
-    exit 1
+java_major() {
+  "$1" -version 2>&1 | head -n1 | sed -nE 's/.*version "([0-9]+).*/\1/p'
+}
+
+# ArchForge needs JDK 25+. Look at JAVA_HOME, then PATH, then (macOS) the JDK 25 that java_home knows about: a
+# machine whose default java is older often has a 25 installed next to it.
+resolve_java() {
+  local candidate major
+  local -a candidates=()
+  if [[ -n "${JAVA_HOME:-}" ]]; then
+    candidates+=("${JAVA_HOME}/bin/java")
   fi
+  if command -v java >/dev/null 2>&1; then
+    candidates+=("$(command -v java)")
+  fi
+  if [[ -x /usr/libexec/java_home ]]; then
+    candidate="$(/usr/libexec/java_home -v 25 2>/dev/null || true)"
+    if [[ -n "${candidate}" ]]; then
+      candidates+=("${candidate}/bin/java")
+    fi
+  fi
+  # ${arr[@]+…}: an empty array is "unbound" under `set -u` in bash 3.2 (macOS)
+  for candidate in ${candidates[@]+"${candidates[@]}"}; do
+    [[ -x "${candidate}" ]] || continue
+    major="$(java_major "${candidate}" || true)"
+    if [[ "${major}" =~ ^[0-9]+$ ]] && (( major >= 25 )); then
+      JAVA_BIN="${candidate}"
+      return 0
+    fi
+  done
+  echo "ERROR: ArchForge requires JDK 25+ — none found via JAVA_HOME, PATH or /usr/libexec/java_home." >&2
+  echo "       Install one (e.g. Azul Zulu 25) or point JAVA_HOME at it." >&2
+  exit 1
 }
 
 needs_rebuild() {
@@ -30,11 +54,12 @@ needs_rebuild() {
     -newer "${JAR}" -print -quit 2>/dev/null | grep -q .
 }
 
-check_jdk
+resolve_java
 
 if needs_rebuild; then
-  echo "archforge-cli sources changed — rebuilding jar..."
-  (cd "${ROOT}" && ./gradlew :archforge-cli:shadowJar -x test)
+  # stderr only: under `archforge mcp` stdout is the JSON-RPC channel
+  echo "archforge-cli sources changed — rebuilding jar..." >&2
+  (cd "${ROOT}" && ./gradlew :archforge-cli:shadowJar -x test) >&2
 fi
 
-exec java --enable-preview -jar "${JAR}" "$@"
+exec "${JAVA_BIN}" --enable-preview -jar "${JAR}" "$@"
