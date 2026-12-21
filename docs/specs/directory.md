@@ -16,6 +16,7 @@ ArchForge/
 │   └── archforge-meta-designer/
 ├── archforge-module-cms/
 ├── archforge-module-task/
+├── archforge-codegen-golden/   # generator output, committed and gated (ADR-0017) — not assembled anywhere
 ├── archforge-infrastructure/
 ├── archforge-server-admin/
 ├── archforge-server-web/

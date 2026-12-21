@@ -28,6 +28,7 @@ repos:
       - archforge-builtin/archforge-admin-user
       - archforge-module-cms
       - archforge-module-task
+      - archforge-codegen-golden
       - archforge-builtin/archforge-meta-runtime
       - archforge-builtin/archforge-meta-designer
       - archforge-infrastructure

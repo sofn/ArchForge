@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../../../../spec/schemas/meta/table.schema.json
+---
+tableCode: "golden_item"
+tableName: "Golden item"
+description: "Exercises the code generator: one column per Java type the templates branch on."
+tablePrefix: "meta_"
+status: 1
+schemaVersion: 1
+columns:
+- {columnCode: "name", columnName: "Name", dataType: "STRING", length: 64, nullable: false, unique: true, required: true, searchable: true, listVisible: true, sort: 1}
+- {columnCode: "summary", columnName: "Summary", dataType: "TEXT", nullable: true, required: false, searchable: true, listVisible: false, sort: 2}
+- {columnCode: "quantity", columnName: "Quantity", dataType: "INTEGER", nullable: false, required: true, searchable: true, listVisible: true, sort: 3}
+- {columnCode: "price", columnName: "Price", dataType: "DECIMAL", precision: 10, scale: 2, nullable: true, required: false, searchable: false, listVisible: true, sort: 4}
+- {columnCode: "active", columnName: "Active", dataType: "BOOLEAN", nullable: true, required: false, searchable: true, listVisible: true, sort: 5}
+- {columnCode: "due_date", columnName: "Due date", dataType: "DATE", nullable: true, required: false, searchable: true, listVisible: true, sort: 6}
+- {columnCode: "happened_at", columnName: "Happened at", dataType: "DATETIME", nullable: true, required: false, searchable: false, listVisible: true, sort: 7}
+- columnCode: "state"
+  columnName: "State"
+  dataType: "ENUM"
+  nullable: false
+  required: true
+  searchable: true
+  listVisible: true
+  sort: 8
+  dictCode: "golden_state"
+  options:
+  - {label: "Open", value: "OPEN"}
+  - {label: "Closed", value: "CLOSED"}
+- {columnCode: "payload", columnName: "Payload", dataType: "JSON", nullable: true, required: false, searchable: false, listVisible: false, sort: 9}
+- {columnCode: "external_id", columnName: "External id", dataType: "UUID", nullable: true, required: false, searchable: true, listVisible: true, sort: 10}
+- {columnCode: "seen_at", columnName: "Seen at", dataType: "TIMESTAMPTZ", nullable: true, required: false, searchable: false, listVisible: true, sort: 11}
+- {columnCode: "labels", columnName: "Labels", dataType: "ARRAY", arrayElementType: "STRING", nullable: true, required: false, searchable: false, listVisible: true, sort: 12}

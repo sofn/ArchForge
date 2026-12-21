@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -111,7 +112,10 @@ public class ${entityName}Service {
         return response;
     }
 
-    private static String escapeLike(String value) {
+    private static String escapeLike(@Nullable String value) {
+        if (value == null) {
+            return "";
+        }
         return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

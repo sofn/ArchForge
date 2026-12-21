@@ -39,6 +39,7 @@ module gets a row here; `scripts/check-error-codes.py` fails on a missing row, a
 
 | Enum | projectCode | moduleCode | Typical codes |
 |------|------------:|-----------:|---------------|
+| `GoldenItemProjectModule` | 1 | 99 | generator golden module — never assembled |
 
 ## How to add a code
 
