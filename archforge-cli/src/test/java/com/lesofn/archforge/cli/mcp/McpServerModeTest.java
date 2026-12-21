@@ -1,26 +1,56 @@
 package com.lesofn.archforge.cli.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.lesofn.archforge.cli.proc.ProcessRunner;
 import com.lesofn.archforge.common.utils.jackson.JsonUtil;
+import java.util.ArrayList;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 class McpServerModeTest {
 
-    @Test
-    void toolsListContainsSevenPhaseOneToolsWithInputSchema() {
-        String json = McpServerMode.toolsListResponse();
-        JsonNode root = JsonUtil.getObjectMapper().readTree(json);
-        JsonNode tools = root.path("result").path("tools");
-        assertEquals(7, tools.size());
-        for (int i = 0; i < McpServerMode.TOOLS.size(); i++) {
-            assertEquals(McpServerMode.TOOLS.get(i), tools.get(i).path("name").asString());
-            assertEquals("object", tools.get(i).path("inputSchema").path("type").asString());
+    private final List<List<String>> invocations = new ArrayList<>();
+
+    private McpServerMode.CliInvoker answering(int exitCode, String output) {
+        return args -> {
+            invocations.add(args);
+            return new ProcessRunner.RunResult(exitCode, output);
+        };
+    }
+
+    private static JsonNode parse(@Nullable String json) {
+        if (json == null) {
+            throw new AssertionError("the server did not answer");
         }
+        return JsonUtil.getObjectMapper().readTree(json);
+    }
+
+    @Test
+    void everyToolHasADescriptionAnAgentCanChooseByAndAnObjectSchema() {
+        JsonNode tools = parse(McpServerMode.toolsListResponse()).path("result").path("tools");
+        assertEquals(McpServerMode.TOOLS.size(), tools.size());
+        for (JsonNode tool : tools) {
+            String name = tool.path("name").asString();
+            assertNotEquals(name, tool.path("description").asString(), name + " is described by its own name");
+            assertTrue(tool.path("description").asString().length() >= 30, name + " needs a real description");
+            assertEquals("object", tool.path("inputSchema").path("type").asString());
+        }
+    }
+
+    @Test
+    void nothingThatChangesTheEnvironmentIsExposed() {
+        List<String> names = McpServerMode.TOOLS.stream().map(McpServerMode.Tool::name).toList();
+        for (String mutating : List.of("up", "down", "db_backup", "db_recovery", "db_restore", "skill_install")) {
+            assertFalse(names.contains(mutating), mutating + " must stay a human-run CLI command");
+        }
+        assertTrue(names.containsAll(List.of("project_info", "skill_list", "doctor", "status", "verify", "meta_check")));
     }
 
     @Test
@@ -31,26 +61,58 @@ class McpServerModeTest {
     }
 
     @Test
-    void echoesRequestIdForInitializeToolsListAndErrors() {
-        String init = McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":42,\"method\":\"initialize\"}");
-        assertNotNull(init);
-        JsonNode initNode = JsonUtil.getObjectMapper().readTree(init);
-        assertEquals(42, initNode.path("id").asInt());
-        assertEquals("2024-11-05", initNode.path("result").path("protocolVersion").asString());
+    void echoesRequestIdForInitializeAndToolsList() {
+        JsonNode init = parse(McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":42,\"method\":\"initialize\"}"));
+        assertEquals(42, init.path("id").asInt());
+        assertEquals("2024-11-05", init.path("result").path("protocolVersion").asString());
 
-        String list = McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":\"req-2\",\"method\":\"tools/list\"}");
-        assertNotNull(list);
-        JsonNode listNode = JsonUtil.getObjectMapper().readTree(list);
-        assertEquals("req-2", listNode.path("id").asString());
-        assertEquals(7, listNode.path("result").path("tools").size());
+        JsonNode list = parse(McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":\"req-2\",\"method\":\"tools/list\"}"));
+        assertEquals("req-2", list.path("id").asString());
+        assertEquals(McpServerMode.TOOLS.size(), list.path("result").path("tools").size());
+    }
 
-        // Parameters mentioning "initialize" must not misroute a tools/call request
-        String unimpl = McpServerMode.handleLine(
-                "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"initialize\"}}");
-        assertNotNull(unimpl);
-        JsonNode errNode = JsonUtil.getObjectMapper().readTree(unimpl);
-        assertEquals(9, errNode.path("id").asInt());
-        assertEquals(-32601, errNode.path("error").path("code").asInt());
-        assertTrue(errNode.path("error").path("message").asString().contains("tools/call"));
+    @Test
+    void toolsCallRunsTheMappedCliCommandAndReturnsItsOutput() {
+        String response = McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\"," +
+                        "\"params\":{\"name\":\"verify\",\"arguments\":{\"dockerLess\":true}}}",
+                answering(0, "{\"result\":\"PASS\"}"));
+
+        assertEquals(List.of(List.of("verify", "--json", "--docker-less")), invocations);
+        JsonNode result = parse(response).path("result");
+        assertFalse(result.path("isError").asBoolean());
+        assertEquals("text", result.path("content").get(0).path("type").asString());
+        assertEquals("{\"result\":\"PASS\"}", result.path("content").get(0).path("text").asString());
+    }
+
+    @Test
+    void aFailingCommandIsAToolErrorNotAProtocolError() {
+        String response = McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"verify\"}}",
+                answering(1, "{\"result\":\"FAIL\"}"));
+
+        assertEquals(List.of(List.of("verify", "--json")), invocations);
+        JsonNode node = parse(response);
+        assertTrue(node.path("error").isMissingNode());
+        assertTrue(node.path("result").path("isError").asBoolean());
+    }
+
+    @Test
+    void anUnknownToolIsAnInvalidParamsErrorAndRunsNothing() {
+        // the tool name is user input: "initialize" as a name must not be routed anywhere
+        String response = McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"initialize\"}}",
+                answering(0, "unused"));
+
+        assertEquals(List.of(), invocations);
+        JsonNode node = parse(response);
+        assertEquals(9, node.path("id").asInt());
+        assertEquals(-32602, node.path("error").path("code").asInt());
+    }
+
+    @Test
+    void unknownMethodsStayMethodNotFound() {
+        JsonNode node = parse(McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/list\"}"));
+        assertEquals(-32601, node.path("error").path("code").asInt());
     }
 }

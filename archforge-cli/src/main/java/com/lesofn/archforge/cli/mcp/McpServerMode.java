@@ -1,9 +1,16 @@
 package com.lesofn.archforge.cli.mcp;
 
+import com.lesofn.archforge.cli.config.ProjectPaths;
+import com.lesofn.archforge.cli.proc.ProcessRunner;
 import com.lesofn.archforge.common.utils.jackson.JsonUtil;
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,12 +21,50 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.IntNode;
 
 /**
- * Minimal stdio JSON-RPC 2.0 MCP server exposing Phase 1 tools.
+ * Stdio JSON-RPC 2.0 MCP server. It exposes the read-only and verification commands of the CLI as tools; commands
+ * that change the environment (up, down, db restore, …) stay human-run.
+ *
+ * <p>
+ * A tool call runs the CLI as a child process and captures its output: the commands print straight to stdout, which
+ * in this mode is the protocol channel.
  */
 public final class McpServerMode {
 
-    static final List<String> TOOLS = List.of(
-            "skill_list", "skill_install", "project_info", "up", "down", "db_backup", "db_recovery");
+    /** Runs {@code archforge <args>} and returns its exit code and combined output. */
+    @FunctionalInterface
+    public interface CliInvoker {
+        ProcessRunner.RunResult invoke(List<String> args);
+    }
+
+    @FunctionalInterface
+    interface ToolHandler {
+        ToolResult call(@Nullable JsonNode arguments, CliInvoker cli);
+    }
+
+    record ToolResult(boolean error, String text) {
+    }
+
+    record Tool(String name, String description, Map<String, Object> inputSchema, ToolHandler handler) {
+    }
+
+    static final List<Tool> TOOLS = List.of(
+            new Tool("project_info", "The machine-readable project map (repos.yaml): repositories, Gradle modules, ports, contract files.", schema(
+                    Map.of()), (arguments, cli) -> repoFile("repos.yaml")),
+            new Tool("skill_list", "The index of agent skills (.agents/skills/index.yaml): id, file, and when to load each one.", schema(
+                    Map.of()), (arguments, cli) -> repoFile(".agents/skills/index.yaml")),
+            new Tool("doctor", "Check the local environment: JDK, docker, compose, pnpm, node, ports, sibling repositories, .env.", schema(
+                    Map.of()), (arguments, cli) -> run(cli, List.of("doctor"))),
+            new Tool("status", "Which dev processes are alive and what the compose containers are doing.", schema(Map.of()), (
+                    arguments, cli) -> run(cli, List.of("status"))),
+            new Tool("verify", "Run every gate (compile, static analysis, tests, ArchUnit). Takes minutes. Returns a JSON summary:" +
+                    " result, failedTasks, failedTests, coverageViolations, log.", schema(Map.of("dockerLess", Map.of("type",
+                            "boolean", "description",
+                            "Skip the container-backed tests and the coverage floors (use without Docker)"))), (arguments,
+                                    cli) -> run(cli, flag(arguments, "dockerLess")
+                                            ? List.of("verify", "--json", "--docker-less")
+                                            : List.of("verify", "--json"))),
+            new Tool("meta_check", "Compare the meta-table definition YAML files with the database; fails on drift. Needs the dev database.", schema(
+                    Map.of()), (arguments, cli) -> run(cli, List.of("meta", "check"))));
 
     private static final ObjectMapper MAPPER = JsonUtil.getObjectMapper();
 
@@ -38,12 +83,15 @@ public final class McpServerMode {
         }
     }
 
-    /**
-     * Handles one JSON-RPC 2.0 line. Returns {@code null} for blank lines and notifications
-     * (messages without an {@code id}, such as {@code notifications/initialized}), which JSON-RPC
-     * 2.0 §4.1 forbids answering.
-     */
     static @Nullable String handleLine(String line) {
+        return handleLine(line, McpServerMode::invokeSelf);
+    }
+
+    /**
+     * Handles one JSON-RPC 2.0 line. Returns {@code null} for blank lines and notifications (messages without an
+     * {@code id}, such as {@code notifications/initialized}), which JSON-RPC 2.0 §4.1 forbids answering.
+     */
+    static @Nullable String handleLine(String line, CliInvoker invoker) {
         if (line == null || line.isBlank()) {
             return null;
         }
@@ -57,22 +105,90 @@ public final class McpServerMode {
             return errorResponse(null, -32600, "Invalid Request");
         }
         JsonNode idNode = request.get("id");
-        boolean isNotification = idNode == null || idNode.isMissingNode();
-        if (isNotification) {
+        if (idNode == null || idNode.isMissingNode()) {
             return null;
         }
-        JsonNode methodNode = request.get("method");
-        String method = methodNode != null && methodNode.isString() ? methodNode.asString() : "";
-        return switch (method) {
+        return switch (text(request.get("method"))) {
             case "initialize" -> initializeResponse(idNode);
             case "tools/list" -> toolsListResponse(idNode);
+            case "tools/call" -> toolsCallResponse(idNode, request.get("params"), invoker);
             case "ping" -> successResponse(idNode, Map.of());
-            default -> errorResponse(idNode, -32601, "Method not implemented in Phase 1: " + method);
+            default -> errorResponse(idNode, -32601, "Method not found: " + text(request.get("method")));
         };
     }
 
     static String toolsListResponse() {
         return toolsListResponse(IntNode.valueOf(1));
+    }
+
+    private static String toolsCallResponse(JsonNode idNode, @Nullable JsonNode params, CliInvoker invoker) {
+        String name = params == null ? "" : text(params.get("name"));
+        for (Tool tool : TOOLS) {
+            if (tool.name().equals(name)) {
+                ToolResult result = tool.handler().call(params == null ? null : params.get("arguments"), invoker);
+                Map<String, Object> content = new LinkedHashMap<>();
+                content.put("type", "text");
+                content.put("text", result.text());
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("content", List.of(content));
+                payload.put("isError", result.error());
+                return successResponse(idNode, payload);
+            }
+        }
+        return errorResponse(idNode, -32602, "Unknown tool: " + name);
+    }
+
+    private static ToolResult run(CliInvoker cli, List<String> args) {
+        ProcessRunner.RunResult result = cli.invoke(args);
+        return new ToolResult(result.exitCode() != 0, result.stdout());
+    }
+
+    private static ToolResult repoFile(String relativePath) {
+        try {
+            return new ToolResult(false, Files.readString(ProjectPaths.repoRoot().resolve(relativePath),
+                    StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return new ToolResult(true, "cannot read " + relativePath + ": " + e.getMessage());
+        }
+    }
+
+    /** Re-runs this jar with the given arguments, in the repository root. */
+    private static ProcessRunner.RunResult invokeSelf(List<String> args) {
+        List<String> command = new ArrayList<>();
+        command.add(ProcessHandle.current().info().command().orElse("java"));
+        command.add("--enable-preview");
+        command.add("-jar");
+        command.add(selfJar().toString());
+        command.addAll(args);
+        return new ProcessRunner().runCapture(command, ProjectPaths.repoRoot(), true);
+    }
+
+    private static Path selfJar() {
+        CodeSource source = McpServerMode.class.getProtectionDomain().getCodeSource();
+        if (source == null) {
+            throw new IllegalStateException("cannot locate the archforge-cli jar");
+        }
+        try {
+            return Path.of(source.getLocation().toURI());
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static boolean flag(@Nullable JsonNode arguments, String name) {
+        JsonNode value = arguments == null ? null : arguments.get(name);
+        return value != null && value.isBoolean() && value.booleanValue();
+    }
+
+    private static String text(@Nullable JsonNode node) {
+        return node != null && node.isString() ? node.asString() : "";
+    }
+
+    private static Map<String, Object> schema(Map<String, Object> properties) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        return schema;
     }
 
     private static String initializeResponse(JsonNode idNode) {
@@ -90,15 +206,12 @@ public final class McpServerMode {
 
     private static String toolsListResponse(JsonNode idNode) {
         List<Map<String, Object>> tools = new ArrayList<>(TOOLS.size());
-        Map<String, Object> emptySchema = new LinkedHashMap<>();
-        emptySchema.put("type", "object");
-        emptySchema.put("properties", Map.of());
-        for (String name : TOOLS) {
-            Map<String, Object> tool = new LinkedHashMap<>();
-            tool.put("name", name);
-            tool.put("description", name);
-            tool.put("inputSchema", emptySchema);
-            tools.add(tool);
+        for (Tool tool : TOOLS) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("name", tool.name());
+            entry.put("description", tool.description());
+            entry.put("inputSchema", tool.inputSchema());
+            tools.add(entry);
         }
         return successResponse(idNode, Map.of("tools", tools));
     }

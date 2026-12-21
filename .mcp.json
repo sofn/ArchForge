@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "archforge": {
+      "command": "./archforge",
+      "args": ["mcp"]
+    }
+  }
+}
