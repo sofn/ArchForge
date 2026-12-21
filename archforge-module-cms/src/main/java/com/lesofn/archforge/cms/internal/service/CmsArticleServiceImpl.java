@@ -78,8 +78,19 @@ public class CmsArticleServiceImpl implements CmsArticleService {
     }
 
     @Override
+    public Map<Long, Long> countAllByCategory() {
+        return articleRepository.countAllByCategory().stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+    }
+
+    @Override
     public Optional<CmsArticle> findPublishedBySlug(String slug) {
         return articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.PUBLISHED);
+    }
+
+    @Override
+    public Optional<CmsArticle> findBySlug(String slug) {
+        return articleRepository.findBySlugAndDeletedFalse(slug);
     }
 
     @Override
@@ -97,6 +108,10 @@ public class CmsArticleServiceImpl implements CmsArticleService {
                                 CmsArticleStatus.OFFLINE).isPresent()) {
             throw new CmsException(CmsErrorCode.SLUG_EXISTS);
         }
+        String sanitizedContent = CmsContentSanitizer.sanitize(article.getContent());
+        if (sanitizedContent != null) {
+            article.setContent(sanitizedContent);
+        }
         if (article.getStatus() == CmsArticleStatus.PUBLISHED) {
             article.setPublishTime(java.time.LocalDateTime.now(ZoneId.systemDefault()));
         }
@@ -110,16 +125,13 @@ public class CmsArticleServiceImpl implements CmsArticleService {
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
         validateCategory(article.getCategoryId());
         checkSlugUnique(article.getSlug(), article.getId());
+        String sanitizedContent = CmsContentSanitizer.sanitize(article.getContent());
         existing.setCategoryId(article.getCategoryId())
                 .setTitle(article.getTitle())
                 .setSlug(article.getSlug())
                 .setSummary(article.getSummary())
-                .setContent(article.getContent())
-                .setCoverImageFileId(article.getCoverImageFileId())
-                .setStatus(article.getStatus());
-        if (article.getStatus() == CmsArticleStatus.PUBLISHED && existing.getPublishTime() == null) {
-            existing.setPublishTime(java.time.LocalDateTime.now(ZoneId.systemDefault()));
-        }
+                .setContent(sanitizedContent != null ? sanitizedContent : "")
+                .setCoverImageFileId(article.getCoverImageFileId());
         return articleRepository.save(existing);
     }
 

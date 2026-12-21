@@ -17,6 +17,8 @@ public interface CmsArticleRepository extends JpaRepository<CmsArticle, Long>, J
 
     Optional<CmsArticle> findBySlugAndStatusAndDeletedFalse(String slug, CmsArticleStatus status);
 
+    Optional<CmsArticle> findBySlugAndDeletedFalse(String slug);
+
     long countByCategoryIdAndStatusAndDeletedFalse(Long categoryId, CmsArticleStatus status);
 
     long countByDeletedFalse();
@@ -25,6 +27,10 @@ public interface CmsArticleRepository extends JpaRepository<CmsArticle, Long>, J
     @Query("select a.categoryId, count(a) from CmsArticle a where a.status = :status and a.deleted = false " +
             "group by a.categoryId")
     List<Object[]> countByCategory(@Param("status") CmsArticleStatus status);
+
+    /** Rows of (categoryId, count) for all non-deleted articles regardless of status. */
+    @Query("select a.categoryId, count(a) from CmsArticle a where a.deleted = false group by a.categoryId")
+    List<Object[]> countAllByCategory();
 
     Page<CmsArticle> findByStatusAndDeletedFalse(CmsArticleStatus status, Pageable pageable);
 

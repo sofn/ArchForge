@@ -7,10 +7,16 @@ import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.errors.CmsErrorCode;
 import com.lesofn.archforge.cms.api.errors.CmsException;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -31,7 +37,7 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
     }
 
     @Override
-    public Page<CmsCategory> page(Pageable pageable, String name) {
+    public Page<CmsCategory> page(Pageable pageable, @Nullable String name) {
         Specification<CmsCategory> spec = (root, query, cb) -> {
             if (!StringUtils.hasText(name)) {
                 return cb.conjunction();
@@ -44,6 +50,15 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
     @Override
     public Optional<CmsCategory> findById(Long id) {
         return categoryRepository.findById(id);
+    }
+
+    @Override
+    public Map<Long, CmsCategory> findAllByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return categoryRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(CmsCategory::getId, Function.identity(), (a, b) -> a));
     }
 
     @Override

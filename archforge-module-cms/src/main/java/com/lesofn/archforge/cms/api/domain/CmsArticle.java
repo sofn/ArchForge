@@ -64,7 +64,7 @@ public class CmsArticle extends BaseEntity<CmsArticle> {
     private LocalDateTime publishTime;
 
     public CmsArticle publish() {
-        if (this.status != CmsArticleStatus.DRAFT) {
+        if (this.status != CmsArticleStatus.DRAFT && this.status != CmsArticleStatus.OFFLINE) {
             throw new CmsException(CmsErrorCode.STATUS_TRANSITION_INVALID);
         }
         this.status = CmsArticleStatus.PUBLISHED;

@@ -1,25 +1,27 @@
 package com.lesofn.archforge.server.admin.controller.cms;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
+import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsCategoryCreateRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsCategoryListRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsCategoryUpdateRequest;
 import com.lesofn.archforge.server.admin.dto.request.IdRequest;
 import com.lesofn.archforge.server.admin.dto.response.AdminCmsCategoryResponse;
-import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CmsCategoryController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final CmsCategoryService categoryService;
     private final CmsArticleService articleService;
     private final AdminCmsConvertor adminCmsMapper;
@@ -39,15 +43,15 @@ public class CmsCategoryController {
     @SaCheckPermission(value = "cms:category:list", type = StpAdminUtil.TYPE)
     @PostMapping
     public AdminPageResponse<AdminCmsCategoryResponse> list(@RequestBody @Valid AdminCmsCategoryListRequest request) {
-        PageRequest pageRequest = PageRequest.of(
-                Math.max(request.getCurrentPage() - 1, 0),
-                request.getPageSize(),
-                Sort.by("sortOrder").ascending());
+        int currentPage = Math.max(Objects.requireNonNullElse(request.getCurrentPage(), 1), 1);
+        int pageSize = Math.clamp(Objects.requireNonNullElse(request.getPageSize(), 10), 1, MAX_PAGE_SIZE);
+        PageRequest pageRequest = PageRequest.of(currentPage - 1, pageSize, Sort.by("sortOrder").ascending());
         Page<CmsCategory> page = categoryService.page(pageRequest, request.getName());
+        Map<Long, Long> articleCounts = articleService.countAllByCategory();
         List<AdminCmsCategoryResponse> list = page.getContent().stream()
-                .map(this::toResponse)
+                .map(category -> toResponse(category, articleCounts))
                 .collect(Collectors.toList());
-        return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), request.getCurrentPage());
+        return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
     @SaCheckPermission(value = "cms:category:add", type = StpAdminUtil.TYPE)
@@ -56,8 +60,8 @@ public class CmsCategoryController {
         CmsCategory category = new CmsCategory()
                 .setName(request.getName())
                 .setSlug(request.getSlug())
-                .setSortOrder(java.util.Objects.requireNonNullElse(request.getSortOrder(), 0))
-                .setStatus(java.util.Objects.requireNonNullElse(request.getStatus(), 1));
+                .setSortOrder(Objects.requireNonNullElse(request.getSortOrder(), 0))
+                .setStatus(Objects.requireNonNullElse(request.getStatus(), 1));
         return categoryService.create(category).getId();
     }
 
@@ -68,8 +72,8 @@ public class CmsCategoryController {
                 .setId(request.getId())
                 .setName(request.getName())
                 .setSlug(request.getSlug())
-                .setSortOrder(java.util.Objects.requireNonNullElse(request.getSortOrder(), 0))
-                .setStatus(java.util.Objects.requireNonNullElse(request.getStatus(), 1));
+                .setSortOrder(Objects.requireNonNullElse(request.getSortOrder(), 0))
+                .setStatus(Objects.requireNonNullElse(request.getStatus(), 1));
         categoryService.update(category);
         return true;
     }
@@ -81,13 +85,10 @@ public class CmsCategoryController {
         return true;
     }
 
-    private AdminCmsCategoryResponse toResponse(CmsCategory category) {
+    private AdminCmsCategoryResponse toResponse(CmsCategory category, Map<Long, Long> articleCounts) {
         AdminCmsCategoryResponse response = adminCmsMapper.toCategoryResponse(category);
-        long articleCount = articleService.pageAll(
-                PageRequest.of(0, 1, Sort.by("createTime").descending()),
-                category.getId(), null, null).getTotalElements();
         response.setStatusLabel(category.isVisible() ? "显示" : "隐藏");
-        response.setArticleCount(articleCount);
+        response.setArticleCount(articleCounts.getOrDefault(category.getId(), 0L));
         return response;
     }
 }

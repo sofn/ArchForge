@@ -20,6 +20,8 @@ public interface CmsArticleService {
 
     Optional<CmsArticle> findPublishedBySlug(String slug);
 
+    Optional<CmsArticle> findBySlug(String slug);
+
     Optional<CmsArticle> findById(Long id);
 
     CmsArticle create(CmsArticle article);
@@ -37,6 +39,9 @@ public interface CmsArticleService {
 
     /** Published article count per category id, in one query. */
     Map<Long, Long> countPublishedByCategory();
+
+    /** Total non-deleted article count per category id, in one query. */
+    Map<Long, Long> countAllByCategory();
 
     /** The {@code limit} most recently created articles (highest id first). */
     List<CmsArticle> latest(int limit);

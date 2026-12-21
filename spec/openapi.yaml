@@ -32,9 +32,6 @@ components:
         slug:
           minLength: 1
           type: "string"
-        status:
-          format: "int32"
-          type: "integer"
         summary:
           type: "string"
         title:
@@ -44,7 +41,6 @@ components:
       - "categoryId"
       - "content"
       - "slug"
-      - "status"
       - "title"
       type: "object"
     AdminCmsArticleListRequest:
@@ -119,9 +115,6 @@ components:
         slug:
           minLength: 1
           type: "string"
-        status:
-          format: "int32"
-          type: "integer"
         summary:
           type: "string"
         title:
@@ -132,7 +125,6 @@ components:
       - "content"
       - "id"
       - "slug"
-      - "status"
       - "title"
       type: "object"
     AdminCmsCategoryCreateRequest:

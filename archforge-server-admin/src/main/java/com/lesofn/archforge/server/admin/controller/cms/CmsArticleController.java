@@ -1,31 +1,34 @@
 package com.lesofn.archforge.server.admin.controller.cms;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
-import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
-import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
+import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleCreateRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleListRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleUpdateRequest;
 import com.lesofn.archforge.server.admin.dto.request.IdRequest;
 import com.lesofn.archforge.server.admin.dto.response.AdminCmsArticleResponse;
-import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -39,6 +42,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CmsArticleController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final CmsArticleService articleService;
     private final CmsCategoryService categoryService;
     private final AdminCmsConvertor adminCmsMapper;
@@ -49,17 +54,21 @@ public class CmsArticleController {
     @SaCheckPermission(value = "cms:article:list", type = StpAdminUtil.TYPE)
     @PostMapping
     public AdminPageResponse<AdminCmsArticleResponse> list(@RequestBody @Valid AdminCmsArticleListRequest request) {
-        PageRequest pageRequest = PageRequest.of(
-                Math.max(request.getCurrentPage() - 1, 0),
-                request.getPageSize(),
-                Sort.by("createTime").descending());
+        int currentPage = Math.max(Objects.requireNonNullElse(request.getCurrentPage(), 1), 1);
+        int pageSize = Math.clamp(Objects.requireNonNullElse(request.getPageSize(), 10), 1, MAX_PAGE_SIZE);
+        PageRequest pageRequest = PageRequest.of(currentPage - 1, pageSize, Sort.by("createTime").descending());
         CmsArticleStatus status = toStatus(request.getStatus());
         Page<CmsArticle> page = articleService.pageAll(
                 pageRequest, request.getCategoryId(), request.getTitle(), status);
+        Set<Long> categoryIds = page.getContent().stream()
+                .map(CmsArticle::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, CmsCategory> categories = categoryService.findAllByIds(categoryIds);
         List<AdminCmsArticleResponse> list = page.getContent().stream()
-                .map(this::toResponse)
+                .map(article -> toResponse(article, categories))
                 .collect(Collectors.toList());
-        return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), request.getCurrentPage());
+        return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
     @SaCheckPermission(value = "cms:article:add", type = StpAdminUtil.TYPE)
@@ -67,7 +76,8 @@ public class CmsArticleController {
     public Long create(@RequestBody @Valid AdminCmsArticleCreateRequest request) {
         SystemLoginUser loginUser = LoginContext.getAdminUser();
         CmsArticle article = buildFromRequest(request)
-                .setAuthorId(loginUser.getUserId());
+                .setAuthorId(loginUser.getUserId())
+                .setStatus(CmsArticleStatus.DRAFT);
         return articleService.create(article).getId();
     }
 
@@ -119,8 +129,7 @@ public class CmsArticleController {
                 .setSlug(request.getSlug())
                 .setSummary(request.getSummary())
                 .setContent(request.getContent())
-                .setCoverImageFileId(request.getCoverImageFileId())
-                .setStatus(java.util.Objects.requireNonNullElse(toStatus(request.getStatus()), CmsArticleStatus.DRAFT));
+                .setCoverImageFileId(request.getCoverImageFileId());
     }
 
     private CmsArticle buildFromRequest(AdminCmsArticleUpdateRequest request) {
@@ -130,13 +139,12 @@ public class CmsArticleController {
                 .setSlug(request.getSlug())
                 .setSummary(request.getSummary())
                 .setContent(request.getContent())
-                .setCoverImageFileId(request.getCoverImageFileId())
-                .setStatus(java.util.Objects.requireNonNullElse(toStatus(request.getStatus()), CmsArticleStatus.DRAFT));
+                .setCoverImageFileId(request.getCoverImageFileId());
     }
 
-    private AdminCmsArticleResponse toResponse(CmsArticle article) {
+    private AdminCmsArticleResponse toResponse(CmsArticle article, Map<Long, CmsCategory> categories) {
         AdminCmsArticleResponse response = adminCmsMapper.toArticleResponse(article);
-        CmsCategory category = categoryService.findById(article.getCategoryId()).orElse(null);
+        CmsCategory category = categories.get(article.getCategoryId());
         response.setCategoryName(category != null ? category.getName() : "");
         response.setStatusLabel(article.getStatus().getLabel());
         response.setCoverImageUrl(article.getCoverImageFileId() != null

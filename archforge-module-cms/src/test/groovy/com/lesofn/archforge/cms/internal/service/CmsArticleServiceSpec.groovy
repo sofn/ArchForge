@@ -48,6 +48,29 @@ class CmsArticleServiceSpec extends Specification {
 
         then:
         offline.status == CmsArticleStatus.OFFLINE
+
+        when:
+        def republished = service.publish(1L)
+
+        then:
+        republished.status == CmsArticleStatus.PUBLISHED
+    }
+
+    def "update preserves existing status and sanitizes content"() {
+        given:
+        def existing = new CmsArticle(id: 5L, categoryId: 2L, title: "old", slug: "s", content: "old", status: CmsArticleStatus.DRAFT)
+        def incoming = new CmsArticle(id: 5L, categoryId: 2L, title: "new", slug: "s", content: "<p>ok</p><script>x()</script>", status: CmsArticleStatus.PUBLISHED)
+        articleRepository.findById(5L) >> Optional.of(existing)
+        categoryRepository.findById(2L) >> Optional.of(new CmsCategory())
+        articleRepository.findBySlugAndStatusAndDeletedFalse("s", _) >> Optional.empty()
+        articleRepository.save(_) >> { CmsArticle saved -> saved }
+
+        when:
+        def updated = service.update(incoming)
+
+        then:
+        updated.status == CmsArticleStatus.DRAFT
+        updated.content == "<p>ok</p>"
     }
 
     def "delete missing article throws"() {

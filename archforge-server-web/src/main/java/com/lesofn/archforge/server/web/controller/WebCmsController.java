@@ -6,6 +6,7 @@ import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.server.web.dto.WebArticleCreateRequest;
 import com.lesofn.archforge.server.web.dto.WebArticleDetailResponse;
@@ -52,6 +53,9 @@ public class WebCmsController {
     @Value("${arch-forge.web.public-url:http://localhost:8081}")
     private String webPublicUrl;
 
+    @Value("${arch-forge.cms.web-auto-publish:false}")
+    private boolean webAutoPublish;
+
     @GetMapping("/categories")
     public List<WebCategoryResponse> getCategories() {
         List<CmsCategory> categories = categoryService.listVisible();
@@ -79,12 +83,21 @@ public class WebCmsController {
 
     @GetMapping("/articles/{slug}")
     public WebArticleDetailResponse getArticle(@PathVariable String slug) {
-        CmsArticle article = articleService.findPublishedBySlug(slug)
+        Optional<CmsArticle> articleOpt = articleService.findPublishedBySlug(slug);
+        if (articleOpt.isEmpty()) {
+            Long currentUserId = LoginContext.getWebUserId();
+            if (currentUserId != null) {
+                articleOpt = articleService.findBySlug(slug)
+                        .filter(a -> currentUserId.equals(a.getAuthorId()));
+            }
+        }
+        CmsArticle article = articleOpt
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "文章不存在"));
         CmsCategory category = categoryService.findById(article.getCategoryId()).orElse(null);
         return toDetailResponse(article, category);
     }
 
+    @RateLimit(key = "web-cms-article-create", time = 60, maxCount = 5, limitType = RateLimit.LimitType.USER)
     @PostMapping("/articles")
     public Long createArticle(@RequestBody @Valid WebArticleCreateRequest request) {
         Long authorId = java.util.Objects.requireNonNull(LoginContext.getWebUserId());
@@ -104,7 +117,7 @@ public class WebCmsController {
                 .setContent(request.getContent())
                 .setCoverImageFileId(request.getCoverImageFileId())
                 .setAuthorId(authorId)
-                .setStatus(CmsArticleStatus.PUBLISHED);
+                .setStatus(webAutoPublish ? CmsArticleStatus.PUBLISHED : CmsArticleStatus.DRAFT);
         return articleService.create(article).getId();
     }
 

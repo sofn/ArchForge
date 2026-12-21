@@ -151,8 +151,9 @@ class WebCmsControllerTest {
     }
 
     @Test
-    void createArticleReturnsGeneratedId() throws Exception {
-        when(articleService.create(any(CmsArticle.class))).thenAnswer(inv -> {
+    void createArticleDefaultsToDraftAndReturnsGeneratedId() throws Exception {
+        ArgumentCaptor<CmsArticle> captor = ArgumentCaptor.forClass(CmsArticle.class);
+        when(articleService.create(captor.capture())).thenAnswer(inv -> {
             CmsArticle a = inv.getArgument(0);
             a.setId(99L);
             return a;
@@ -163,6 +164,34 @@ class WebCmsControllerTest {
                 .content("{\"categoryId\":1,\"title\":\"Hello\",\"content\":\"<p>x</p>\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").value(99));
+
+        assertEquals(com.lesofn.archforge.cms.api.enums.CmsArticleStatus.DRAFT, captor.getValue().getStatus());
+    }
+
+    @Test
+    void authorCanPreviewOwnDraftWhileOthersReceive404() throws Exception {
+        CmsArticle draft = ArticleTestBuilder.anArticle()
+                .withSlug("my-draft")
+                .withAuthorId(7L)
+                .build();
+        when(articleService.findPublishedBySlug("my-draft")).thenReturn(Optional.empty());
+        when(articleService.findBySlug("my-draft")).thenReturn(Optional.of(draft));
+        when(categoryService.findById(draft.getCategoryId())).thenReturn(Optional.empty());
+
+        // Logged in as author 7 -> allowed
+        mockMvc.perform(get("/web/articles/my-draft"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value("my-draft"));
+
+        // Different user -> 404
+        LoginContext.setWebUser(8L, "bob");
+        mockMvc.perform(get("/web/articles/my-draft"))
+                .andExpect(status().isNotFound());
+
+        // Anonymous -> 404
+        LoginContext.clearWebUser();
+        mockMvc.perform(get("/web/articles/my-draft"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
