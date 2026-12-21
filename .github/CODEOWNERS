@@ -17,9 +17,8 @@
 # Machine-readable project map (repo layout, ports, contract pointers)
 /repos.yaml       @sofn
 
-# AI assets: what agents are told to do. Change archives are the agents' own work product — not owned.
+# AI assets: what agents are told to do
 /.agents/         @sofn
-/.agents/changes/
 /AGENTS.md        @sofn
 /CLAUDE.md        @sofn
 

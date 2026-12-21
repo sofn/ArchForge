@@ -69,15 +69,21 @@ def read_commits(since: str) -> list[tuple[str, str]]:
 
 def read_changes(since: datetime.date) -> list[tuple[str, str]]:
     changes = []
-    for directory in sorted(Path(".agents/changes").iterdir()):
-        try:
-            dated = datetime.date.fromisoformat(directory.name[:10])
-        except ValueError:
+    roots = [Path("../codeplans/ArchForge/changes"), Path("../codeplans/ArchForge"), Path(".agents/changes")]
+    for root in roots:
+        if not root.is_dir():
             continue
-        spec, review = directory / "spec.md", directory / "review.md"
-        if dated >= since and spec.is_file():
-            changes.append((spec.read_text(encoding="utf-8"),
-                            review.read_text(encoding="utf-8") if review.is_file() else ""))
+        for directory in sorted(root.iterdir()):
+            if not directory.is_dir():
+                continue
+            try:
+                dated = datetime.date.fromisoformat(directory.name[:10])
+            except ValueError:
+                continue
+            spec, review = directory / "spec.md", directory / "review.md"
+            if dated >= since and spec.is_file():
+                changes.append((spec.read_text(encoding="utf-8"),
+                                review.read_text(encoding="utf-8") if review.is_file() else ""))
     return changes
 
 

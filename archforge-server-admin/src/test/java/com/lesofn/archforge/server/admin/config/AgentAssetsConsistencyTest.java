@@ -178,8 +178,12 @@ class AgentAssetsConsistencyTest {
      */
     @Test
     void doneChangesCarryAnApprovedReview() throws IOException {
+        Path changes = REPO.resolve(".agents/changes");
+        if (!Files.isDirectory(changes)) {
+            return;
+        }
         List<String> problems = new ArrayList<>();
-        for (Path change : children(REPO.resolve(".agents/changes"))) {
+        for (Path change : children(changes)) {
             String name = fileName(change);
             if (!Files.isDirectory(change) || name.length() < 10 || changeDate(name).isBefore(REVIEW_REQUIRED_SINCE)) {
                 continue;

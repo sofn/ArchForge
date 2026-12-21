@@ -108,7 +108,6 @@ tasks.named<Test>("test") {
         file("${rootDir}/.github/CODEOWNERS"),
         rootProject.files("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md", "README.zh-CN.md",
             "archforge-cli/README.md"),
-        fileTree("${rootDir}/.agents/changes") { include("*/spec.md", "*/review.md") },
         // SpringBootVersionSingleSourceTest
         file("${rootDir}/gradle.properties"),
         fileTree(rootDir) {
