@@ -10,6 +10,7 @@ One directory per non-trivial change: `.agents/changes/<date>-<topic>/`
 | `tasks.md` | Task breakdown ordered: data model → API contract → low-level impl → orchestration → entry points. Each task names exact file paths + function signatures; atomic at 3–5 files |
 | `test-spec.md` | Verification scope matrix, cases, and skip list for this round |
 | `execution-log.md` | Appended per round: timestamp / changed files / commands + results / API or DB findings / whether warnings block / skipped items + reasons / service PID started this round |
+| `review.md` | One section per review round by an independent reviewer persona: findings with `file:line`, what was re-checked, `Verdict: approve \| changes-required`. Required before a change is marked done |
 | `verification/` | Evidence attachments — screenshots, logs (optional) |
 
 ## Rules

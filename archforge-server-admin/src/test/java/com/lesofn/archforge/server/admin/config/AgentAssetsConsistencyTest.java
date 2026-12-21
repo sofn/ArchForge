@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,10 @@ class AgentAssetsConsistencyTest {
     /** Gate configuration and AI assets: weakening them needs an owner's review (AGENTS.md, anti-bypass rules). */
     private static final List<String> MUST_BE_OWNED = List.of(
             "/.agents/", "/AGENTS.md", "/CLAUDE.md", "/config/", "/.github/", "/build.gradle.kts", "/docs/adr/");
+    /** Change archives dated on or after this day need a recorded, approving review to be marked done. */
+    private static final LocalDate REVIEW_REQUIRED_SINCE = LocalDate.of(2026, 12, 21); // set to the day this lands
+    private static final Pattern STATUS_DONE = Pattern.compile("Status:\\s*done", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VERDICT = Pattern.compile("^Verdict:\\s*(\\S+)", Pattern.MULTILINE);
 
     @Test
     void everySkillIsADirectoryWithANamedAndDescribedSkillFile() throws IOException {
@@ -164,6 +170,48 @@ class AgentAssetsConsistencyTest {
             }
         }
         assertEquals(included, listed);
+    }
+
+    /**
+     * "Reviewed" used to be a step in a diagram: fourteen archives, no review on record. A change is done only when
+     * an independent reviewer's last verdict is {@code approve}.
+     */
+    @Test
+    void doneChangesCarryAnApprovedReview() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (Path change : children(REPO.resolve(".agents/changes"))) {
+            String name = fileName(change);
+            if (!Files.isDirectory(change) || name.length() < 10 || changeDate(name).isBefore(REVIEW_REQUIRED_SINCE)) {
+                continue;
+            }
+            Path spec = change.resolve("spec.md");
+            if (!Files.isRegularFile(spec) || !STATUS_DONE.matcher(Files.readString(spec)).find()) {
+                continue;
+            }
+            Path review = change.resolve("review.md");
+            if (!Files.isRegularFile(review)) {
+                problems.add(name + ": marked done without review.md");
+                continue;
+            }
+            String verdict = "";
+            Matcher matcher = VERDICT.matcher(Files.readString(review));
+            while (matcher.find()) {
+                verdict = matcher.group(1);
+            }
+            if (!verdict.equals("approve")) {
+                problems.add(name + ": the last verdict in review.md is '" + verdict + "', not 'approve'");
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    /** Directory names start with the change date; anything else (such as _templates) sorts as "long ago". */
+    private static LocalDate changeDate(String directoryName) {
+        try {
+            return LocalDate.parse(directoryName.substring(0, 10));
+        } catch (DateTimeParseException e) {
+            return LocalDate.MIN;
+        }
     }
 
     private static List<Path> children(Path directory) throws IOException {

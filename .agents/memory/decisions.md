@@ -14,3 +14,6 @@ Architecture-level decisions belong in `docs/adr/`. This file logs smaller, sess
 | 2026-12-21 | Change-level CI gates compare against "main before this change" on push and PR; `oasdiff` runs with `--fail-on ERR` (ADR-0015) | direct pushes bypassed PR-only gates and the contract gate could not fail |
 | 2026-12-21 | L4 business modules are self-contained: `api.{domain,dto,errors}` + `internal.{dao,service,web}`; task is the reference (ADR-0016) | four contradictory module shapes confused agents and the generator |
 | 2026-12-21 | Frozen ArchUnit rules are keyed by description text — never edit a frozen rule's `because(...)` or package list | editing a frozen rule's text loses its frozen baseline |
+| 2026-12-21 | The autonomy tier is what `scripts/change-tier.py` prints from `.github/CODEOWNERS` — not a judgement call | mechanical, reviewable human-approval boundary |
+| 2026-12-21 | A change is done only with an independent reviewer's approving verdict in `review.md` | "reviewed" was a step in a diagram with no record |
+| 2026-12-21 | Every commit of a change carries `Change: .agents/changes/<dir>` as its last line (never `Co-Authored-By`) | links commits to specs and feeds `scripts/ai-metrics.py` |

@@ -1,6 +1,6 @@
 # Spec: <topic>
 
-Date: <YYYY-MM-DD> · Status: draft
+Date: <YYYY-MM-DD> · Status: draft · Tier: <T0|T1|T2 — output of scripts/change-tier.py>
 
 ## Background & Goals
 

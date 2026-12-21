@@ -13,6 +13,9 @@ Trunk-based, the same in all four repositories:
 - Keep a branch to one change and rebase it on `main` rather than merging `main` in.
 - Commit messages follow Conventional Commits — `type(scope): summary`, e.g. `fix(meta): …`. Explain *why* in
   the body. Do not add `Co-Authored-By` trailers.
+- An agent's change is classified by `scripts/change-tier.py` (ArchForge `AGENTS.md` → Autonomy Tiers): a change
+  that touches a path in `.github/CODEOWNERS` needs the owner's approval of its plan and of its pull request;
+  anything else merges on a green CI.
 
 ## Before you open a pull request
 

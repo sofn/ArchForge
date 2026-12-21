@@ -33,3 +33,10 @@
 /archforge-server-admin/archunit_store/                                                   @sofn
 /archforge-server-admin/src/test/java/com/lesofn/archforge/server/admin/architecture/     @sofn
 /archforge-server-web/src/test/java/com/lesofn/archforge/server/web/architecture/         @sofn
+
+# Irreversible or security-sensitive: schema migrations, deployment, authentication and authorization
+**/db/migration/                                                                  @sofn
+/docker/                                                                          @sofn
+/scripts/                                                                         @sofn
+/archforge-infrastructure/src/main/java/com/lesofn/archforge/infrastructure/auth/      @sofn
+/archforge-infrastructure/src/main/java/com/lesofn/archforge/infrastructure/security/  @sofn

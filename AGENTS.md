@@ -3,6 +3,8 @@
 ## Git Commit Rules
 
 - Do NOT append `Co-Authored-By` lines to commit messages.
+- A commit that belongs to a change carries the trailer `Change: .agents/changes/<dir>` as the last line of its
+  message — it links code to its spec, and `scripts/ai-metrics.py` counts by it.
 
 ## Workflow: Plan Before Execute
 
@@ -11,7 +13,9 @@ For every new requirement:
 1. **Write a plan first** — create `.agents/changes/<date>-<topic>/` with
    `spec.md` + `tasks.md` (templates in `.agents/changes/_templates/`; workflow
    in `.agents/changes/README.md`)
-2. **Wait for user review** — do NOT start implementation until approved
+2. **Classify, then either proceed or wait** — `python3 scripts/change-tier.py --paths <files in tasks.md>`.
+   T2: stop and wait for the owner's approval of the spec. T0 / T1: record the tier in `spec.md` and continue
+   (see Autonomy Tiers)
 3. **Track progress** — update `tasks.md` status after each step
    (pending / in_progress / done)
 4. **Verify each step** — per the per-edit verification protocol below
@@ -19,6 +23,27 @@ For every new requirement:
    (or `bootJar` + `java -jar`) to confirm startup
 6. **Evidence** — append `execution-log.md` entries with real commands and
    outputs; never claim "passed" without evidence
+
+## Autonomy Tiers
+
+How much human approval a change needs is decided by what it touches — mechanically, from `.github/CODEOWNERS`.
+
+| Tier | The change touches… | Plan | Merge |
+|------|---------------------|------|-------|
+| **T0** routine | no owned path and no production code: tests, change archives, docs outside `docs/specs` and `docs/adr` | proceed | auto-merge when CI is green |
+| **T1** standard | production code (`src/main`) or a module build file, no owned path | proceed | auto-merge when CI is green — CI includes the approved `review.md` |
+| **T2** owned | any path with a code owner: the contract (`spec/`), standards and ADRs, AI assets, gate configuration, CI, the root build and the dependency BOM, architecture tests, schema migrations, deployment files, auth and security code | the owner approves the spec **before** any code | the owner reviews the pull request |
+
+Rules for every tier:
+
+- Work on a branch `feature/<topic>` and open a pull request; never push to `main`.
+- The tier is what `scripts/change-tier.py` prints, not a judgement call. Run it again before opening the pull
+  request (no arguments: it reads the branch's diff) — a change that grew into an owned path has become T2: stop
+  and ask, do not split the owned part off to merge the rest first.
+- T0 and T1 still follow the whole workflow: spec, tasks, per-edit verification, execution log, independent review,
+  archive. Only the wait for approval is gone.
+- When in doubt whether something is destructive or irreversible (data, history, deployed systems), it is T2.
+- Until branch protection requires code-owner review on `main`, every merge is the owner's.
 
 ## Breaking Changes
 
