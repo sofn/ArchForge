@@ -15,9 +15,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("slow")
@@ -29,6 +31,10 @@ class GoldenItemIntegrationTest {
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
+    @Container
+    static GenericContainer<?> redis = new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
+            .withExposedPorts(6379);
+
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.dynamic.primary", () -> "master");
@@ -37,6 +43,8 @@ class GoldenItemIntegrationTest {
         registry.add("spring.datasource.dynamic.datasource.master.username", postgres::getUsername);
         registry.add("spring.datasource.dynamic.datasource.master.password", postgres::getPassword);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.data.redis.host", redis::getHost);
+        registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
     }
 
     @Autowired
@@ -44,6 +52,26 @@ class GoldenItemIntegrationTest {
 
     @Test
     void shouldCreateAndFind() {
+        Long id = service.create(createRequest());
+        assertThat(id).isNotNull();
+        assertThat(service.detail(id)).isNotNull();
+    }
+
+    @Test
+    void shouldUpdate() {
+        Long id = service.create(createRequest());
+        assertThat(service.update(updateRequest(id))).isTrue();
+        assertThat(service.detail(id)).isNotNull();
+    }
+
+    @Test
+    void shouldDelete() {
+        Long id = service.create(createRequest());
+        assertThat(service.delete(id)).isTrue();
+        assertThat(service.getById(id).isPresent()).isFalse();
+    }
+
+    private static GoldenItemCreateRequest createRequest() {
         GoldenItemCreateRequest request = new GoldenItemCreateRequest();
         request.setName("测试");
         request.setSummary("测试文本");
@@ -59,30 +87,10 @@ class GoldenItemIntegrationTest {
         request.setLabels(new String[] {
                 "a", "b"
         });
-        Long id = service.create(request);
-        assertThat(id).isNotNull();
-        assertThat(service.detail(id)).isNotNull();
+        return request;
     }
 
-    @Test
-    void shouldUpdate() {
-        GoldenItemCreateRequest create = new GoldenItemCreateRequest();
-        create.setName("测试");
-        create.setSummary("测试文本");
-        create.setQuantity(1L);
-        create.setPrice(new BigDecimal("1.00"));
-        create.setActive(true);
-        create.setDueDate(LocalDate.now(java.time.ZoneId.systemDefault()));
-        create.setHappenedAt(LocalDateTime.now(java.time.ZoneId.systemDefault()));
-        create.setState("OPEN");
-        create.setPayload("{}");
-        create.setExternalId(UUID.randomUUID());
-        create.setSeenAt(OffsetDateTime.now(java.time.ZoneId.systemDefault()));
-        create.setLabels(new String[] {
-                "a", "b"
-        });
-        Long id = service.create(create);
-
+    private static GoldenItemUpdateRequest updateRequest(Long id) {
         GoldenItemUpdateRequest update = new GoldenItemUpdateRequest();
         update.setId(id);
         update.setName("测试");
@@ -99,29 +107,6 @@ class GoldenItemIntegrationTest {
         update.setLabels(new String[] {
                 "a", "b"
         });
-        assertThat(service.update(update)).isTrue();
-        assertThat(service.detail(id)).isNotNull();
-    }
-
-    @Test
-    void shouldDelete() {
-        GoldenItemCreateRequest request = new GoldenItemCreateRequest();
-        request.setName("测试");
-        request.setSummary("测试文本");
-        request.setQuantity(1L);
-        request.setPrice(new BigDecimal("1.00"));
-        request.setActive(true);
-        request.setDueDate(LocalDate.now(java.time.ZoneId.systemDefault()));
-        request.setHappenedAt(LocalDateTime.now(java.time.ZoneId.systemDefault()));
-        request.setState("OPEN");
-        request.setPayload("{}");
-        request.setExternalId(UUID.randomUUID());
-        request.setSeenAt(OffsetDateTime.now(java.time.ZoneId.systemDefault()));
-        request.setLabels(new String[] {
-                "a", "b"
-        });
-        Long id = service.create(request);
-        assertThat(service.delete(id)).isTrue();
-        assertThat(service.getById(id).isPresent()).isFalse();
+        return update;
     }
 }

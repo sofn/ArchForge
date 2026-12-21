@@ -23,8 +23,8 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
     public static final String LOCATION = ".archforge/codegen.json";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    public static CodeGenManifest read(Path moduleDir) {
-        Path file = moduleDir.resolve(LOCATION);
+    public static CodeGenManifest read(Path projectRoot, Path moduleDir) {
+        Path file = resolveManifestFile(projectRoot, moduleDir);
         if (!Files.isRegularFile(file)) {
             return new CodeGenManifest("", Map.of());
         }
@@ -41,8 +41,8 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
         }
     }
 
-    public void write(Path moduleDir) {
-        Path file = moduleDir.resolve(LOCATION);
+    public void write(Path projectRoot, Path moduleDir) {
+        Path file = resolveManifestFile(projectRoot, moduleDir);
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("generator", generator);
         document.put("files", new TreeMap<>(files));
@@ -53,6 +53,19 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
         } catch (IOException e) {
             throw new MetaTableException("Failed to write codegen manifest: " + file, e);
         }
+    }
+
+    private static Path resolveManifestFile(Path projectRoot, Path moduleDir) {
+        Path root = projectRoot.toAbsolutePath().normalize();
+        Path dir = moduleDir.toAbsolutePath().normalize();
+        if (!dir.startsWith(root) || dir.equals(root)) {
+            throw new MetaTableException("Codegen output directory must be inside project root: " + moduleDir);
+        }
+        Path file = dir.resolve(LOCATION).normalize();
+        if (!file.startsWith(root)) {
+            throw new MetaTableException("Codegen manifest escapes project root: " + file);
+        }
+        return file;
     }
 
     /**

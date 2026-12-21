@@ -99,13 +99,16 @@ public class MetaTableCodeGenerator {
             frontendForExtensions = frontendRoot;
         }
 
-        CodeGenManifest previous = CodeGenManifest.read(backendOutputDir);
+        CodeGenManifest previous = CodeGenManifest.read(projectRoot, backendOutputDir);
         Map<String, String> recorded = new TreeMap<>(previous.files());
         List<GeneratedResult.FileAction> actions = new ArrayList<>();
         List<Path> written = new ArrayList<>();
         for (Map.Entry<Path, String> file : rendered.entrySet()) {
-            Path target = file.getKey();
-            String key = manifestKey(backendOutputDir, frontendRoot, target.toAbsolutePath().normalize());
+            Path target = file.getKey().toAbsolutePath().normalize();
+            if (!target.startsWith(projectRoot)) {
+                throw new MetaTableException("Generated file escapes project root: " + target);
+            }
+            String key = manifestKey(backendOutputDir, frontendRoot, target);
             String next = CodeGenManifest.fingerprint(file.getValue());
             GeneratedResult.Action action;
             if (!Files.exists(target)) {
@@ -148,6 +151,9 @@ public class MetaTableCodeGenerator {
             extensionRegistry.postProcess(backendOutputDir, extensionFrontend, model, written);
             for (Path file : written) {
                 Path normalized = file.toAbsolutePath().normalize();
+                if (!normalized.startsWith(projectRoot)) {
+                    throw new MetaTableException("Generated file escapes project root: " + normalized);
+                }
                 String key = manifestKey(backendOutputDir, frontendRoot, normalized);
                 try {
                     recorded.put(key, CodeGenManifest.fingerprint(Files.readString(normalized, StandardCharsets.UTF_8)));
@@ -156,7 +162,7 @@ public class MetaTableCodeGenerator {
                 }
             }
             String version = MetaTableCodeGenerator.class.getPackage().getImplementationVersion();
-            new CodeGenManifest(version == null ? "dev" : version, recorded).write(backendOutputDir);
+            new CodeGenManifest(version == null ? "dev" : version, recorded).write(projectRoot, backendOutputDir);
         }
 
         GeneratedResult result = new GeneratedResult();

@@ -61,7 +61,7 @@ class CodeGenManifestTest {
 
         assertThat(result.getActions()).allMatch(action -> action.action() == GeneratedResult.Action.CREATE);
         Path module = project.resolve("archforge-module-order-note");
-        assertThat(CodeGenManifest.read(module).files()).containsKey("build.gradle.kts")
+        assertThat(CodeGenManifest.read(project, module).files()).containsKey("build.gradle.kts")
                 .hasSize(result.getActions().size());
     }
 

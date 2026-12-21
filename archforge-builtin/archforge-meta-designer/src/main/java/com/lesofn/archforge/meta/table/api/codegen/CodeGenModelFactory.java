@@ -24,7 +24,6 @@ public final class CodeGenModelFactory {
 
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^A-Za-z0-9]+");
     private static final Pattern SAFE_BASE_PATH = Pattern.compile("^/[A-Za-z0-9/_-]+$");
-    private static final Pattern BASE_PACKAGE = Pattern.compile("^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$");
     /** Kernel and shell packages a generated module must never land in. */
     private static final Set<String> RESERVED_PACKAGES = Set.of(
             "common", "infrastructure", "server", "starter", "cli", "meta", "user");
@@ -441,10 +440,28 @@ public final class CodeGenModelFactory {
     }
 
     private static String validateBasePackage(String basePackage) {
-        if (!BASE_PACKAGE.matcher(basePackage).matches()) {
+        String[] segments = basePackage.split("\\.", -1);
+        boolean valid = segments.length >= 2;
+        for (int i = 0; valid && i < segments.length; i++) {
+            valid = isJavaIdentifierSegment(segments[i]);
+        }
+        if (!valid) {
             throw new MetaTableException("Invalid basePackage for code generation: " + basePackage);
         }
         return basePackage;
+    }
+
+    private static boolean isJavaIdentifierSegment(String segment) {
+        if (segment.isEmpty() || segment.charAt(0) < 'a' || segment.charAt(0) > 'z') {
+            return false;
+        }
+        for (int i = 1; i < segment.length(); i++) {
+            char c = segment.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 模块目录/Flyway 迁移目录使用的 kebab-case slug（如 {@code smoke_order} → {@code smoke-order}）。 */

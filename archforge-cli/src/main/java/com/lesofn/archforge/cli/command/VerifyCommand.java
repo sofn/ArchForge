@@ -30,7 +30,6 @@ import picocli.CommandLine.Option;
 public class VerifyCommand implements Callable<Integer> {
 
     private static final Pattern FAILED_TASK = Pattern.compile("^> Task (\\S+) FAILED$", Pattern.MULTILINE);
-    private static final Pattern FAILED_TEST = Pattern.compile("^(\\S.* > .+) FAILED$", Pattern.MULTILINE);
     private static final Pattern COVERAGE = Pattern.compile("Rule violated for bundle (.+)$", Pattern.MULTILINE);
 
     @Option(names = "--docker-less",
@@ -69,8 +68,22 @@ public class VerifyCommand implements Callable<Integer> {
     }
 
     static Summary summarize(int exitCode, String gradleOutput) {
-        return new Summary(exitCode == 0, groups(FAILED_TASK, gradleOutput), groups(FAILED_TEST, gradleOutput), groups(COVERAGE,
+        return new Summary(exitCode == 0, groups(FAILED_TASK, gradleOutput), failedTests(gradleOutput), groups(COVERAGE,
                 gradleOutput));
+    }
+
+    private static List<String> failedTests(String text) {
+        List<String> found = new ArrayList<>();
+        for (String line : text.lines().toList()) {
+            if (line.startsWith("> Task ") || !line.endsWith(" FAILED")) {
+                continue;
+            }
+            String candidate = line.substring(0, line.length() - " FAILED".length()).strip();
+            if (candidate.contains(" > ") && !found.contains(candidate)) {
+                found.add(candidate);
+            }
+        }
+        return found;
     }
 
     private static List<String> groups(Pattern pattern, String text) {

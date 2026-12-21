@@ -25,7 +25,7 @@
     "src/main/resources/db/migration/golden-item/V1__golden_item_table.sql" : "68841c320cbcdaf27fbef45450824aa73b62d0d6170e4a7efbc3b4a67e99b179",
     "src/main/resources/db/migration/golden-item/V2__golden_item_menus.sql" : "b10c73fc6507bbdd0d1fb55acb0b56d2e87a193c296e5dbdd8daee25beab6130",
     "src/test/java/com/lesofn/archforge/goldenitem/GeneratedTestApplication.java" : "5ef4bf6d1f21269e08f7288c4f0c3e1a84e661dc98320a219eb5dd6e3c3bd429",
-    "src/test/java/com/lesofn/archforge/goldenitem/GoldenItemIntegrationTest.java" : "83781a0ffd5156c390f9fcd388bb1c541bbc33436b6b48f3092204c5504d960f",
+    "src/test/java/com/lesofn/archforge/goldenitem/GoldenItemIntegrationTest.java" : "a293d959a64e32a8383c82b141465b5d75a951f8d5a94a048c25d0afc14dddc6",
     "src/test/java/com/lesofn/archforge/goldenitem/ModuleArchitectureTest.java" : "a7ff8d550abb2a19dad41fe7de7b2fcc9ce2b22f926c2c51601907781edf1fe0"
   }
 }
