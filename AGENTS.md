@@ -131,6 +131,8 @@ Every code edit must be verified BEFORE moving on — "configured" is not
    (runs every gate across all modules and prints a PASS banner; Docker-less
    environments: `./gradlew verify -PexcludeTags=slow` skips the container-backed
    tests and the coverage floors — CI runs the full suite and enforces both, ADR-0014).
+   `./archforge verify --docker-less --json` runs the same gates and reduces the output to a JSON summary
+   (failed tasks, failed tests, coverage violations) — use it when a machine reads the result.
 7. **Never batch unverified edits** — fix loop violations immediately while
    the context is small; do not park them for a "final pass".
 
