@@ -2,7 +2,7 @@ package com.lesofn.archforge.task.internal.service;
 
 import static com.lesofn.archforge.task.api.errors.TaskErrorCode.TASK_NOT_EXISTS;
 
-import com.lesofn.archforge.task.internal.repository.TaskDao;
+import com.lesofn.archforge.task.internal.dao.TaskRepository;
 import com.lesofn.archforge.task.api.domain.Task;
 import com.lesofn.archforge.task.api.domain.TaskStatus;
 import com.lesofn.archforge.task.api.dto.TaskCreateRequest;
@@ -31,21 +31,21 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class TaskService {
 
-    private final TaskDao taskDao;
+    private final TaskRepository taskRepository;
 
     public Optional<Task> getTask(Long id) {
-        return taskDao.findById(id);
+        return taskRepository.findById(id);
     }
 
     public Task findById(Long id) {
-        return taskDao.findById(id).orElseThrow(() -> new TaskException(TASK_NOT_EXISTS));
+        return taskRepository.findById(id).orElseThrow(() -> new TaskException(TASK_NOT_EXISTS));
     }
 
     @Transactional
     public Long createTask(TaskCreateRequest request, Long uid) {
         long ownerUid = uid != null ? uid : 0L;
         Task task = Task.create(request.getTitle(), request.getDescription(), ownerUid);
-        Task saved = taskDao.save(task);
+        Task saved = taskRepository.save(task);
         return saved.getId();
     }
 
@@ -57,7 +57,7 @@ public class TaskService {
         if (uid != null) {
             task.reassign(uid);
         }
-        taskDao.save(task);
+        taskRepository.save(task);
         return true;
     }
 
@@ -65,7 +65,7 @@ public class TaskService {
     public Boolean deleteTask(Long id) {
         Task task = findById(id);
         task.softDelete();
-        taskDao.save(task);
+        taskRepository.save(task);
         return true;
     }
 
@@ -73,7 +73,7 @@ public class TaskService {
     public Boolean startTask(Long id) {
         Task task = findById(id);
         task.start();
-        taskDao.save(task);
+        taskRepository.save(task);
         return true;
     }
 
@@ -81,7 +81,7 @@ public class TaskService {
     public Boolean completeTask(Long id) {
         Task task = findById(id);
         task.complete();
-        taskDao.save(task);
+        taskRepository.save(task);
         return true;
     }
 
@@ -89,7 +89,7 @@ public class TaskService {
     public Boolean cancelTask(Long id) {
         Task task = findById(id);
         task.cancel();
-        taskDao.save(task);
+        taskRepository.save(task);
         return true;
     }
 
@@ -122,7 +122,7 @@ public class TaskService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        Page<Task> page = taskDao.findAll(spec, pageable);
+        Page<Task> page = taskRepository.findAll(spec, pageable);
         List<TaskResponse> list = page.getContent().stream()
                 .map(this::toResponse)
                 .toList();
@@ -130,7 +130,7 @@ public class TaskService {
     }
 
     public Page<Task> getTasksByPage(long uid, Pageable request) {
-        return taskDao.findByUid(uid, request);
+        return taskRepository.findByUid(uid, request);
     }
 
     private TaskResponse toResponse(Task task) {

@@ -1,4 +1,4 @@
-package com.lesofn.archforge.task.internal.repository;
+package com.lesofn.archforge.task.internal.dao;
 
 import com.lesofn.archforge.task.api.domain.Task;
 import org.springframework.data.domain.Page;
@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-public interface TaskDao extends JpaRepository<Task, Long>, JpaSpecificationExecutor<Task> {
+public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificationExecutor<Task> {
 
     @Modifying
     @Query("delete from Task task where task.uid=?1")

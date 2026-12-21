@@ -9,8 +9,10 @@ package) and `internal` (implementation). See
 
 ## Services
 
-- Interface in `api.service`, implementation in `internal.service` — see
-  [ADR-0005](../adr/0005-service-placement.md).
+- A service another module or a server consumes: interface in `api.service`, implementation in `internal.service`
+  ([ADR-0005](../adr/0005-service-placement.md)). A service only its own module uses stays a class in
+  `internal.service` ([ADR-0016](../adr/0016-l4-modules-are-self-contained.md)).
+- Repositories: `internal.dao`, named `*Repository` ([ADR-0010](../adr/0010-repositories-are-internal.md), ARCH-015).
 - `Sys*` in a class name means "maps to a `sys_*` table", not "system module
   HTTP path". `SysUserService` is the JPA-facing service over `sys_user`.
 - Controllers stay thin: they talk to `api.service` interfaces (or web-layer

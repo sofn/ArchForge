@@ -27,6 +27,13 @@ L4 Modules    archforge-module-*      ← flat at repo root, no group dir
   "business domain", not "optional" — **L4 is assembled by default**, same as
   L3. A user-repo module is assembled by its own `app` shell instead.
 
+## Shape of an L4 module
+
+One shape, defined by [ADR-0016](../adr/0016-l4-modules-are-self-contained.md): a root `package-info.java` with
+`@ApplicationModule`, then `api.{domain,dto,errors}` and `internal.{dao,service,web}`. Copy
+`archforge-module-task`; `archforge-module-cms` is the documented exception. The rules are ARCH-005 / ARCH-008 /
+ARCH-015 and `ModuleWiringConsistencyTest`.
+
 ## Placement test (L3 vs L4)
 
 | | L1/L3 framework built-in | L4 `archforge-module-*` |
