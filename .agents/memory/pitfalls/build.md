@@ -40,3 +40,5 @@
   spec that only delegates to `registerInfrastructureProperties` never mentions `org.testcontainers`: `checkSlowTags`
   missed `AdminApiIntegrationTest.groovy`, so the Docker-less `verify` was red on a clean `main` (2026-12). Tag such
   specs with `spock.lang.Tag("slow")`; `checkSlowTags` now also flags the delegation and any untagged `@SpringBootTest`.
+- **Under `archforge mcp` stdout is the protocol channel** — the wrapper's rebuild notice and any command's own
+  printing must not reach it; tool calls run the CLI as a child process and capture its output.

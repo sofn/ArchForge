@@ -44,8 +44,12 @@ IFLOW.md
 # Git worktrees
 .worktrees/
 
-# Claude local settings
+# Claude local settings; the mirror `archforge skills install claude` writes (source of truth: .agents/)
 .claude/settings.local.json
+.claude/skills/
+.claude/agents/
+.claude/commands/
+.claude/.archforge-skills
 
 # Runtime upload directory
 uploads/

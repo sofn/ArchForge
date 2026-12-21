@@ -23,6 +23,9 @@ Global flags: `--verbose` echoes every external command; `-h/--help` and
 ./archforge logs [-f] [name]    # tail logs/*.log; --infra / --stack for containers
 ./archforge restart             # stop + start the dev stack
 ./archforge doctor              # check JDK/docker/compose/pnpm/node/ports/repos/.env
+./archforge verify [--docker-less] [--json]
+                                # every gate via ./gradlew verify --continue; prints what failed,
+                                # full output in build/verify.log; exit code = Gradle's
 ./archforge build [-p tag]      # bootBuildImage backend + docker build frontends
 ./archforge build --allinone    # single-image build → archforge:allinone
 ./archforge new <project>       # scaffold a Spring Boot 4 app on the published BOM
@@ -77,15 +80,19 @@ generated 16-char (written to `.env`, with a WARN). After `up` the resolved
 password is synced into the postgres role — named volumes keep the first-init
 password otherwise. Non-generated passwords print masked (`abcd…wxyz`).
 
-### `skills` — AI tool snippets
+### `skills` — make `.agents/` visible to a tool
+
+The assets live once, in `.agents/` (skills, reviewer personas, commands). Devin and Codex read them and `AGENTS.md`
+natively. For a tool that only reads its own directory:
 
 ```bash
-./archforge skills tools          # tool → target file mapping
-./archforge skills install claude # append skill block (positional)
-./archforge skills remove codex
+./archforge skills tools            # what each tool gets
+./archforge skills install claude   # mirror .agents/{skills,agents,commands} into .claude/ (git-ignored)
+./archforge skills install cursor   # one rule file: .cursor/rules/archforge.mdc
+./archforge skills remove claude    # delete exactly what install wrote
 ```
 
-(`skills update` and `skills list` remain as hidden aliases.)
+Run `install` again after `.agents/` changes. (`skills update` and `skills list` remain as hidden aliases.)
 
 ### Misc
 
@@ -94,6 +101,12 @@ password otherwise. Non-generated passwords print masked (`abcd…wxyz`).
 ./archforge generate-completion bash|zsh   # shell completion script
 ./archforge help <command>        # same as <command> --help
 ```
+
+### MCP tools
+
+`./archforge mcp` (registered for agents in `.mcp.json`) exposes the read-only and verification commands:
+`project_info`, `skill_list`, `doctor`, `status`, `verify` (`dockerLess: boolean`), `meta_check`.
+Commands that change the environment — `up`, `down`, `db restore`, `skills install` — are deliberately not exposed.
 
 ## Notes
 
