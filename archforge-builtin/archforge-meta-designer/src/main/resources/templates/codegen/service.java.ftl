@@ -1,20 +1,21 @@
-package ${packageBase}.service;
+package ${packageBase}.internal.service;
 
-import ${packageBase}.dao.${entityName}Dao;
-import ${packageBase}.domain.${entityName};
-import ${packageBase}.dto.${entityName}CreateRequest;
-import ${packageBase}.dto.${entityName}ListRequest;
-import ${packageBase}.dto.${entityName}PageResult;
-import ${packageBase}.dto.${entityName}Response;
-import ${packageBase}.dto.${entityName}UpdateRequest;
-import ${packageBase}.error.${entityName}ErrorCode;
-import ${packageBase}.error.${entityName}Exception;
+import ${packageBase}.api.dto.${entityName}CreateRequest;
+import ${packageBase}.api.dto.${entityName}ListRequest;
+import ${packageBase}.api.dto.${entityName}PageResult;
+import ${packageBase}.api.dto.${entityName}Response;
+import ${packageBase}.api.dto.${entityName}UpdateRequest;
+import ${packageBase}.api.domain.${entityName};
+import ${packageBase}.api.errors.${entityName}ErrorCode;
+import ${packageBase}.api.errors.${entityName}Exception;
+import ${packageBase}.internal.dao.${entityName}Repository;
 import jakarta.persistence.criteria.Predicate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,10 +28,10 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class ${entityName}Service {
 
-    private final ${entityName}Dao ${entityName?uncap_first}Dao;
+    private final ${entityName}Repository ${entityName?uncap_first}Repository;
 
     public Optional<${entityName}> getById(Long id) {
-        return ${entityName?uncap_first}Dao.findById(id)
+        return ${entityName?uncap_first}Repository.findById(id)
                 .filter(it -> !Boolean.TRUE.equals(it.getDeleted()));
     }
 
@@ -45,7 +46,7 @@ public class ${entityName}Service {
     @Transactional
     public Long create(${entityName}CreateRequest request) {
         ${entityName} entity = ${entityName}.create(request);
-        ${entityName} saved = ${entityName?uncap_first}Dao.save(entity);
+        ${entityName} saved = ${entityName?uncap_first}Repository.save(entity);
         return saved.getId();
     }
 
@@ -53,7 +54,7 @@ public class ${entityName}Service {
     public Boolean update(${entityName}UpdateRequest request) {
         ${entityName} entity = findById(request.getId());
         entity.updateFrom(request);
-        ${entityName?uncap_first}Dao.save(entity);
+        ${entityName?uncap_first}Repository.save(entity);
         return true;
     }
 
@@ -61,7 +62,7 @@ public class ${entityName}Service {
     public Boolean delete(Long id) {
         ${entityName} entity = findById(id);
         entity.softDelete();
-        ${entityName?uncap_first}Dao.save(entity);
+        ${entityName?uncap_first}Repository.save(entity);
         return true;
     }
 
@@ -94,7 +95,7 @@ public class ${entityName}Service {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        Page<${entityName}> page = ${entityName?uncap_first}Dao.findAll(spec, pageable);
+        Page<${entityName}> page = ${entityName?uncap_first}Repository.findAll(spec, pageable);
         List<${entityName}Response> list = page.getContent().stream()
                 .map(this::toResponse)
                 .toList();
@@ -111,7 +112,10 @@ public class ${entityName}Service {
         return response;
     }
 
-    private static String escapeLike(String value) {
+    private static String escapeLike(@Nullable String value) {
+        if (value == null) {
+            return "";
+        }
         return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

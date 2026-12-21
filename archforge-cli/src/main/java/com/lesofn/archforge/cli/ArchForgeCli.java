@@ -16,6 +16,7 @@ import com.lesofn.archforge.cli.command.RestartCommand;
 import com.lesofn.archforge.cli.command.SkillsCommand;
 import com.lesofn.archforge.cli.command.StatusCommand;
 import com.lesofn.archforge.cli.command.UpCommand;
+import com.lesofn.archforge.cli.command.VerifyCommand;
 import com.lesofn.archforge.cli.mcp.McpServerMode;
 import com.lesofn.archforge.cli.proc.ProcessRunner;
 import java.util.Objects;
@@ -37,6 +38,7 @@ import picocli.CommandLine.Option;
                 "  archforge dev                 run backend bootRun + pnpm dev (detached, logs/)",
                 "  archforge up                  run the whole stack as containers",
                 "  archforge status              what's running right now",
+                "  archforge verify --docker-less  every gate, with a PASS/FAIL summary (--json for agents)",
                 "  archforge down -v             stop everything AND drop dev data",
                 "  archforge db restore f.sql    restore a backup (asks YES)",
                 "",
@@ -51,6 +53,7 @@ import picocli.CommandLine.Option;
                 LogsCommand.class,
                 RestartCommand.class,
                 DoctorCommand.class,
+                VerifyCommand.class,
                 BuildCommand.class,
                 DbCommand.class,
                 InfraCommand.class,

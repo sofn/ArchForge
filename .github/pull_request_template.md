@@ -8,7 +8,7 @@
 
 ## Impact
 
-- [ ] Breaking change (recorded in ArchForge `AGENTS.md` → Breaking Changes)
+- [ ] Breaking change (recorded in ArchForge `docs/breaking-changes.md`)
 - [ ] API contract change (ArchForge merged first; client types regenerated)
 - [ ] Docs updated (English and Chinese)
 - [ ] Structural decision recorded as an ADR in ArchForge `docs/adr/`

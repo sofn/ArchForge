@@ -158,7 +158,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setInputType("date");
         col.setDateType("date");
         col.setDateValueFormat("YYYY-MM-DD");
-        col.setJavaDefaultValue("LocalDate.now()");
+        col.setJavaDefaultValue("LocalDate.now(java.time.ZoneId.systemDefault())");
         col.setTsDefaultValue(escape("2026-01-01"));
         col.getImports().add("java.time.LocalDate");
         addNotNullValidator(col);
@@ -172,7 +172,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setInputType("datetime");
         col.setDateType("datetime");
         col.setDateValueFormat("YYYY-MM-DD HH:mm:ss");
-        col.setJavaDefaultValue("LocalDateTime.now()");
+        col.setJavaDefaultValue("LocalDateTime.now(java.time.ZoneId.systemDefault())");
         col.setTsDefaultValue(escape("2026-01-01 00:00:00"));
         col.getImports().add("java.time.LocalDateTime");
         addNotNullValidator(col);
@@ -306,7 +306,7 @@ public class DefaultCodeGenTypeHandler implements CodeGenTypeHandler {
         col.setInputType("datetime");
         col.setDateType("datetime");
         col.setDateValueFormat("YYYY-MM-DDTHH:mm:ssZ");
-        col.setJavaDefaultValue("OffsetDateTime.now()");
+        col.setJavaDefaultValue("OffsetDateTime.now(java.time.ZoneId.systemDefault())");
         col.setTsDefaultValue(escape("2026-01-01T00:00:00+00:00"));
         col.getImports().add("java.time.OffsetDateTime");
         col.getJpaAnnotations().add("@JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)");

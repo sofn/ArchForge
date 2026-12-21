@@ -12,7 +12,7 @@ import org.springframework.context.annotation.FilterType;
         basePackages = "${packageBase}",
         excludeFilters = @ComponentScan.Filter(
                 type = FilterType.ASSIGNABLE_TYPE,
-                classes = ${packageBase}.rest.${entityName}Controller.class))
+                classes = ${packageBase}.internal.web.${entityName}Controller.class))
 public class GeneratedTestApplication {
     public static void main(String[] args) {
         SpringApplication.run(GeneratedTestApplication.class, args);

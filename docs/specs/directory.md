@@ -16,6 +16,7 @@ ArchForge/
 │   └── archforge-meta-designer/
 ├── archforge-module-cms/
 ├── archforge-module-task/
+├── archforge-codegen-golden/   # generator output, committed and gated (ADR-0017) — not assembled anywhere
 ├── archforge-infrastructure/
 ├── archforge-server-admin/
 ├── archforge-server-web/
@@ -32,7 +33,7 @@ ArchForge/
 │   ├── architecture.md     # three-repo runtime map
 │   ├── adr/                # architecture decision records (see docs/adr/README.md)
 │   └── specs/              # CI-gated standards (paths, naming, security, …)
-├── .agents/skills/         # tutorial-style backend standard (AI-consumed)
+├── .agents/                # AI assets: skills/<name>/SKILL.md, agents/, commands/, memory/, changes/
 ├── config/                 # checkstyle / spotbugs / forbiddenapis / OWASP
 ├── docker/                 # compose infra (Postgres, Redis, …) — not prefixed
 ├── Makefile                # convenience wrappers around gradle / compose

@@ -102,6 +102,12 @@ tasks.named<Test>("test") {
         fileTree("${rootDir}/scripts") { include("**/*.sh") },
         fileTree("${rootDir}/archforge-server-web/src/main/resources") { include("application*.yaml") },
         file("${rootDir}/repos.yaml"),
+        // AgentAssetsConsistencyTest
+        fileTree("${rootDir}/.agents"),
+        fileTree("${rootDir}/docs") { include("**/*.md") },
+        file("${rootDir}/.github/CODEOWNERS"),
+        rootProject.files("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md", "README.zh-CN.md",
+            "archforge-cli/README.md"),
         // SpringBootVersionSingleSourceTest
         file("${rootDir}/gradle.properties"),
         fileTree(rootDir) {

@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info:
+  title: oasdiff gate self-test (base)
+  version: "1"
+paths:
+  /ping:
+    get:
+      operationId: ping
+      responses:
+        "200":
+          description: ok

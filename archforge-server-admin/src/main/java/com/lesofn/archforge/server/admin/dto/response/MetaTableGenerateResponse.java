@@ -1,5 +1,6 @@
 package com.lesofn.archforge.server.admin.dto.response;
 
+import java.util.List;
 import lombok.Data;
 import org.jspecify.annotations.Nullable;
 
@@ -18,4 +19,7 @@ public class MetaTableGenerateResponse {
 
     /** 生成文件数量 */
     private int files;
+
+    /** 被跳过的文件（自上次生成后被修改、删除或为已存在的迁移文件），相对工作区根目录 */
+    private List<String> skippedFiles = List.of();
 }

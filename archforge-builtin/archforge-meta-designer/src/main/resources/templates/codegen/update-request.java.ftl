@@ -1,4 +1,4 @@
-package ${packageBase}.dto;
+package ${packageBase}.api.dto;
 
 <#list imports as imp>
 import ${imp};
@@ -8,9 +8,11 @@ import ${imp};
 import ${imp};
 </#if>
 </#list>
+import org.jspecify.annotations.Nullable;
 import lombok.Data;
 
 @Data
+@SuppressWarnings("NullAway.Init") // Jackson-populated DTO
 public class ${entityName}UpdateRequest {
 
     private Long id;
@@ -21,6 +23,6 @@ public class ${entityName}UpdateRequest {
     ${anno}
 </#if>
 </#list>
-    private ${col.javaType} ${col.fieldName};
+    private @Nullable ${col.javaType} ${col.fieldName};
 </#list>
 }

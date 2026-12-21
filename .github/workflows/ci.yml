@@ -55,6 +55,9 @@ jobs:
   build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest
+    env:
+      OASDIFF_VERSION: "1.42.0"
+      DIFF_COVER_VERSION: "12.0.0"
     defaults:
       run:
         working-directory: ArchForge
@@ -107,6 +110,25 @@ jobs:
         if: always()
         run: ./gradlew jacocoAggregateReport --no-daemon -x test
 
+      # The two change-level gates below compare against "main before this change". On a pull request that is the
+      # target branch; on a direct push it is the commit the ref pointed at before the push — comparing a pushed
+      # commit with origin/main would compare it with itself (ADR-0015).
+      - name: Resolve comparison base
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1
+            BASE="$(git rev-parse "origin/${{ github.base_ref }}")"
+          else
+            BASE="${{ github.event.before }}"
+            if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+                || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+              BASE=""
+            fi
+          fi
+          echo "sha=${BASE}" >> "$GITHUB_OUTPUT"
+          echo "comparison base: ${BASE:-none (new ref or rewritten history)}"
+
       - name: Diff coverage report (PR comment)
         if: github.event_name == 'pull_request'
         uses: madrapps/jacoco-report@v1.8.0
@@ -119,12 +141,11 @@ jobs:
           update-comment: true
 
       - name: Diff coverage gate (new code < 60% fails)
-        if: github.event_name == 'pull_request'
+        if: steps.base.outputs.sha != ''
         run: |
-          pipx install diff-cover
-          git fetch origin "${{ github.base_ref }}" --depth=1
+          pipx install "diff-cover==${DIFF_COVER_VERSION}"
           diff-cover build/reports/jacoco/jacocoAggregateReport.xml \
-            --compare-branch "origin/${{ github.base_ref }}" \
+            --compare-branch "${{ steps.base.outputs.sha }}" \
             --fail-under 60
 
       - name: Error-code registration check (contract sync)
@@ -144,25 +165,44 @@ jobs:
             exit 1
           fi
 
-      - name: Install oasdiff
-        run: curl -sSf https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh | sh
+      - name: Install oasdiff (pinned release, checksum-verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          ASSET="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/${ASSET}"
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/checksums.txt"
+          grep " ${ASSET}\$" checksums.txt | sha256sum --check -
+          tar -xzf "${ASSET}" oasdiff
+          sudo install -m 0755 oasdiff /usr/local/bin/oasdiff
+          oasdiff --version
 
-      # Breaking-change gate: compare the regenerated committed contract against
-      # the contract as it stands on the target branch. Using the *published*
-      # contract as base keeps the gate honest — the PR's own spec diff cannot
-      # hide a break.
+      # A gate that cannot fail is not a gate: prove that the command line used below exits non-zero on a known
+      # breaking change (ADR-0015).
+      - name: Contract gate self-test
+        run: |
+          set +e
+          oasdiff breaking --fail-on ERR scripts/fixtures/oasdiff/base.yaml scripts/fixtures/oasdiff/breaking.yaml \
+            > /tmp/oasdiff-self-test.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/oasdiff-self-test.log
+          if [ "$code" -ne 1 ]; then
+            echo "::error::oasdiff gate self-test expected exit 1, got ${code} — the contract gate is not effective"
+            exit 1
+          fi
+          echo "self-test ok: oasdiff fails on a breaking change"
+
+      # Compare the regenerated contract with the contract as it stood before this change. An intended break is one
+      # line in spec/breaking-changes-accepted.md.
       - name: Contract diff (breaking changes fail)
         run: |
-          BASE_REF="${{ github.base_ref }}"
-          BASE_REF="${BASE_REF:-main}"
-          git fetch origin "$BASE_REF" --depth=1 || true
-          if git cat-file -e "origin/${BASE_REF}:spec/openapi.yaml" 2>/dev/null; then
-            git show "origin/${BASE_REF}:spec/openapi.yaml" > /tmp/base-openapi.yaml
-            oasdiff breaking /tmp/base-openapi.yaml \
-              spec/openapi.yaml \
-              --format text
+          BASE="${{ steps.base.outputs.sha }}"
+          if [ -n "$BASE" ] && git cat-file -e "${BASE}:spec/openapi.yaml" 2>/dev/null; then
+            git show "${BASE}:spec/openapi.yaml" > "$RUNNER_TEMP/base-openapi.yaml"
+            oasdiff breaking --fail-on ERR --err-ignore spec/breaking-changes-accepted.md \
+              "$RUNNER_TEMP/base-openapi.yaml" spec/openapi.yaml --format text
           else
-            echo "::warning::no spec/openapi.yaml on origin/${BASE_REF} yet — skipping breaking-change diff"
+            echo "::warning::no comparison base with a spec/openapi.yaml — skipping the breaking-change diff"
           fi
 
       - name: Upload coverage report

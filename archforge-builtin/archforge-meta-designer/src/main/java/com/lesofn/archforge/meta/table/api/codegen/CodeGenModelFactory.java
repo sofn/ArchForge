@@ -16,12 +16,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 public final class CodeGenModelFactory {
 
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^A-Za-z0-9]+");
     private static final Pattern SAFE_BASE_PATH = Pattern.compile("^/[A-Za-z0-9/_-]+$");
+    /** Kernel and shell packages a generated module must never land in. */
+    private static final Set<String> RESERVED_PACKAGES = Set.of(
+            "common", "infrastructure", "server", "starter", "cli", "meta", "user");
 
     private CodeGenModelFactory() {
     }
@@ -39,11 +44,15 @@ public final class CodeGenModelFactory {
         String className = toClassName(tableCode);
         String basePath = options.getBasePath();
         if (basePath == null || basePath.isBlank()) {
-            basePath = "/generated/" + tableCode;
+            basePath = "/admin/" + toModuleSlug(tableCode);
         } else {
             validateBasePath(basePath);
         }
-        String packageBase = "com.lesofn.archforge.generated." + javaPackage;
+        @Nullable
+        String configuredBasePackage = options.getBasePackage();
+        String packageBase = configuredBasePackage != null && !configuredBasePackage.isBlank()
+                ? validateBasePackage(configuredBasePackage)
+                : "com.lesofn.archforge." + validateModulePackage(javaPackage);
         String safeTableName = tableName == null ? "" : tableName;
 
         model.put("tableCode", tableCode);
@@ -61,8 +70,9 @@ public final class CodeGenModelFactory {
         model.put("entityName", className);
         model.put("packageBase", packageBase);
         model.put("basePath", basePath);
-        model.put("moduleCode", generateModuleCode(tableCode));
+        model.put("moduleCode", resolveErrorModuleCode(options.getErrorModuleCode(), tableCode));
         model.put("moduleSlug", toModuleSlug(tableCode));
+        model.put("moduleId", toModuleSlug(tableCode));
         model.put("physicalTableName", table.physicalTableName());
 
         List<MetaColumn> workingColumns = new ArrayList<>(columns);
@@ -105,6 +115,8 @@ public final class CodeGenModelFactory {
         model.put("listVisibleColumns", listVisibleColumns);
         model.put("requiredColumns", requiredColumns);
         model.put("keywordColumns", keywordColumns);
+        boolean hasOptionalColumns = codeGenColumns.stream().anyMatch(col -> !col.isRequired());
+        model.put("hasOptionalColumns", hasOptionalColumns);
 
         Set<String> imports = new LinkedHashSet<>();
         Set<String> jpaImports = new LinkedHashSet<>();
@@ -115,11 +127,38 @@ public final class CodeGenModelFactory {
             validatorImports.addAll(col.getValidatorImports());
         }
 
-        Set<String> entityImports = new LinkedHashSet<>(imports);
+        Set<String> entityImports = new TreeSet<>(imports);
         entityImports.addAll(jpaImports);
-        entityImports.removeIf(s -> s.startsWith("jakarta.persistence."));
+        entityImports.addAll(List.of(
+                "com.lesofn.archforge.common.repository.BaseEntity",
+                packageBase + ".api.dto." + className + "CreateRequest",
+                packageBase + ".api.dto." + className + "UpdateRequest",
+                "jakarta.persistence.Entity", "jakarta.persistence.GeneratedValue",
+                "jakarta.persistence.GenerationType", "jakarta.persistence.Id", "jakarta.persistence.Table",
+                "lombok.EqualsAndHashCode", "lombok.Getter", "lombok.NoArgsConstructor", "lombok.Setter",
+                "lombok.ToString"));
+        boolean usesColumn = codeGenColumns.stream()
+                .anyMatch(col -> col.getJpaAnnotations().stream().anyMatch(anno -> anno.startsWith("@Column")));
+        if (usesColumn) {
+            entityImports.add("jakarta.persistence.Column");
+        }
+        if (hasOptionalColumns) {
+            entityImports.add("org.jspecify.annotations.Nullable");
+        }
+        Set<String> searchableImports = new TreeSet<>();
+        Set<String> listVisibleImports = new TreeSet<>();
+        for (CodeGenColumn col : codeGenColumns) {
+            if (col.isSearchable()) {
+                searchableImports.addAll(col.getImports());
+            }
+            if (col.isListVisible()) {
+                listVisibleImports.addAll(col.getImports());
+            }
+        }
 
         model.put("imports", new ArrayList<>(imports));
+        model.put("searchableImports", new ArrayList<>(searchableImports));
+        model.put("listVisibleImports", new ArrayList<>(listVisibleImports));
         model.put("entityImports", new ArrayList<>(entityImports));
         model.put("validatorImports", new ArrayList<>(validatorImports));
 
@@ -382,9 +421,54 @@ public final class CodeGenModelFactory {
         return sb.toString();
     }
 
-    private static int generateModuleCode(String tableCode) {
-        int hash = tableCode.hashCode();
-        return Math.floorMod(hash, 9000) + 100;
+    static int resolveErrorModuleCode(@Nullable Integer requested, String tableCode) {
+        if (requested == null) {
+            return 50 + Math.floorMod(tableCode.hashCode(), 50);
+        }
+        if (requested < 1 || requested > 99) {
+            throw new MetaTableException("errorModuleCode must be 1..99 (code = project*10000 + module*100 + node): " +
+                    requested);
+        }
+        return requested;
+    }
+
+    private static String validateModulePackage(String javaPackage) {
+        if (javaPackage.isEmpty() || RESERVED_PACKAGES.contains(javaPackage)) {
+            throw new MetaTableException("tableCode maps to a reserved package: " + javaPackage);
+        }
+        return javaPackage;
+    }
+
+    private static String validateBasePackage(String basePackage) {
+        if (!basePackage.startsWith("com.lesofn.archforge.")) {
+            throw new MetaTableException("basePackage must start with com.lesofn.archforge.: " + basePackage);
+        }
+        String firstSegment = basePackage.substring("com.lesofn.archforge.".length()).split("\\.", 2)[0];
+        if (RESERVED_PACKAGES.contains(firstSegment)) {
+            throw new MetaTableException("basePackage maps to a reserved package: " + basePackage);
+        }
+        String[] segments = basePackage.split("\\.", -1);
+        boolean valid = segments.length >= 2;
+        for (int i = 0; valid && i < segments.length; i++) {
+            valid = isJavaIdentifierSegment(segments[i]);
+        }
+        if (!valid) {
+            throw new MetaTableException("Invalid basePackage for code generation: " + basePackage);
+        }
+        return basePackage;
+    }
+
+    private static boolean isJavaIdentifierSegment(String segment) {
+        if (segment.isEmpty() || segment.charAt(0) < 'a' || segment.charAt(0) > 'z') {
+            return false;
+        }
+        for (int i = 1; i < segment.length(); i++) {
+            char c = segment.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 模块目录/Flyway 迁移目录使用的 kebab-case slug（如 {@code smoke_order} → {@code smoke-order}）。 */

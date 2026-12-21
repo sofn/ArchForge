@@ -18,7 +18,7 @@ import com.lesofn.archforge.task.api.dto.TaskResponse;
 import com.lesofn.archforge.task.api.dto.TaskUpdateRequest;
 import com.lesofn.archforge.task.api.errors.TaskErrorCode;
 import com.lesofn.archforge.task.api.errors.TaskException;
-import com.lesofn.archforge.task.internal.repository.TaskDao;
+import com.lesofn.archforge.task.internal.dao.TaskRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -33,12 +33,12 @@ import org.springframework.data.jpa.domain.Specification;
 
 class TaskServiceTest {
 
-    private final TaskDao taskDao = mock(TaskDao.class);
-    private final TaskService service = new TaskService(taskDao);
+    private final TaskRepository taskRepository = mock(TaskRepository.class);
+    private final TaskService service = new TaskService(taskRepository);
 
     @Test
     void createSavesAnOpenTaskOwnedByTheCaller() {
-        when(taskDao.save(any(Task.class))).thenAnswer(invocation -> {
+        when(taskRepository.save(any(Task.class))).thenAnswer(invocation -> {
             Task task = invocation.getArgument(0);
             task.setId(41L);
             return task;
@@ -50,7 +50,7 @@ class TaskServiceTest {
         assertEquals(41L, service.createTask(request, 9L));
 
         ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
-        verify(taskDao).save(saved.capture());
+        verify(taskRepository).save(saved.capture());
         assertEquals("ship it", saved.getValue().getTitle());
         assertEquals(9L, saved.getValue().getUid());
         assertEquals(TaskStatus.CREATED, saved.getValue().getStatus());
@@ -58,7 +58,7 @@ class TaskServiceTest {
 
     @Test
     void aMissingTaskIsATaskError() {
-        when(taskDao.findById(5L)).thenReturn(Optional.empty());
+        when(taskRepository.findById(5L)).thenReturn(Optional.empty());
 
         TaskException e = assertThrows(TaskException.class, () -> service.startTask(5L));
 
@@ -69,21 +69,21 @@ class TaskServiceTest {
     @Test
     void lifecycleCommandsPersistTheNewState() {
         Task task = Task.create("t", null, 1L);
-        when(taskDao.findById(3L)).thenReturn(Optional.of(task));
+        when(taskRepository.findById(3L)).thenReturn(Optional.of(task));
 
         assertTrue(service.startTask(3L));
         assertEquals(TaskStatus.IN_PROGRESS, task.getStatus());
         assertTrue(service.completeTask(3L));
         assertEquals(TaskStatus.COMPLETED, task.getStatus());
-        verify(taskDao, org.mockito.Mockito.times(2)).save(task);
+        verify(taskRepository, org.mockito.Mockito.times(2)).save(task);
     }
 
     @Test
     void cancelAndDeleteWorkOnOpenTasks() {
         Task cancelled = Task.create("a", null, 1L);
         Task deleted = Task.create("b", null, 1L);
-        when(taskDao.findById(1L)).thenReturn(Optional.of(cancelled));
-        when(taskDao.findById(2L)).thenReturn(Optional.of(deleted));
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(cancelled));
+        when(taskRepository.findById(2L)).thenReturn(Optional.of(deleted));
 
         assertTrue(service.cancelTask(1L));
         assertTrue(service.deleteTask(2L));
@@ -95,7 +95,7 @@ class TaskServiceTest {
     @Test
     void updateRenamesAndReassignsWhenAnOwnerIsGiven() {
         Task task = Task.create("old", null, 1L);
-        when(taskDao.findById(8L)).thenReturn(Optional.of(task));
+        when(taskRepository.findById(8L)).thenReturn(Optional.of(task));
         TaskUpdateRequest request = new TaskUpdateRequest();
         request.setId(8L);
         request.setTitle("new");
@@ -105,7 +105,7 @@ class TaskServiceTest {
 
         assertEquals("new", task.getTitle());
         assertEquals(4L, task.getUid());
-        verify(taskDao).save(task);
+        verify(taskRepository).save(task);
     }
 
     @Test
@@ -115,7 +115,7 @@ class TaskServiceTest {
         task.setId(11L);
         LocalDateTime created = LocalDateTime.of(2026, 10, 8, 12, 0);
         task.setCreateTime(created);
-        when(taskDao.findAll(any(Specification.class), any(Pageable.class)))
+        when(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(task), PageRequest.of(0, 10), 1));
         TaskListRequest request = new TaskListRequest();
         request.setCurrentPage(0);
@@ -125,7 +125,7 @@ class TaskServiceTest {
         TaskPageResponse<TaskResponse> page = service.searchTasks(request);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(taskDao).findAll(any(Specification.class), pageable.capture());
+        verify(taskRepository).findAll(any(Specification.class), pageable.capture());
         assertEquals(0, pageable.getValue().getPageNumber());
         assertEquals(10, pageable.getValue().getPageSize());
         TaskResponse row = page.getList().get(0);
@@ -139,7 +139,7 @@ class TaskServiceTest {
     @Test
     void pagingByOwnerDelegatesToTheDao() {
         Page<Task> expected = new PageImpl<>(List.of());
-        when(taskDao.findByUid(3L, PageRequest.of(0, 5))).thenReturn(expected);
+        when(taskRepository.findByUid(3L, PageRequest.of(0, 5))).thenReturn(expected);
 
         assertEquals(expected, service.getTasksByPage(3L, PageRequest.of(0, 5)));
     }

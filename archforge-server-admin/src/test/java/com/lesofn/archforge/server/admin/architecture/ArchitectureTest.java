@@ -2,18 +2,22 @@ package com.lesofn.archforge.server.admin.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaPackage;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.modulith.ApplicationModule;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -102,21 +106,30 @@ class ArchitectureTest {
     }
 
     /**
-     * ARCH-015 (ADR-0010): a repository is a module's persistence detail. Spring Data repositories and their custom
-     * fragments live in the module's {@code internal} packages; other modules read through {@code api} services.
+     * ARCH-015 (ADR-0010, ADR-0016): a repository is a module's persistence detail. Every Spring Data repository in
+     * the codebase is named {@code *Repository} and lives in an {@code internal.dao} package, together with its
+     * custom fragments; other modules read through {@code api} services. No package list: a new module is covered.
      */
     @Test
     void repositoriesLiveInInternalPackages() {
         classes()
-                .that()
-                .resideInAnyPackage("..archforge.user..", "..archforge.meta..", "..archforge.cms..", "..archforge.task..")
-                .and(DescribedPredicate.describe("are Spring Data repositories or their custom fragments",
+                .that(DescribedPredicate.describe("are Spring Data repositories",
                         (JavaClass javaClass) -> javaClass.isAssignableTo(
-                                org.springframework.data.repository.Repository.class) || javaClass.getSimpleName().endsWith(
-                                        "RepositoryImpl") || javaClass.getSimpleName().endsWith("RepositoryCustom")))
+                                org.springframework.data.repository.Repository.class)))
                 .should()
-                .resideInAPackage("..internal..")
-                .because("ARCH-015: repositories are internal; cross-module reads go through api services (ADR-0010)")
+                .resideInAPackage("..internal.dao..")
+                .andShould()
+                .haveSimpleNameEndingWith("Repository")
+                .because("ARCH-015: repositories are *Repository in internal.dao (ADR-0010, ADR-0016)")
+                .check(classes);
+        classes()
+                .that()
+                .haveSimpleNameEndingWith("RepositoryImpl")
+                .or()
+                .haveSimpleNameEndingWith("RepositoryCustom")
+                .should()
+                .resideInAPackage("..internal.dao..")
+                .because("ARCH-015: repository fragments live next to their repository (ADR-0010)")
                 .check(classes);
     }
 
@@ -124,8 +137,7 @@ class ArchitectureTest {
     void domainModulesShouldNotDependOnServerApplications() {
         noClasses()
                 .that()
-                .resideInAnyPackage("..archforge.domain..", "..archforge.user..", "..archforge.cms..",
-                        "..archforge.meta.table..")
+                .resideInAnyPackage(domainModuleRoots().stream().map(root -> root + "..").toArray(String[]::new))
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("..archforge.server..")
@@ -162,23 +174,41 @@ class ArchitectureTest {
     }
 
     /**
-     * ADR-0001: domain modules contain exactly {@code api} + {@code internal} top-level
-     * packages. The collapsed {@code domain/}/{@code infrastructure/} trees must not
-     * regrow — a class placed there fails the build.
+     * ARCH-008 (ADR-0001, ADR-0016): a domain module contains its root package (the {@code package-info} only),
+     * {@code api} and {@code internal} — nothing else. The module list is the set of
+     * {@code @ApplicationModule(type = CLOSED)} packages that are not application shells, so a new module is covered
+     * the moment its root {@code package-info.java} exists. {@code testing} is the module's testFixtures package
+     * (test data builders): those jars are on this test's classpath and are not "test classes" to ArchUnit.
      */
     @Test
     void domainModulesOnlyContainApiAndInternal() {
-        noClasses()
-                .should()
-                .resideInAnyPackage(
-                        "com.lesofn.archforge.user.domain..",
-                        "com.lesofn.archforge.user.infrastructure..",
-                        "com.lesofn.archforge.cms.domain..",
-                        "com.lesofn.archforge.cms.infrastructure..",
-                        "com.lesofn.archforge.meta.table.domain..",
-                        "com.lesofn.archforge.meta.table.infrastructure..")
-                .because("ARCH-008: domain modules contain exactly api+internal (ADR-0001)")
-                .check(classes);
+        for (String root : domainModuleRoots()) {
+            classes()
+                    .that()
+                    .resideInAPackage(root + "..")
+                    .should()
+                    .resideInAnyPackage(root, root + ".api..", root + ".internal..", root + ".testing..")
+                    .because("ARCH-008: domain modules contain exactly api+internal (ADR-0001)")
+                    .check(classes);
+        }
+    }
+
+    /** Root packages of the L3/L4 modules: closed Modulith modules that are not application shells. */
+    private static Set<String> domainModuleRoots() {
+        Set<String> roots = new TreeSet<>();
+        for (JavaPackage candidate : classes.getPackage("com.lesofn.archforge").getSubpackagesInTree()) {
+            if (!candidate.isAnnotatedWith(ApplicationModule.class)) {
+                continue;
+            }
+            ApplicationModule module = candidate.getAnnotationOfType(ApplicationModule.class);
+            if (module.type() == ApplicationModule.Type.CLOSED && !module.id().startsWith("server-")) {
+                roots.add(candidate.getName());
+            }
+        }
+        if (roots.size() < 4) {
+            throw new IllegalStateException("expected at least user, meta.table, cms and task, found " + roots);
+        }
+        return roots;
     }
 
     /** Naming: MapStruct converters are {@code *Convertor}, never {@code *Mapper}. */
@@ -298,6 +328,19 @@ class ArchitectureTest {
                         .byAnyPackage("..meta.table..", "..archforge.server.admin..")
                         .because("ARCH-014: meta-designer is design-time only — reached inside meta.table" +
                                 " or from the server-admin design shell"))
+                .check(classes);
+    }
+
+    /**
+     * ARCH-016 (ADR-0015): constructor injection only. An {@code @Autowired} field hides a dependency from the
+     * constructor, from tests, and from NullAway.
+     */
+    @Test
+    void noFieldInjection() {
+        noFields()
+                .should()
+                .beAnnotatedWith(org.springframework.beans.factory.annotation.Autowired.class)
+                .because("ARCH-016: inject through the constructor (@RequiredArgsConstructor), never an @Autowired field")
                 .check(classes);
     }
 }

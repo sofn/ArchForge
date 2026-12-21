@@ -24,7 +24,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * <li>字符串包名不产生 common → domain 编译依赖（ARCH-006 不破）；
  * <li>Hibernate 只注册 classpath 上真实存在的 {@code @Entity}，Spring Data 只为 classpath 上存在的
  * Repository 接口建 Bean——各 app 自动适配自己的装配集（server-web 不装 meta-table 即不建其仓库）；
- * <li>生成的 {@code archforge-module-*} 模块（{@code com.lesofn.archforge.generated.*}）零配置被接管。
+ * <li>生成的 {@code archforge-module-*} 模块（{@code com.lesofn.archforge.<name>.*}）零配置被接管。
  * </ul>
  *
  * <p>

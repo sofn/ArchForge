@@ -4,7 +4,7 @@ One-liner index → `tech-<topic>.md` deep-dives. Add a row when a topic file is
 
 | Topic | File | Summary |
 |-------|------|---------|
-| _(empty — add as topics accrue)_ | | |
+| Code generator | `tech-codegen.md` | definition → model → templates → manifest-planned write; the golden module is its gate |
 
 Distinctions:
 - `memory/` = what we learned the hard way (pitfalls, decisions, preferences)

@@ -38,15 +38,15 @@ public class ScopedValueContextTest {
                 ctx,
                 () -> {
                     // ScopedValue automatically propagates to StructuredTaskScope child threads
-                    try (var scope = StructuredTaskScope.open()) {
-                        var task1 = scope.fork(
+                    try (StructuredTaskScope<Object, Void> scope = StructuredTaskScope.open()) {
+                        StructuredTaskScope.Subtask<String> task1 = scope.fork(
                                 () -> {
                                     RequestContext childCtx = ScopedValueContext.getRequestContext();
                                     assertNotNull(childCtx);
                                     assertEquals("parent-request", childCtx.getRequestId());
                                     return childCtx.getRequestId();
                                 });
-                        var task2 = scope.fork(
+                        StructuredTaskScope.Subtask<Long> task2 = scope.fork(
                                 () -> {
                                     RequestContext childCtx = ScopedValueContext.getRequestContext();
                                     assertNotNull(childCtx);

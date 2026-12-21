@@ -41,7 +41,28 @@ def main() -> int:
 
     missing_doc = sorted(m for m in declared_modules | set(registered) if m not in doc)
 
+    # Modules that carry their own ProjectModule enum (generated business modules).
+    own_modules: dict[int, str] = {}
     problems = []
+    for src in Path(".").rglob("*ProjectModule.java"):
+        if "build" in src.parts or src.name == "ArchForgeProjectModule.java":
+            continue
+        text = src.read_text(encoding="utf-8")
+        match = re.search(r'INSTANCE\(\s*"[^"]*",\s*(\d+),\s*"[^"]*",\s*(\d+)\s*\)', text)
+        if not match:
+            continue
+        code = int(match.group(2))
+        if not 1 <= code <= 99:
+            problems.append(f"  {src}: module code {code} is outside 1..99")
+        if code in own_modules:
+            problems.append(f"  {src}: module code {code} is also used by {own_modules[code]}")
+        own_modules[code] = str(src)
+        if f"| `{src.stem}` |" not in doc:
+            problems.append(f"  {src.stem} ({src}) is not documented in {sys.argv[1]}")
+    central_codes = {int(c) for c in re.findall(r'^\s{4}[A-Z][A-Z0-9_]+\("[^"]*",\s*\d+,\s*"[^"]*",\s*(\d+)\)',
+                                                 module_enum_src, re.M)}
+    for code in sorted(central_codes & set(own_modules)):
+        problems.append(f"  {own_modules[code]}: module code {code} collides with ArchForgeProjectModule")
     for module in missing_doc:
         origin = registered.get(module, "declared in ArchForgeProjectModule")
         problems.append(f"  {module} ({origin}) is not documented in {sys.argv[1]}")

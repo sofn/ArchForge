@@ -174,7 +174,7 @@ FILE_STORAGE_TYPE=local ./gradlew :archforge-server-admin:bootRun
 ./archforge init --write          # 幂等写入 .env 密钥
 ./archforge infra up              # postgres + redis
 ./archforge db backup
-./archforge skills install --tool claude
+./archforge skills install claude
 ./archforge --mcp                 # Phase-1 MCP stdio
 ```
 
@@ -190,7 +190,7 @@ Windows：使用 `archforge.bat`，命令相同（`archforge --help`、`archforg
 | 认证 | sa-token **1.46.0**（`StpAdminUtil` / `StpWebUtil`） |
 | 数据 | PostgreSQL 17、Flyway **12.11.0**、dynamic-datasource、Redis 7 |
 | 可观测 | Micrometer + OpenTelemetry **1.68.0** |
-| 存储 | 本地目录或 AWS S3 SDK 2.46.x |
+| 存储 | 本地目录或 AWS S3 SDK 2.60.x |
 | 风格 | Spotless + Eclipse formatter、JSpecify `@NullMarked` |
 
 ## License

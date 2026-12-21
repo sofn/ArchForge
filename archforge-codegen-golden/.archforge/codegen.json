@@ -1,0 +1,31 @@
+{
+  "generator" : "dev",
+  "files" : {
+    "AGENTS.md" : "fd82b0b939b52f486535392af4da190aa15665afb7feb55117cad11669c694e8",
+    "build.gradle.kts" : "8e86f7c8f13362f048fb082aaece09aff3a77e636e636d740109ceb64ffa5ead",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/domain/GoldenItem.java" : "47cbb1a0e4071cced10865d23086e4c61842efde639c767adffff117cfeb6e63",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/domain/package-info.java" : "3b14b466f19015115734a1510c53e483b183d381e224ba9bf36b0d7f1ee4cefc",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/GoldenItemCreateRequest.java" : "b4c19cf6dccc11fa1a268d92608a425234bd04f24b5e7c186f3354790b5b4c94",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/GoldenItemListRequest.java" : "d4b6cb6302631f80ddbce5fd31971d5543a1be87417beda5bfc0ea99fe848b33",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/GoldenItemPageResult.java" : "0397010655a143ed4870ffc6fa6767c3695339cb6e00257d982d837596fdb9fa",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/GoldenItemResponse.java" : "e504de77d553b72f6c50ccd75858acecacc980cc2b86daf4eef3adcc949f62ed",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/GoldenItemUpdateRequest.java" : "d88c774ac12d862e3ec92b8db8f8515afd60af0148e272135f1c4b03ffd02c6f",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/dto/package-info.java" : "5eb3c306d052555cb40bd829da2734abaf03501a8fa2044933dee2ff3cb0ea73",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/errors/GoldenItemErrorCode.java" : "6b4b6dc1b7642dc3cf993c035499dc16665d717837fd4a0ab4878edf62b30aac",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/errors/GoldenItemException.java" : "cb14e628a61051d3ede4da0f202c5c5f8b76019f47ff475b3f017dd0f682572b",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/errors/GoldenItemProjectModule.java" : "8a2d142fd8632e2b31d295075529a040f8d6ff4719d8d2a143726eb39372a0b4",
+    "src/main/java/com/lesofn/archforge/goldenitem/api/errors/package-info.java" : "e547a969665824efa9080fbc47ea71fe2ee6be8950ec9b0c2a0b47f45546b7ed",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/dao/GoldenItemRepository.java" : "6680df5f6d228ae1e31018c64df87e4fc630f7c53d18c7af3334449d8ef0f18c",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/dao/package-info.java" : "68ff22580f130268ad78729afeea0bc2048cd9eaccb38727feae74117d387979",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/service/GoldenItemService.java" : "a2dbd1d5cca18a0b11894f172b45f9b29d294500db93d686b1310828cb65214c",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/service/package-info.java" : "eaa8a0ebd42a773785d250d56b4051ea329cdaad4f7a2195b49a54909537ef22",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/web/GoldenItemController.java" : "482e4d21ed45797329c853108776113a9b88768ffa0b816f47b69e832b68b618",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/web/package-info.java" : "5643ba25af9080606dc2de98ba65556fb14d24fcf871c9f2d55c61bd20b4bf82",
+    "src/main/java/com/lesofn/archforge/goldenitem/package-info.java" : "e1053f456943d7112c9ec7f27119e75ecada26a186509c50cb60f2ee4a752e4b",
+    "src/main/resources/db/migration/golden-item/V1__golden_item_table.sql" : "68841c320cbcdaf27fbef45450824aa73b62d0d6170e4a7efbc3b4a67e99b179",
+    "src/main/resources/db/migration/golden-item/V2__golden_item_menus.sql" : "b10c73fc6507bbdd0d1fb55acb0b56d2e87a193c296e5dbdd8daee25beab6130",
+    "src/test/java/com/lesofn/archforge/goldenitem/GeneratedTestApplication.java" : "5ef4bf6d1f21269e08f7288c4f0c3e1a84e661dc98320a219eb5dd6e3c3bd429",
+    "src/test/java/com/lesofn/archforge/goldenitem/GoldenItemIntegrationTest.java" : "a293d959a64e32a8383c82b141465b5d75a951f8d5a94a048c25d0afc14dddc6",
+    "src/test/java/com/lesofn/archforge/goldenitem/ModuleArchitectureTest.java" : "a7ff8d550abb2a19dad41fe7de7b2fcc9ce2b22f926c2c51601907781edf1fe0"
+  }
+}

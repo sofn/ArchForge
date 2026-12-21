@@ -15,9 +15,9 @@ public class MetaTableGenerateRequest {
     /** 前端输出目录，相对项目根目录，默认 src/views/<tableCode> */
     private String frontendDir;
 
-    /** 接口基础路径，默认 /generated/<tableCode> */
+    /** 接口基础路径，默认 /admin/<tableCode 的 kebab 形式> */
     private String basePath;
 
-    /** 是否覆盖已存在的生成目录 */
+    /** 更新已存在的生成模块：只改写自上次生成后未被改动的文件，其余跳过；不会删除任何文件 */
     private Boolean overwrite = false;
 }

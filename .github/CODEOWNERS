@@ -1,19 +1,41 @@
-# Governance boundary for the merged contract.
+# Governance boundary.
 #
-# ArchForgeSpec was retired and merged here, so the contract no longer has a
-# repository boundary to protect it. These rules keep the review requirement
-# that the separate repository used to provide: contract and spec changes need
-# an owner's review. When the team grows, replace @sofn with a team such as
+# Everything listed here needs an owner's review once branch protection requires code-owner review. It is the
+# machine-readable form of "weakening a gate needs human approval" (AGENTS.md → Anti-bypass rules): an agent may
+# propose a change to these paths, it may not merge one. When the team grows, replace @sofn with teams such as
 # @archforge/api-owners — the coverage stays equivalent.
+#
+# AgentAssetsConsistencyTest fails when a path listed here no longer exists.
 
 # API contract: OpenAPI document, shared enums, JSON Schemas
 /spec/            @sofn
 
-# Written standards: API paths, response format, naming, error codes, security
+# Written standards and architecture decisions
 /docs/specs/      @sofn
-
-# Agent skills and the canonical backend standard
-/skills/          @sofn
+/docs/adr/        @sofn
 
 # Machine-readable project map (repo layout, ports, contract pointers)
 /repos.yaml       @sofn
+
+# AI assets: what agents are told to do
+/.agents/         @sofn
+/AGENTS.md        @sofn
+/CLAUDE.md        @sofn
+
+# Gates: thresholds, suppressions, rules, and the pipelines that run them
+/config/                  @sofn
+/.github/                 @sofn
+/build.gradle.kts         @sofn
+/settings.gradle.kts      @sofn
+/gradle/                  @sofn
+/archforge-dependencies/  @sofn
+/archforge-server-admin/archunit_store/                                                   @sofn
+/archforge-server-admin/src/test/java/com/lesofn/archforge/server/admin/architecture/     @sofn
+/archforge-server-web/src/test/java/com/lesofn/archforge/server/web/architecture/         @sofn
+
+# Irreversible or security-sensitive: schema migrations, deployment, authentication and authorization
+**/db/migration/                                                                  @sofn
+/docker/                                                                          @sofn
+/scripts/                                                                         @sofn
+/archforge-infrastructure/src/main/java/com/lesofn/archforge/infrastructure/auth/      @sofn
+/archforge-infrastructure/src/main/java/com/lesofn/archforge/infrastructure/security/  @sofn

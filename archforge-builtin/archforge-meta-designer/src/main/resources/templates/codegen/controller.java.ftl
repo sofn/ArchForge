@@ -1,11 +1,11 @@
-package ${packageBase}.rest;
+package ${packageBase}.internal.web;
 
-import ${packageBase}.dto.${entityName}CreateRequest;
-import ${packageBase}.dto.${entityName}ListRequest;
-import ${packageBase}.dto.${entityName}PageResult;
-import ${packageBase}.dto.${entityName}Response;
-import ${packageBase}.dto.${entityName}UpdateRequest;
-import ${packageBase}.service.${entityName}Service;
+import ${packageBase}.api.dto.${entityName}CreateRequest;
+import ${packageBase}.api.dto.${entityName}ListRequest;
+import ${packageBase}.api.dto.${entityName}PageResult;
+import ${packageBase}.api.dto.${entityName}Response;
+import ${packageBase}.api.dto.${entityName}UpdateRequest;
+import ${packageBase}.internal.service.${entityName}Service;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.infrastructure.frame.context.RequestContext;

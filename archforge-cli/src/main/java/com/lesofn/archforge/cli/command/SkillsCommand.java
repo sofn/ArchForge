@@ -25,9 +25,9 @@ public class SkillsCommand implements Callable<Integer> {
     CommandSpec spec;
 
     static final Map<String, String> TOOLS = Map.of(
-            "claude", "CLAUDE.md",
-            "codex", "AGENTS.md",
-            "devin", "AGENTS.md",
+            "claude", ".claude/{skills,agents,commands}/ (mirror of .agents/)",
+            "codex", "nothing — reads AGENTS.md and .agents/ natively",
+            "devin", "nothing — reads AGENTS.md and .agents/ natively",
             "cursor", ".cursor/rules/archforge.mdc");
 
     @Override
@@ -39,7 +39,7 @@ public class SkillsCommand implements Callable<Integer> {
     @Command(
             mixinStandardHelpOptions = true,
             name = "install",
-            description = "Append the ArchForge skill block to the tool's config file")
+            description = "Make the .agents/ assets visible to a tool that only reads its own directory")
     static class Install implements Callable<Integer> {
         @Parameters(index = "0", description = "Target tool: ${COMPLETION-CANDIDATES}",
                 completionCandidates = ToolCandidates.class)
@@ -51,8 +51,10 @@ public class SkillsCommand implements Callable<Integer> {
                 System.err.println("Unsupported tool: " + tool + ". Allowed: " + TOOLS.keySet());
                 return 1;
             }
-            SkillInstaller.install(ProjectPaths.repoRoot(), tool);
-            System.out.println("Installed ArchForge skills for " + tool + " → " + TOOLS.get(tool));
+            int written = SkillInstaller.install(ProjectPaths.repoRoot(), tool);
+            System.out.println(written == 0
+                    ? tool + " reads AGENTS.md and .agents/ natively — nothing to install."
+                    : "Installed " + written + " file(s) for " + tool + " → " + TOOLS.get(tool));
             return 0;
         }
     }
@@ -92,7 +94,7 @@ public class SkillsCommand implements Callable<Integer> {
     @Command(
             mixinStandardHelpOptions = true,
             name = "remove",
-            description = "Remove the generated skill block from the tool's config file")
+            description = "Remove what `skills install` wrote for the tool")
     static class Remove implements Callable<Integer> {
         @Parameters(index = "0", description = "Target tool: ${COMPLETION-CANDIDATES}",
                 completionCandidates = ToolCandidates.class)

@@ -7,6 +7,7 @@ import com.lesofn.archforge.meta.table.internal.dao.MetaTableRepository;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.server.admin.Application;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
@@ -129,7 +130,7 @@ class MetaTableTransactionIntegrationTest extends AbstractIntegrationTest {
 
         private long backendPid(Connection connection) throws SQLException {
             try (Statement st = connection.createStatement();
-                    var rs = st.executeQuery("SELECT pg_backend_pid()")) {
+                    ResultSet rs = st.executeQuery("SELECT pg_backend_pid()")) {
                 rs.next();
                 return rs.getLong(1);
             }

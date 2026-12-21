@@ -1,18 +1,20 @@
-package ${packageBase}.dto;
+package ${packageBase}.api.dto;
 
-<#list imports as imp>
+<#list listVisibleImports as imp>
 import ${imp};
 </#list>
+import org.jspecify.annotations.Nullable;
 import lombok.Data;
 
 @Data
+@SuppressWarnings("NullAway.Init") // Jackson-populated DTO
 public class ${entityName}Response {
 
     private Long id;
 
 <#list listVisibleColumns as col>
-    private ${col.javaType} ${col.fieldName};
+    private <#if !col.required>@Nullable </#if>${col.javaType} ${col.fieldName};
 </#list>
 
-    private Long createTime;
+    private @Nullable Long createTime;
 }

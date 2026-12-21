@@ -39,6 +39,8 @@ include("archforge-builtin:archforge-meta-designer")
 
 include("archforge-module-task")
 
+include("archforge-codegen-golden")
+
 include("archforge-starters:archforge-redisson-starter")
 include("archforge-starters:archforge-cache-starter")
 include("archforge-starters:archforge-lock-starter")

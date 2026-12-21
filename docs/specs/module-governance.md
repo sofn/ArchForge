@@ -27,6 +27,13 @@ L4 Modules    archforge-module-*      ← flat at repo root, no group dir
   "business domain", not "optional" — **L4 is assembled by default**, same as
   L3. A user-repo module is assembled by its own `app` shell instead.
 
+## Shape of an L4 module
+
+One shape, defined by [ADR-0016](../adr/0016-l4-modules-are-self-contained.md): a root `package-info.java` with
+`@ApplicationModule`, then `api.{domain,dto,errors}` and `internal.{dao,service,web}`. Copy
+`archforge-module-task`; `archforge-module-cms` is the documented exception. The rules are ARCH-005 / ARCH-008 /
+ARCH-015 and `ModuleWiringConsistencyTest`.
+
 ## Placement test (L3 vs L4)
 
 | | L1/L3 framework built-in | L4 `archforge-module-*` |
@@ -51,6 +58,8 @@ orthogonal axis decides **who ships to production** and **who is publishable**:
   (`api/codegen/**`), DDL generators, schema diff, physical-table introspection,
   `MetaTableAdminService`/`Import`/`Migration*` surfaces. One-way dependency:
   designer → runtime, never reverse (ArchUnit `ARCH-014`).
+  Codegen runs offline from a definition file (`archforge meta generate`, ADR-0017); its output for a reference
+  definition is committed as `archforge-codegen-golden` and gated like any module.
 - HTTP surface is gated: `MetaTableDesignerController` assembles only when
   `arch-forge.designer.enabled=true` (dev/test profiles set it; prod omits it).
 - `server-admin` / `server-web` are **Reference Applications** — bootable shells

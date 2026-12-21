@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
@@ -21,17 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/server")
 public class ServerController {
 
-    @Autowired(required = false)
-    private ServerMonitorService serverMonitorService;
+    private final ObjectProvider<ServerMonitorService> serverMonitorService;
 
     @Operation(summary = "获取服务器监控信息")
     @SaCheckPermission(value = "monitor:server:list", type = StpAdminUtil.TYPE)
     @GetMapping
     public ServerInfoResponse getServerInfo() {
-        if (serverMonitorService == null) {
+        ServerMonitorService monitor = serverMonitorService.getIfAvailable();
+        if (monitor == null) {
             return ServerInfoResponse.builder().error("服务器监控未启用").build();
         }
-        Map<String, Object> info = serverMonitorService.getServerInfo();
+        Map<String, Object> info = monitor.getServerInfo();
         return ServerInfoResponse.builder()
                 .cpu(info.get("cpu"))
                 .memory(info.get("memory"))

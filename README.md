@@ -190,7 +190,7 @@ Windows: run `archforge.bat` instead — same commands (`archforge --help`, `arc
 | Auth | sa-token **1.46.0** (`StpAdminUtil` / `StpWebUtil`) |
 | Data | PostgreSQL 17, Flyway **12.11.0**, dynamic-datasource, Redis 7 |
 | Observability | Micrometer + OpenTelemetry **1.68.0** |
-| Storage | Local dir or AWS S3 SDK 2.46.x |
+| Storage | Local dir or AWS S3 SDK 2.60.x |
 | Style | Spotless + Eclipse formatter, JSpecify `@NullMarked` |
 
 Canonical conventions: `.agents/skills/archforge-project-standard/standard.md`.
