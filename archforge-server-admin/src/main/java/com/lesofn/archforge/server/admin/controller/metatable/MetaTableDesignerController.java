@@ -247,6 +247,11 @@ public class MetaTableDesignerController {
         response.setBackendDir(result.getBackendDir().toString());
         response.setFrontendDir(result.getFrontendDir().toString());
         response.setFiles(result.getFiles().size());
+        response.setSkippedFiles(result.getActions().stream()
+                .filter(action -> action
+                        .action() == com.lesofn.archforge.meta.table.api.codegen.GeneratedResult.Action.SKIPPED_MODIFIED)
+                .map(action -> projectRoot.relativize(action.path()).toString().replace('\\', '/'))
+                .toList());
         return response;
     }
 

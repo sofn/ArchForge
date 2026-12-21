@@ -440,6 +440,13 @@ public final class CodeGenModelFactory {
     }
 
     private static String validateBasePackage(String basePackage) {
+        if (!basePackage.startsWith("com.lesofn.archforge.")) {
+            throw new MetaTableException("basePackage must start with com.lesofn.archforge.: " + basePackage);
+        }
+        String firstSegment = basePackage.substring("com.lesofn.archforge.".length()).split("\\.", 2)[0];
+        if (RESERVED_PACKAGES.contains(firstSegment)) {
+            throw new MetaTableException("basePackage maps to a reserved package: " + basePackage);
+        }
         String[] segments = basePackage.split("\\.", -1);
         boolean valid = segments.length >= 2;
         for (int i = 0; valid && i < segments.length; i++) {

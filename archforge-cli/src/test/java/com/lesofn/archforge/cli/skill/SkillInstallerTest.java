@@ -64,6 +64,19 @@ class SkillInstallerTest {
     }
 
     @Test
+    void installSkipsAUserFileWithTheSameNameAndRemoveLeavesItAlone() throws IOException {
+        canonicalAssets();
+        write(".claude/commands/propose.md", "# my own command\n");
+
+        assertEquals(3, SkillInstaller.install(repo, "claude"));
+        assertEquals("# my own command\n", Files.readString(repo.resolve(".claude/commands/propose.md")));
+        assertFalse(Files.readAllLines(repo.resolve(SkillInstaller.CLAUDE_MANIFEST)).contains("commands/propose.md"));
+
+        SkillInstaller.remove(repo, "claude");
+        assertEquals("# my own command\n", Files.readString(repo.resolve(".claude/commands/propose.md")));
+    }
+
+    @Test
     void toolsThatReadAgentsNativelyGetNothingWritten() throws IOException {
         canonicalAssets();
         write("AGENTS.md", "# rules\n");

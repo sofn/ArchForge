@@ -55,9 +55,11 @@ The module's own `AGENTS.md` repeats this for whoever opens it later.
 
 ## 6. Changing the definition later
 
-Edit the YAML, add a migration, then `./archforge meta generate --table <table_code> --refresh --dry-run`. Files you
-never touched are `UPDATE`; files you edited are `SKIPPED_MODIFIED` — port the change into those by hand. Nothing is
-ever deleted.
+Edit the YAML, then `./archforge meta generate --table <table_code> --refresh --dry-run`. Files you never touched are
+`UPDATE`; files you edited or deleted, and every existing file under `src/main/resources/db/migration/`, are
+`SKIPPED_MODIFIED` and left untouched. **Existing migrations are never rewritten** (Flyway validates their checksums):
+write a new `V<n>__<what>.sql` migration for the schema change. Port other desired changes into skipped files by hand.
+Nothing is ever deleted.
 
 ## Do not
 

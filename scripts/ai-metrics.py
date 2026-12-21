@@ -69,7 +69,7 @@ def read_commits(since: str) -> list[tuple[str, str]]:
 
 def read_changes(since: datetime.date) -> list[tuple[str, str]]:
     changes = []
-    roots = [Path("../codeplans/ArchForge/changes"), Path("../codeplans/ArchForge"), Path(".agents/changes")]
+    roots = [Path("../codeplans/ArchForge/changes")]
     for root in roots:
         if not root.is_dir():
             continue
@@ -89,8 +89,8 @@ def read_changes(since: datetime.date) -> list[tuple[str, str]]:
 
 def self_test() -> None:
     commits = [
-        ("feat(x): a", "Change: .agents/changes/2027-01-02-a\n"),
-        ("fix(x): b", "why\n\nChange: .agents/changes/2027-01-02-a\n"),
+        ("feat(x): a", "Change: ../codeplans/ArchForge/changes/2027-01-02-a\n"),
+        ("fix(x): b", "why\n\nChange: ../codeplans/ArchForge/changes/2027-01-02-a\n"),
         ("fix(y): c", ""),
         ("Revert \"feat(x): a\"", ""),
     ]

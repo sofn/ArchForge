@@ -72,11 +72,11 @@ def self_test() -> None:
     rules = parse_codeowners("""
         /spec/            @o
         /.agents/         @o
-        /.agents/changes/
+        /plans/
         /build.gradle.kts @o
         **/db/migration/  @o
     """)
-    assert classify(rules, ["README.md", ".agents/changes/2027-01-01-x/spec.md"])[0] == "T0"
+    assert classify(rules, ["README.md", "plans/2027-01-01-x/spec.md"])[0] == "T0"
     assert classify(rules, ["archforge-module-task/src/test/java/A.java"])[0] == "T0"
     assert classify(rules, ["archforge-module-task/src/main/java/A.java"])[0] == "T1"
     assert classify(rules, ["archforge-module-task/build.gradle.kts"])[0] == "T1"

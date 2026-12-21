@@ -3,16 +3,16 @@
 ## Git Commit Rules
 
 - Do NOT append `Co-Authored-By` lines to commit messages.
-- A commit that belongs to a change carries the trailer `Change: .agents/changes/<dir>` as the last line of its
+- A commit that belongs to a change carries the trailer `Change: ../codeplans/ArchForge/changes/<dir>` as the last line of its
   message — it links code to its spec, and `scripts/ai-metrics.py` counts by it.
 
 ## Workflow: Plan Before Execute
 
 For every new requirement:
 
-1. **Write a plan first** — create `.agents/changes/<date>-<topic>/` with
-   `spec.md` + `tasks.md` (templates in `.agents/changes/_templates/`; workflow
-   in `.agents/changes/README.md`)
+1. **Write a plan first** — create `../codeplans/ArchForge/changes/<date>-<topic>/` with
+   `spec.md` + `tasks.md` (templates in `../codeplans/ArchForge/changes/_templates/`; workflow
+   in `../codeplans/ArchForge/changes/README.md`)
 2. **Classify, then either proceed or wait** — `python3 scripts/change-tier.py --paths <files in tasks.md>`.
    T2: stop and wait for the owner's approval of the spec. T0 / T1: record the tier in `spec.md` and continue
    (see Autonomy Tiers)
@@ -56,7 +56,7 @@ in the same PR.
 All AI-facing assets live in **`.agents/`** — the single canonical location.
 Tool-specific configs are thin pointers only; never maintain two copies.
 AI-facing files (AGENTS.md, `.agents/skills|agents|commands|memory|knowledge`): **English only**. A change archive
-(`.agents/changes/<name>/`) may be written in the requester's language.
+(`../codeplans/ArchForge/changes/<name>/`) may be written in the requester's language.
 
 | Asset | Path |
 |---|---|
@@ -65,7 +65,7 @@ AI-facing files (AGENTS.md, `.agents/skills|agents|commands|memory|knowledge`): 
 | Sub-agent personas | `.agents/agents/` — spec-reviewer, code-quality-reviewer |
 | Memory | `.agents/memory/` — `decisions.md`, `preferences.md`, `pitfalls.md` index + `pitfalls/<topic>.md` |
 | Topic knowledge | `.agents/knowledge/` — `index.md` one-liner index → `tech-*.md` |
-| Change archives | `.agents/changes/<name>/` — spec/tasks/test-spec/execution-log/verification |
+| Change archives | `../codeplans/ArchForge/changes/<name>/` — spec/tasks/test-spec/execution-log/verification |
 
 ## Architecture Decisions
 
@@ -76,7 +76,7 @@ gates, cross-module contracts) must be recorded in `docs/adr/` — see
 ## Agent Loop Files
 
 - Do NOT create or keep `.agent-loop/` inside this repository.
-- Place agent-loop related files inside the owning `.agents/changes/<name>/`
+- Place agent-loop related files inside the owning `../codeplans/ArchForge/changes/<name>/`
   directory (or a sibling `.agents/` location), never in a top-level
   `.agent-loop/`.
 

@@ -114,6 +114,7 @@ public final class CodeGenCli {
             actions.add(entry);
         }
         List<String> followUps = followUps(root, module, basePackage(options, tableCode));
+        addSkipHints(followUps, result, root);
 
         if (flags.contains("--json")) {
             Map<String, Object> report = new LinkedHashMap<>();
@@ -130,6 +131,25 @@ public final class CodeGenCli {
             followUps.forEach(step -> out.println("  - " + step));
         }
         return 0;
+    }
+
+    private static void addSkipHints(List<String> followUps, GeneratedResult result, Path root) {
+        for (GeneratedResult.FileAction action : result.getActions()) {
+            if (action.action() != GeneratedResult.Action.SKIPPED_MODIFIED) {
+                continue;
+            }
+            Path path = action.path();
+            String relative = root.relativize(path).toString().replace('\\', '/');
+            if (relative.contains("/db/migration/") && Files.exists(path)) {
+                followUps.add("existing migration left untouched: " + relative +
+                        " — write a new V<n> migration for the schema change");
+            } else if (!Files.exists(path)) {
+                followUps.add("deleted generated file left deleted: " + relative +
+                        " (restore it, or remove its entry from .archforge/codegen.json)");
+            } else {
+                followUps.add("modified since generation, left untouched: " + relative);
+            }
+        }
     }
 
     private static Path definitionDir(Path root, @Nullable String configured) {

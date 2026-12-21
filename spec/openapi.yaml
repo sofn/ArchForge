@@ -1628,6 +1628,10 @@ components:
           type: "integer"
         frontendDir:
           type: "string"
+        skippedFiles:
+          items:
+            type: "string"
+          type: "array"
       type: "object"
     MetaTableImportRequest:
       properties:

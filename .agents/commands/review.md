@@ -8,7 +8,7 @@ head ref. They are read-only.
 - The reviewer verifies claims by reading code and re-running commands — never by trusting `execution-log.md`.
 - Check: spec coverage, contract sync (`spec/openapi.yaml` regenerated, not edited), security rules, naming, tests
   against `test-spec.md`, and that the change's tier (`scripts/change-tier.py`) matches `spec.md`.
-- Output goes into `.agents/changes/<name>/review.md` (template: `_templates/review.md`): a findings table with
+- Output goes into `../codeplans/ArchForge/changes/<name>/review.md` (template: `_templates/review.md`): a findings table with
   severity and `file:line`, what was checked independently, and one `Verdict:` line.
 - `changes-required`: back to `apply`, fix, then review again — append a new round, never rewrite an old one.
-- A change is done only when the last `Verdict:` is `approve`; `AgentAssetsConsistencyTest` enforces it.
+- A change is done only when the last `Verdict:` is `approve`; the archive checklist checks it.

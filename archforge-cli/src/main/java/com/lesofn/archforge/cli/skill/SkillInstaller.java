@@ -5,7 +5,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -79,8 +78,14 @@ public final class SkillInstaller {
             for (Path file : files) {
                 Path relative = Path.of(kind).resolve(source.relativize(file));
                 Path target = claude.resolve(relative);
+                if (Files.exists(target)) {
+                    // The previous mirror was removed above, so this file belongs to the user — never overwrite it.
+                    System.err.println("Skipping existing file not installed by archforge: " + relative.toString().replace('\\',
+                            '/'));
+                    continue;
+                }
                 Files.createDirectories(Objects.requireNonNull(target.getParent()));
-                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(file, target);
                 written.add(relative.toString().replace('\\', '/'));
             }
         }

@@ -180,8 +180,14 @@ jobs:
       # breaking change (ADR-0015).
       - name: Contract gate self-test
         run: |
-          if oasdiff breaking --fail-on ERR scripts/fixtures/oasdiff/base.yaml scripts/fixtures/oasdiff/breaking.yaml; then
-            echo "::error::oasdiff did not fail on a known breaking change — the contract gate is not effective"
+          set +e
+          oasdiff breaking --fail-on ERR scripts/fixtures/oasdiff/base.yaml scripts/fixtures/oasdiff/breaking.yaml \
+            > /tmp/oasdiff-self-test.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/oasdiff-self-test.log
+          if [ "$code" -ne 1 ]; then
+            echo "::error::oasdiff gate self-test expected exit 1, got ${code} — the contract gate is not effective"
             exit 1
           fi
           echo "self-test ok: oasdiff fails on a breaking change"

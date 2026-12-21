@@ -29,6 +29,7 @@ public class MetaTableCodeGenerator {
 
     private static final String TEMPLATE_DIR = "/templates/codegen";
     private static final String ENCODING = "UTF-8";
+    private static final String MIGRATION_PATH_PREFIX = "src/main/resources/db/migration/";
     private static final java.util.regex.Pattern SAFE_TABLE_CODE = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
 
     private final Configuration configuration;
@@ -110,9 +111,12 @@ public class MetaTableCodeGenerator {
             }
             String key = manifestKey(backendOutputDir, frontendRoot, target);
             String next = CodeGenManifest.fingerprint(file.getValue());
+            boolean migration = key.startsWith(MIGRATION_PATH_PREFIX);
+            boolean tracked = previous.files().containsKey(key);
             GeneratedResult.Action action;
             if (!Files.exists(target)) {
-                action = GeneratedResult.Action.CREATE;
+                // A file the generator wrote before but the user deleted is left deleted.
+                action = tracked ? GeneratedResult.Action.SKIPPED_MODIFIED : GeneratedResult.Action.CREATE;
             } else {
                 String now;
                 try {
@@ -122,6 +126,9 @@ public class MetaTableCodeGenerator {
                 }
                 if (now.equals(next)) {
                     action = GeneratedResult.Action.UNCHANGED;
+                } else if (migration) {
+                    // An applied migration must never change: Flyway validates checksums. Add a new V<n> file.
+                    action = GeneratedResult.Action.SKIPPED_MODIFIED;
                 } else if (now.equals(previous.files().get(key))) {
                     action = GeneratedResult.Action.UPDATE;
                 } else {

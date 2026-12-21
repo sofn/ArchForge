@@ -265,6 +265,23 @@ class MetaTableCodeGeneratorTest {
     }
 
     @Test
+    void rejectsABasePackageOutsideTheArchforgeScanRoot() {
+        MetaTable table = new MetaTable();
+        table.setId(5L);
+        table.setTableCode("probe_item");
+        table.setTableName("探针项");
+        CodeGenOptions opts = new CodeGenOptions();
+        opts.setProjectRoot(tempDir);
+        opts.setBackendOutputDir(tempDir.resolve("backend-probe"));
+        opts.setBasePackage("com.acme.probe");
+
+        assertThatThrownBy(() -> generator.generate(table, List.of(column("name", "名称", MetaColumnType.STRING, true,
+                true)), opts))
+                .isInstanceOf(MetaTableException.class)
+                .hasMessageContaining("com.lesofn.archforge.");
+    }
+
+    @Test
     void supportsAuditExtensionWithImmutableColumnList() throws Exception {
         CodeGenExtensionRegistry registry = new CodeGenExtensionRegistry();
         registry.register(new com.lesofn.archforge.meta.table.api.codegen.extension.AuditColumnExtension());

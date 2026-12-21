@@ -1,7 +1,7 @@
 {
   "generator" : "dev",
   "files" : {
-    "AGENTS.md" : "841dd9a486f80206b5ebdcbab30053f8a14ee003d9e5833ab056f0fc286db87f",
+    "AGENTS.md" : "fd82b0b939b52f486535392af4da190aa15665afb7feb55117cad11669c694e8",
     "build.gradle.kts" : "8e86f7c8f13362f048fb082aaece09aff3a77e636e636d740109ceb64ffa5ead",
     "src/main/java/com/lesofn/archforge/goldenitem/api/domain/GoldenItem.java" : "47cbb1a0e4071cced10865d23086e4c61842efde639c767adffff117cfeb6e63",
     "src/main/java/com/lesofn/archforge/goldenitem/api/domain/package-info.java" : "3b14b466f19015115734a1510c53e483b183d381e224ba9bf36b0d7f1ee4cefc",

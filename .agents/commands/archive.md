@@ -13,7 +13,7 @@
    - lasting conventions → `.agents/skills/` or `docs/specs/`
    - architectural decisions → `docs/adr/` (create ADR if none exists)
 4. Mark the change `status: done` in its spec.md header.
-5. The change dir stays in `.agents/changes/` as the permanent archive — do not delete.
+5. The change dir stays in `../codeplans/ArchForge/changes/` as the permanent archive — do not delete.
 6. Append the output of `python3 scripts/ai-metrics.py` to `execution-log.md` under a `## Metrics at archive`
    heading. A fix share that keeps rising, or reviewed changes below done changes, is a finding: write the cause
    into `.agents/memory/pitfalls/` or turn it into a gate.
