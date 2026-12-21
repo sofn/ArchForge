@@ -8,6 +8,7 @@ import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
+import com.lesofn.archforge.infrastructure.annotation.Log;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
@@ -73,6 +74,7 @@ public class CmsArticleController {
         return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
+    @Log(module = "CMS文章管理", summary = "创建文章")
     @SaCheckPermission(value = "cms:article:add", type = StpAdminUtil.TYPE)
     @PostMapping("/create")
     public Long create(@RequestBody @Valid AdminCmsArticleCreateRequest request) {
@@ -80,17 +82,21 @@ public class CmsArticleController {
         CmsArticle article = buildFromRequest(request)
                 .setAuthorId(loginUser.getUserId())
                 .setStatus(CmsArticleStatus.DRAFT);
+        article.setCreatorId(loginUser.getUserId());
         return articleService.create(article).getId();
     }
 
+    @Log(module = "CMS文章管理", summary = "更新文章")
     @SaCheckPermission(value = "cms:article:edit", type = StpAdminUtil.TYPE)
     @PutMapping("/update")
     public Boolean update(@RequestBody @Valid AdminCmsArticleUpdateRequest request) {
         CmsArticle article = buildFromRequest(request).setId(request.getId());
+        article.setUpdaterId(LoginContext.getAdminUserId());
         articleService.update(article);
         return true;
     }
 
+    @Log(module = "CMS文章管理", summary = "删除文章")
     @SaCheckPermission(value = "cms:article:remove", type = StpAdminUtil.TYPE)
     @PostMapping("/delete")
     public Boolean delete(@RequestBody @Valid IdRequest request) {
@@ -98,6 +104,7 @@ public class CmsArticleController {
         return true;
     }
 
+    @Log(module = "CMS文章管理", summary = "发布文章")
     @SaCheckPermission(value = "cms:article:publish", type = StpAdminUtil.TYPE)
     @PostMapping("/{id}/publish")
     public Boolean publish(@PathVariable Long id) {
@@ -105,6 +112,7 @@ public class CmsArticleController {
         return true;
     }
 
+    @Log(module = "CMS文章管理", summary = "下线文章")
     @SaCheckPermission(value = "cms:article:offline", type = StpAdminUtil.TYPE)
     @PostMapping("/{id}/offline")
     public Boolean offline(@PathVariable Long id) {
@@ -116,12 +124,11 @@ public class CmsArticleController {
         if (value == null) {
             return null;
         }
-        return switch (value) {
-            case 0 -> CmsArticleStatus.DRAFT;
-            case 1 -> CmsArticleStatus.PUBLISHED;
-            case 2 -> CmsArticleStatus.OFFLINE;
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "状态值无效: " + value);
-        };
+        CmsArticleStatus status = CmsArticleStatus.fromCode(value);
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "状态值无效: " + value);
+        }
+        return status;
     }
 
     private CmsArticle buildFromRequest(AdminCmsArticleCreateRequest request) {

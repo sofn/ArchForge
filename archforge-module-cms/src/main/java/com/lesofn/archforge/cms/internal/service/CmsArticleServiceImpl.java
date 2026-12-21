@@ -154,6 +154,9 @@ public class CmsArticleServiceImpl implements CmsArticleService {
                 .setSummary(article.getSummary())
                 .setContent(sanitizedContent != null ? sanitizedContent : "")
                 .setCoverImageFileId(article.getCoverImageFileId());
+        if (article.getUpdaterId() != null) {
+            existing.setUpdaterId(article.getUpdaterId());
+        }
         try {
             return articleRepository.saveAndFlush(existing);
         } catch (DataIntegrityViolationException e) {

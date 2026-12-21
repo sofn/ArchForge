@@ -15,6 +15,7 @@ public interface AdminCmsConvertor {
     AdminCmsCategoryResponse toCategoryResponse(CmsCategory category);
 
     @Mapping(target = "categoryName", ignore = true)
+    @Mapping(target = "status", expression = "java(article.getStatus() != null ? article.getStatus().getCode() : null)")
     @Mapping(target = "statusLabel", ignore = true)
     @Mapping(target = "coverImageUrl", ignore = true)
     AdminCmsArticleResponse toArticleResponse(CmsArticle article);

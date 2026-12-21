@@ -45,24 +45,24 @@ public class CmsArticle extends BaseEntity<CmsArticle> {
     private String slug;
 
     @Column(length = 1024)
-    private String summary;
+    private @Nullable String summary;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
     @Column(name = "cover_image_file_id")
-    private Long coverImageFileId;
+    private @Nullable Long coverImageFileId;
 
     /** C 端作者/管理员用户 ID */
     @Column(name = "author_id")
-    private Long authorId;
+    private @Nullable Long authorId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private CmsArticleStatus status = CmsArticleStatus.DRAFT;
 
     @Column(name = "publish_time")
-    private LocalDateTime publishTime;
+    private @Nullable LocalDateTime publishTime;
 
     @Version
     @Column(nullable = false)

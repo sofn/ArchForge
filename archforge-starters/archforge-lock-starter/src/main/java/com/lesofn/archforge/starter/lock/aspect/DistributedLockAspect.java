@@ -94,7 +94,8 @@ public class DistributedLockAspect {
                     signature.getMethod());
         }
 
-        String lockKey = LOCK_KEY_PREFIX + resolveLockName(joinPoint, distributedLock.name());
+        String lockKey = distributedLock.lockType().formatKey(LOCK_KEY_PREFIX,
+                resolveLockName(joinPoint, distributedLock.name()));
         long waitTime = distributedLock.waitTime();
         long leaseTime = distributedLock.leaseTime();
 

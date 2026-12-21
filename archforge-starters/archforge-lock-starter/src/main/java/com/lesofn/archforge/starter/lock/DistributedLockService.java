@@ -31,7 +31,7 @@ public class DistributedLockService {
         if (lockName == null || lockName.isBlank()) {
             throw new DistributedLockException("Distributed lock name must not be blank");
         }
-        String key = LOCK_KEY_PREFIX + lockName;
+        String key = lockType.formatKey(LOCK_KEY_PREFIX, lockName);
         RLock lock = lockType.getLock(redissonClient, key);
         boolean acquired = false;
 
@@ -83,7 +83,10 @@ public class DistributedLockService {
     }
 
     public @Nullable RLock tryLock(String lockName, LockType lockType, long waitTime, long leaseTime, TimeUnit timeUnit) {
-        String key = LOCK_KEY_PREFIX + lockName;
+        if (lockName == null || lockName.isBlank()) {
+            throw new DistributedLockException("Distributed lock name must not be blank");
+        }
+        String key = lockType.formatKey(LOCK_KEY_PREFIX, lockName);
         RLock lock = lockType.getLock(redissonClient, key);
         try {
             boolean acquired = leaseTime <= 0

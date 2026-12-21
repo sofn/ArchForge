@@ -37,7 +37,7 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
 
     @Override
     public List<CmsCategory> listVisible() {
-        return categoryRepository.findByStatusAndDeletedFalseOrderBySortOrderAsc(1);
+        return categoryRepository.findTop200ByStatusAndDeletedFalseOrderBySortOrderAsc(1);
     }
 
     @Override
@@ -99,6 +99,9 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
                 .setSlug(category.getSlug())
                 .setSortOrder(category.getSortOrder())
                 .setStatus(category.getStatus());
+        if (category.getUpdaterId() != null) {
+            existing.setUpdaterId(category.getUpdaterId());
+        }
         try {
             return categoryRepository.saveAndFlush(existing);
         } catch (DataIntegrityViolationException e) {

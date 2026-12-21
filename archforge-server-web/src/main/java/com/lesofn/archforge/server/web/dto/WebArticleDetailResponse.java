@@ -15,13 +15,13 @@ public class WebArticleDetailResponse {
     private Long id;
     private @Nullable String title;
     private String slug;
-    private String summary;
+    private @Nullable String summary;
     private String content;
-    private Long coverImageFileId;
+    private @Nullable Long coverImageFileId;
     private String coverImageUrl;
     private @Nullable Long categoryId;
     private @Nullable String categoryName;
     private @Nullable String categorySlug;
-    private LocalDateTime publishTime;
+    private @Nullable LocalDateTime publishTime;
     private LocalDateTime createTime;
 }

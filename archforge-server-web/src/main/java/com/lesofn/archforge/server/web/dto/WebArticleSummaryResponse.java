@@ -15,9 +15,9 @@ public class WebArticleSummaryResponse {
     private Long id;
     private @Nullable String title;
     private String slug;
-    private String summary;
-    private Long coverImageFileId;
+    private @Nullable String summary;
+    private @Nullable Long coverImageFileId;
     private String coverImageUrl;
     private String categoryName;
-    private LocalDateTime publishTime;
+    private @Nullable LocalDateTime publishTime;
 }

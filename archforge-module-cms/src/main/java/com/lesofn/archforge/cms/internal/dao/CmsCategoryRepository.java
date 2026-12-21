@@ -18,5 +18,5 @@ public interface CmsCategoryRepository extends JpaRepository<CmsCategory, Long>,
 
     boolean existsBySlugAndDeletedFalse(String slug);
 
-    List<CmsCategory> findByStatusAndDeletedFalseOrderBySortOrderAsc(Integer status);
+    List<CmsCategory> findTop200ByStatusAndDeletedFalseOrderBySortOrderAsc(Integer status);
 }

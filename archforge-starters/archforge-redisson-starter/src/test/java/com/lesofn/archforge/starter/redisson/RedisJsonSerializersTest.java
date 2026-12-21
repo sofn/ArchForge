@@ -94,6 +94,13 @@ class RedisJsonSerializersTest {
         assertInstanceOf(javax.naming.InitialContext.class, widened.deserialize(stored));
     }
 
+    @Test
+    void rejectsBlankOrUnqualifiedPrefixesThatWouldDisableAllowList() {
+        assertThrows(IllegalArgumentException.class, () -> RedisJsonSerializers.safeJson(List.of("")));
+        assertThrows(IllegalArgumentException.class, () -> RedisJsonSerializers.safeJson(List.of("   ")));
+        assertThrows(IllegalArgumentException.class, () -> RedisJsonSerializers.safeJson(List.of("java")));
+    }
+
     private static Throwable rootCause(Throwable t) {
         Throwable cause = t;
         while (cause.getCause() != null) {

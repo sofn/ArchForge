@@ -51,7 +51,15 @@ public final class RedisJsonSerializers {
                 .allowIfSubType(UUID.class)
                 .allowIfSubTypeIsArray();
         for (String prefix : extraAllowedPrefixes) {
-            builder.allowIfSubType(prefix);
+            if (prefix == null) {
+                continue;
+            }
+            String trimmed = prefix.trim();
+            if (trimmed.isEmpty() || !trimmed.contains(".")) {
+                throw new IllegalArgumentException("Invalid Redis polymorphic type prefix (must be non-blank and package/FQCN-qualified): '" +
+                        prefix + "'");
+            }
+            builder.allowIfSubType(trimmed);
         }
         return builder.build();
     }

@@ -5,6 +5,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import com.lesofn.archforge.infrastructure.annotation.Log;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
@@ -54,6 +56,7 @@ public class CmsCategoryController {
         return AdminPageResponse.of(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
+    @Log(module = "CMS分类管理", summary = "创建分类")
     @SaCheckPermission(value = "cms:category:add", type = StpAdminUtil.TYPE)
     @PostMapping("/create")
     public Long create(@RequestBody @Valid AdminCmsCategoryCreateRequest request) {
@@ -62,9 +65,11 @@ public class CmsCategoryController {
                 .setSlug(request.getSlug())
                 .setSortOrder(Objects.requireNonNullElse(request.getSortOrder(), 0))
                 .setStatus(Objects.requireNonNullElse(request.getStatus(), 1));
+        category.setCreatorId(LoginContext.getAdminUserId());
         return categoryService.create(category).getId();
     }
 
+    @Log(module = "CMS分类管理", summary = "更新分类")
     @SaCheckPermission(value = "cms:category:edit", type = StpAdminUtil.TYPE)
     @PutMapping("/update")
     public Boolean update(@RequestBody @Valid AdminCmsCategoryUpdateRequest request) {
@@ -74,10 +79,12 @@ public class CmsCategoryController {
                 .setSlug(request.getSlug())
                 .setSortOrder(Objects.requireNonNullElse(request.getSortOrder(), 0))
                 .setStatus(Objects.requireNonNullElse(request.getStatus(), 1));
+        category.setUpdaterId(LoginContext.getAdminUserId());
         categoryService.update(category);
         return true;
     }
 
+    @Log(module = "CMS分类管理", summary = "删除分类")
     @SaCheckPermission(value = "cms:category:remove", type = StpAdminUtil.TYPE)
     @PostMapping("/delete")
     public Boolean delete(@RequestBody @Valid IdRequest request) {
