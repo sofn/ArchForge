@@ -55,7 +55,10 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
         }
     }
 
-    /** SHA-256 (hex) of the content with all whitespace removed: a formatter run does not make a file "modified". */
+    /**
+     * SHA-256 (hex) of the content with all whitespace removed: a formatter run does not make a file "modified".
+     * The heuristic also ignores whitespace edits inside string literals — acceptable for scaffolded files.
+     */
     public static String fingerprint(String content) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

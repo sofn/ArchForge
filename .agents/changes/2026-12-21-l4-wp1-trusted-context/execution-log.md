@@ -42,3 +42,16 @@ BUILD SUCCESSFUL in 7s
 **Skipped**: T1.2 Step 10 (opening a new Devin session to visually confirm skill discovery) cannot be done from a
 non-interactive session; the contract test verifies frontmatter/name/description/index mechanically.
 **Services**: none.
+
+## Metrics at archive
+
+| Metric (since 2026-12-01) | Value |
+|---|---|
+| Commits | 128 |
+| Fix share | 57/128 (44%) |
+| Reverts | 0 |
+| Traced commits | 1/128 (0%) |
+| Commits per change | 1 |
+| Changes done | 16 |
+| Reviewed changes | 6/16 |
+| Tier mix | T2: 6, unset: 10 |

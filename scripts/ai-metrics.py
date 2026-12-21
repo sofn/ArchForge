@@ -107,7 +107,13 @@ def main() -> int:
     if args == ["--self-test"]:
         self_test()
         return 0
-    since = args[args.index("--since") + 1] if "--since" in args else "30 days ago"
+    since = "30 days ago"
+    if "--since" in args:
+        index = args.index("--since")
+        if index + 1 >= len(args):
+            print("--since needs a value", file=sys.stderr)
+            return 2
+        since = args[index + 1]
     start = subprocess.run(["git", "log", "-1", "--date=short", "--pretty=%ad", f"--until={since}"],
                            capture_output=True, text=True, check=False).stdout.strip()
     since_date = datetime.date.fromisoformat(start) if start else datetime.date.min

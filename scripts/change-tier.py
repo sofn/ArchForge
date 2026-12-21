@@ -19,8 +19,8 @@ def parse_codeowners(text: str) -> list[tuple[str, bool]]:
     """(pattern, has_owner) in file order. A pattern line without owners un-owns what it matches."""
     rules = []
     for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
+        line = line.split("#", 1)[0].strip()
+        if not line:
             continue
         parts = line.split()
         rules.append((parts[0], len(parts) > 1))
@@ -60,8 +60,10 @@ def classify(rules: list[tuple[str, bool]], paths: list[str]) -> tuple[str, list
 
 def changed_paths(base: str) -> list[str]:
     def git(*args: str) -> list[str]:
-        out = subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout
-        return [line for line in out.splitlines() if line]
+        result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+        return [line for line in result.stdout.splitlines() if line]
     return git("diff", "--name-only", f"{base}...HEAD") + git("diff", "--name-only", "HEAD") \
         + git("ls-files", "--others", "--exclude-standard")
 

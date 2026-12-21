@@ -66,8 +66,9 @@ public final class McpServerMode {
             new Tool("meta_check", "Compare the meta-table definition YAML files with the database; fails on drift. Needs the dev database.", schema(
                     Map.of()), (arguments, cli) -> run(cli, List.of("meta", "check"))),
             new Tool("codegen_plan", "Preview what the code generator would write for a meta-table definition: the file plan and the" +
-                    " wiring steps that follow. Writes nothing.", schema(Map.of("table", Map.of("type", "string", "description",
-                            "tableCode of project-definition/meta/<tableCode>.yaml"))), (arguments, cli) -> {
+                    " wiring steps that follow. Writes nothing.", requiredSchema(Map.of("table", Map.of("type", "string",
+                            "description",
+                            "tableCode of project-definition/meta/<tableCode>.yaml")), "table"), (arguments, cli) -> {
                                 String table = arguments == null ? "" : text(arguments.get("table"));
                                 return table.matches("[a-z][a-z0-9_]*")
                                         ? run(cli, List.of("meta", "generate", "--table", table, "--dry-run", "--json"))
@@ -196,6 +197,12 @@ public final class McpServerMode {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", properties);
+        return schema;
+    }
+
+    private static Map<String, Object> requiredSchema(Map<String, Object> properties, String... required) {
+        Map<String, Object> schema = schema(properties);
+        schema.put("required", List.of(required));
         return schema;
     }
 

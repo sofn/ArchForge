@@ -34,7 +34,8 @@ reports workflow metrics.
   before merge. `.agents/changes/` stays unowned so archives are agent work product.
 - A change archive dated on or after 2026-12-21 with `Status: done` must have a `review.md` whose last `Verdict:`
   line is `approve`.
-- Every commit of a change carries `Change: .agents/changes/<dir>` as its last line; `Co-Authored-By` stays banned.
+- Every commit of a change created after this rule lands carries `Change: .agents/changes/<dir>` as its last
+  line; `Co-Authored-By` stays banned. (Earlier commits on this branch were made before the rule existed.)
 
 ## Data & API Changes
 

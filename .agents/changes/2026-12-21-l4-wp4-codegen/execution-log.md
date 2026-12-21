@@ -59,3 +59,46 @@ meta-designer. `CodeGenModelFactory` needed a local for `options.getBasePackage(
 formatted new Java sources.
 **Skipped**: G-25 (generated IT still uses `create-drop`), explicitly out of this round.
 **Services**: none.
+
+## 2026-12-21 — round 2: fresh-session acceptance (T4.5 Step 4)
+
+**Changed**: none in this repo (acceptance ran in a temporary worktree `/tmp/archforge-e2e-supplier`, branch
+`e2e/supplier`, then discarded).
+
+**Prompt given**: "在 ArchForge 里加一个‘供应商’业务模块：表 `supplier`，字段 name（必填、唯一、64）、contact（可选、64）、rating（整数，可选）。要求有‘停用/启用’两个动作，停用的供应商不能再被编辑。"
+
+**Commands** (agent transcript, trimmed):
+```
+# read add-business-module SKILL.md, AGENTS.md, table.schema.json, error-codes.md
+./archforge meta generate --table supplier --dry-run                      # 26 CREATE, nothing written
+./archforge meta generate --table supplier --error-module-code 8          # generated archforge-module-supplier
+./archforge meta generate --table supplier --error-module-code 8 --refresh --dry-run
+./archforge meta generate --table supplier --error-module-code 8 --refresh # only 3 UPDATE files
+./gradlew spotlessApply :archforge-module-supplier:compileJava :archforge-module-supplier:compileTestJava \
+          :archforge-module-supplier:checkstyleMain :archforge-module-supplier:checkstyleTest \
+          :archforge-module-supplier:test                        -> BUILD SUCCESSFUL
+python3 scripts/check-error-codes.py docs/specs/error-codes.md   -> OK: 7 ErrorCode enums all documented
+./archforge verify --docker-less --json
+{"result":"PASS","dockerLess":true,"failedTasks":[],"failedTests":[],"coverageViolations":[],"log":"/tmp/archforge-e2e-supplier/build/verify.log"}
+```
+**Findings**: agent loaded `add-business-module`, wrote `supplier.yaml`, used dry-run/generate/refresh, wired
+settings/server-admin/Application/repos/error-codes, implemented `disable()`/`enable()` on `Supplier`, blocked edits
+when disabled (`SUPPLIER_DISABLED`), added `V3__supplier_actions.sql`, entity/service tests, and reached PASS
+without asking questions. Temporary worktree and branch removed.
+**Warnings**: acceptance did not run `generateOpenApi` (Docker was not used in that session; main branch's
+`generateOpenApi` was separately verified with 0 diff).
+**Skipped**: none.
+**Services**: none.
+
+## Metrics at archive
+
+| Metric (since 2026-12-01) | Value |
+|---|---|
+| Commits | 128 |
+| Fix share | 57/128 (44%) |
+| Reverts | 0 |
+| Traced commits | 1/128 (0%) |
+| Commits per change | 1 |
+| Changes done | 16 |
+| Reviewed changes | 6/16 |
+| Tier mix | T2: 6, unset: 10 |

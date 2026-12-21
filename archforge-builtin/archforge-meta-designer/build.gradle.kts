@@ -23,6 +23,7 @@ tasks.named<Test>("test") {
     systemProperty("golden.update", update)
     // an update run writes into the repository: never take it from the cache
     outputs.upToDateWhen { !update }
+    outputs.cacheIf { !update }
 }
 
 // Offline code generation (ADR-0017): definition YAML → module. No database, no Spring context.

@@ -50,3 +50,16 @@ ArchForgeDocs commit `2f28557` on branch `feature/l4-ai-native`.
 **Skipped**: `archforge.bat` not changed (out of scope); `skills remove claude` message says "block" (behaviour is
 manifest mirror removal; cosmetic, not changed).
 **Services**: none.
+
+## Metrics at archive
+
+| Metric (since 2026-12-01) | Value |
+|---|---|
+| Commits | 128 |
+| Fix share | 57/128 (44%) |
+| Reverts | 0 |
+| Traced commits | 1/128 (0%) |
+| Commits per change | 1 |
+| Changes done | 16 |
+| Reviewed changes | 6/16 |
+| Tier mix | T2: 6, unset: 10 |

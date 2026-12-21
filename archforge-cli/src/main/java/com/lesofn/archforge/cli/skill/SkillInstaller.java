@@ -51,6 +51,7 @@ public final class SkillInstaller {
                     stripBlock(repoRoot.resolve("CLAUDE.md"));
                 }
                 case "cursor" -> stripBlock(repoRoot.resolve(".cursor").resolve("rules").resolve("archforge.mdc"));
+                // devin/codex write nothing now; strip the block older versions appended to AGENTS.md
                 case "codex", "devin" -> stripBlock(repoRoot.resolve("AGENTS.md"));
                 default -> throw new IllegalArgumentException("Unsupported tool: " + tool);
             }
@@ -72,7 +73,8 @@ public final class SkillInstaller {
             Path index = source.resolve("index.yaml");
             List<Path> files;
             try (Stream<Path> walk = Files.walk(source)) {
-                files = walk.filter(Files::isRegularFile).filter(file -> !file.equals(index)).sorted().toList();
+                files = walk.filter(Files::isRegularFile)
+                        .filter(file -> !(kind.equals("skills") && file.equals(index))).sorted().toList();
             }
             for (Path file : files) {
                 Path relative = Path.of(kind).resolve(source.relativize(file));

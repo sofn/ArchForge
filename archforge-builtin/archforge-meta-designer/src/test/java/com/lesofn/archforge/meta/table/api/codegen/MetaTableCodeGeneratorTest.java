@@ -285,6 +285,8 @@ class MetaTableCodeGeneratorTest {
 
         GeneratedResult result = auditGenerator.generate(table, immutableColumns, opts);
         assertThat(result.getFiles()).isNotEmpty();
+        assertThat(result.getFiles()).anyMatch(path -> path.getFileName().toString().equals("AUDIT.md"));
+        assertThat(CodeGenManifest.read(tempDir.resolve("backend-audit")).files()).containsKey("AUDIT.md");
         assertThat(immutableColumns).hasSize(1);
     }
 

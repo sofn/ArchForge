@@ -155,9 +155,16 @@ public class MetaCommand implements Callable<Integer> {
                         " not in generated projects yet.");
                 return 1;
             }
+            List<String> args;
+            try {
+                args = generateArgs(this);
+            } catch (IllegalArgumentException e) {
+                System.err.println(e.getMessage());
+                return 2;
+            }
             return new ProcessRunner().run(
                     List.of("./gradlew", "-q", ":archforge-builtin:archforge-meta-designer:codegen",
-                            "--args=" + formatBootRunArgs(generateArgs(this))),
+                            "--args=" + formatBootRunArgs(args)),
                     root, Map.of(), true);
         }
     }

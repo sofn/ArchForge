@@ -41,3 +41,16 @@ commits carried a trailer.
 **Warnings**: none.
 **Skipped**: branch protection / auto-merge (owner action A-1) is outside the repository.
 **Services**: none.
+
+## Metrics at archive
+
+| Metric (since 2026-12-01) | Value |
+|---|---|
+| Commits | 128 |
+| Fix share | 57/128 (44%) |
+| Reverts | 0 |
+| Traced commits | 1/128 (0%) |
+| Commits per change | 1 |
+| Changes done | 16 |
+| Reviewed changes | 6/16 |
+| Tier mix | T2: 6, unset: 10 |

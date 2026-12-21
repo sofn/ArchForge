@@ -23,9 +23,13 @@ class CodeGenManifestTest {
     private final MetaTableCodeGenerator generator = new MetaTableCodeGenerator(new CodeGenExtensionRegistry());
 
     private GeneratedResult generate(boolean refresh) {
+        return generate(refresh, "Order note");
+    }
+
+    private GeneratedResult generate(boolean refresh, String tableName) {
         MetaTable table = new MetaTable();
         table.setTableCode("order_note");
-        table.setTableName("Order note");
+        table.setTableName(tableName);
         MetaColumn title = new MetaColumn();
         title.setColumnCode("title");
         title.setColumnName("Title");
@@ -78,6 +82,20 @@ class CodeGenManifestTest {
         assertThat(actions.get("OrderNoteController.java")).isEqualTo(GeneratedResult.Action.UNCHANGED);
         assertThat(Files.readString(service)).contains("/* business rule */");
         assertThat(handWritten).exists();
+    }
+
+    @Test
+    void aRefreshRewritesUntouchedFilesWhoseTemplateOutputChanged() throws IOException {
+        generate(false);
+        Path module = project.resolve("archforge-module-order-note");
+
+        Map<String, GeneratedResult.Action> actions = byFileName(generate(true, "Order note v2"));
+
+        assertThat(actions.get("V2__order_note_menus.sql")).isEqualTo(GeneratedResult.Action.UPDATE);
+        assertThat(actions.get("OrderNoteController.java")).isEqualTo(GeneratedResult.Action.UPDATE);
+        assertThat(Files.readString(
+                module.resolve("src/main/resources/db/migration/order-note/V2__order_note_menus.sql")))
+                .contains("Order note v2");
     }
 
     @Test

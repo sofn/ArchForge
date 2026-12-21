@@ -105,10 +105,7 @@ public class MetaTableCodeGenerator {
         List<Path> written = new ArrayList<>();
         for (Map.Entry<Path, String> file : rendered.entrySet()) {
             Path target = file.getKey();
-            String key = target.startsWith(backendOutputDir)
-                    ? backendOutputDir.relativize(target).toString().replace('\\', '/')
-                    : "frontend:" + Objects.requireNonNull(frontendRoot)
-                            .relativize(target).toString().replace('\\', '/');
+            String key = manifestKey(backendOutputDir, frontendRoot, target.toAbsolutePath().normalize());
             String next = CodeGenManifest.fingerprint(file.getValue());
             GeneratedResult.Action action;
             if (!Files.exists(target)) {
@@ -148,9 +145,18 @@ public class MetaTableCodeGenerator {
         }
         Path extensionFrontend = frontendForExtensions == null ? backendOutputDir : frontendForExtensions;
         if (!options.isDryRun()) {
+            extensionRegistry.postProcess(backendOutputDir, extensionFrontend, model, written);
+            for (Path file : written) {
+                Path normalized = file.toAbsolutePath().normalize();
+                String key = manifestKey(backendOutputDir, frontendRoot, normalized);
+                try {
+                    recorded.put(key, CodeGenManifest.fingerprint(Files.readString(normalized, StandardCharsets.UTF_8)));
+                } catch (IOException e) {
+                    throw new MetaTableException("Failed to record generated file: " + file, e);
+                }
+            }
             String version = MetaTableCodeGenerator.class.getPackage().getImplementationVersion();
             new CodeGenManifest(version == null ? "dev" : version, recorded).write(backendOutputDir);
-            extensionRegistry.postProcess(backendOutputDir, extensionFrontend, model, written);
         }
 
         GeneratedResult result = new GeneratedResult();
@@ -159,6 +165,15 @@ public class MetaTableCodeGenerator {
         result.setFiles(written);
         result.setActions(actions);
         return result;
+    }
+
+    private static String manifestKey(Path backendOutputDir, @Nullable Path frontendRoot, Path target) {
+        Path backend = backendOutputDir.toAbsolutePath().normalize();
+        if (target.startsWith(backend)) {
+            return backend.relativize(target).toString().replace('\\', '/');
+        }
+        Path frontend = Objects.requireNonNull(frontendRoot, "frontendRoot").toAbsolutePath().normalize();
+        return "frontend:" + frontend.relativize(target).toString().replace('\\', '/');
     }
 
     private Path requireDirectory(Path path, String name) {
