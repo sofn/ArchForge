@@ -84,8 +84,7 @@ archforge-server-* → archforge-infrastructure → archforge-common/{base,error
 
 ### Adding a New Bounded Context
 
-1. Run `./archforge module new <name>` — it creates `archforge-module-<name>/` (api / internal layout) and registers
-   it in `settings.gradle.kts` and server-admin (modules are assembled into server-admin by default)
+1. Run `./archforge module new <name>` — it creates `archforge-module-<name>/` (api / internal layout) and appends the `include` to `settings.gradle.kts`. Assembling it into server-admin is still manual: the Gradle dependency in `archforge-server-admin/build.gradle.kts` and the package in `Application.scanBasePackages`
 2. Put business logic under `api` (published interfaces) and `internal` (implementation). Repositories live in
    `internal.dao`; other modules get what they need through an `api` service method (ADR-0010, ArchUnit ARCH-015)
 3. Do not hand-create `domain/<name>` or `archforge-domain/<name>` directories — that layout no longer exists
@@ -134,7 +133,7 @@ Every package must have a `package-info.java`:
 
 ```java
 @NullMarked
-package com.lesofn.archforge.domain.user;
+package com.lesofn.archforge.task.api.domain;
 
 import org.jspecify.annotations.NullMarked;
 ```
@@ -184,10 +183,10 @@ ScopedValue.where(CURRENT_REQUEST, context).run(() -> {
 #### StructuredTaskScope for Parallel Operations
 
 ```java
-try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
-    Subtask<User> userTask = scope.fork(() -> userService.findById(userId));
-    Subtask<List<Order>> ordersTask = scope.fork(() -> orderService.findByUser(userId));
-    scope.join().throwIfFailed();
+try (StructuredTaskScope<Object, Void> scope = StructuredTaskScope.open()) {
+    StructuredTaskScope.Subtask<User> userTask = scope.fork(() -> userService.findById(userId));
+    StructuredTaskScope.Subtask<List<Order>> ordersTask = scope.fork(() -> orderService.findByUser(userId));
+    scope.join();
     return new UserProfile(userTask.get(), ordersTask.get());
 }
 ```
@@ -229,12 +228,14 @@ public class User extends BaseEntity {
 
     public void deactivate() {
         if (this.status == UserStatus.INACTIVE) {
-            throw new BusinessException(ErrorCode.USER_ALREADY_INACTIVE);
+            throw new UserException(UserErrorCode.USER_ALREADY_INACTIVE);
         }
         this.status = UserStatus.INACTIVE;
     }
 }
 ```
+
+Each module throws its own exception type carrying its own `ErrorCode` enum (`TaskException` + `TaskErrorCode`) — there is no shared `BusinessException`.
 
 ### 3.7 Excel I/O
 
@@ -300,9 +301,9 @@ public class SysUserQueryRequest {
     private Set<Long> deptIds;
 }
 
-// 2. Build a Specification from the criteria in the controller
+// 2. Build a Specification from the criteria in the server module's service and hand it to the domain service
 Specification<SysUser> spec = (root, q, cb) -> QueryHelp.getPredicate(root, criteria, cb);
-Page<SysUser> page = userRepository.findAll(spec, pageable);
+Page<SysUser> page = sysUserService.findAll(spec, pageable);
 ```
 
 **Supported operators (`Query.Type`):**
@@ -339,7 +340,8 @@ contribute no predicate. This means a fully-null criteria object returns an unco
 **Boundary between layers:** the criteria DTO lives in `server-admin` (transport concern).
 `SysUserService.findAll(Specification<SysUser>, Pageable)` accepts a `Specification` so
 `archforge-builtin/archforge-admin-user` has no dependency on `server-admin` types. The translation from DTO →
-`Specification` happens in the controller.
+`Specification` happens in the server module (`AdminUserServiceImpl`), which then calls
+`SysUserService.findAll(spec, pageable)` — a controller never touches a repository (ARCH-004, ADR-0010).
 
 ---
 
@@ -368,27 +370,28 @@ arch-forge:
 
 | Profile | Purpose | Database | Redis | File Storage |
 |---------|---------|----------|-------|-------------|
-| `dev` | Local development | PostgreSQL from `docker-compose.infra.yml` | Embedded or local | Local filesystem |
-| `test` | CI / staging | Real PostgreSQL | Real Redis | S3-compatible |
-| `prod` | Production | Real PostgreSQL (master/slave) | Real Redis cluster | S3 |
+| `dev` (default) | Local development | PostgreSQL from `docker/docker-compose.infra.yml` | Redis from the same compose file | Local filesystem |
+| `test` | Automated tests | Testcontainers PostgreSQL + Flyway | Testcontainers Redis | Local filesystem (S3 opt-in: `-Darch-forge.embedded.s3=true`) |
+| `staging` | Pre-production | External PostgreSQL | External Redis (`REDIS_PASSWORD` required) | S3-compatible |
+| `prod` | Production | External PostgreSQL (master/slave) | External Redis (`REDIS_PASSWORD` required) | S3 |
 
 File layout:
 
 ```
-server-<name>/src/main/resources/
+archforge-server-<name>/src/main/resources/
 ├── application.yaml                  # Shared base config (active profile defaults to dev)
-├── application-dev.yaml              # Dev: local compose services, DevTools, 100% trace sampling
-├── application-test.yaml.example     # Template for test environment
-├── application-prod.yaml.example     # Template for production
+├── application-dev.yaml              # Dev: local compose services, 100% trace sampling
+├── application-staging.yaml          # Committed; every secret is an environment placeholder
+├── application-prod.yaml             # Committed; every secret is an environment placeholder
 └── log4j2-spring.xml                 # Single file with <SpringProfile> sections
 
-server-<name>/src/test/resources/
-└── application-test.yaml             # Committed test profile (Testcontainers + Flyway), never ships in the prod jar
+archforge-server-<name>/src/test/resources/
+└── application-test.yaml             # Test profile (Testcontainers + Flyway), never ships in the prod jar
 ```
 
-- `application-test.yaml` lives in `src/test/resources` (committed, test classpath only).
-- `application-prod.yaml` is **gitignored** — never commit real credentials.
-- Set active profile via `SPRING_PROFILES_ACTIVE` env var or `-Dspring.profiles.active=...`.
+- `application-staging.yaml` and `application-prod.yaml` are committed and contain **no** secret values — only
+  `${VAR}` placeholders. `DeploymentArtifactsConsistencyTest` checks every placeholder against the compose files.
+- Set the active profile via `SPRING_PROFILES_ACTIVE` or `-Dspring.profiles.active=...`.
 
 ### 4.3 Secrets Management
 
@@ -406,7 +409,7 @@ spring:
   datasource:
     dynamic:
       primary: master
-      strict: false
+      strict: true
       datasource:
         master:
           driver-class-name: org.postgresql.Driver
@@ -448,19 +451,22 @@ Single `log4j2-spring.xml` with Spring profile sections:
 
 ```
 src/test/
-├── java/           # JUnit 6 tests
-│   └── com/lesofn/archforge/...
-│       ├── unit/       # Pure unit tests (no Spring context)
-│       └── integration/ # @SpringBootTest, Testcontainers
+├── java/           # JUnit 6 tests, in the package of the class under test
+│   └── com/lesofn/archforge/<module>/...
+│       ├── FooServiceTest.java            # unit test, no Spring context
+│       └── FooIntegrationTest.java        # extends AbstractIntegrationTest, tagged slow by inheritance
 └── groovy/         # Spock specifications
-    └── com/lesofn/archforge/...
-        └── UserServiceSpec.groovy
+    └── com/lesofn/archforge/<module>/.../FooServiceSpec.groovy
+src/testFixtures/java/<module>/testing/     # test data builders shared across modules (§5.4)
 ```
+
+Unit and integration tests are told apart by tag (§5.5), not by sub-package.
 
 ### 5.3 Naming Conventions
 
 - JUnit: `<Class>Test.java` (e.g., `UserServiceTest.java`)
 - Spock: `<Class>Spec.groovy` (e.g., `UserServiceSpec.groovy`)
+- Integration: `<Class>IntegrationTest.java` or `<Class>IT.java`
 
 ### 5.4 Test Data Builders
 
@@ -499,9 +505,8 @@ Filtering from the CLI:
 ```
 
 Every `@SpringBootTest` must be tagged `slow`. New contract tests must be tagged `contract`.
-- Integration: `<Class>IntegrationTest.java` or `<Class>IT.java`
 
-### 5.4 Testcontainers Usage
+### 5.6 Testcontainers Usage
 
 **Containers belong to the test classpath only.** Production code must never start one.
 `org.testcontainers` is declared as `testImplementation` — never `api`, which would ship it
@@ -530,13 +535,13 @@ Object storage needs no container: `arch-forge.file-storage.type` defaults to `l
 tests write to a local directory. To exercise the real S3 path, run with
 `-Darch-forge.embedded.s3=true` and `AbstractIntegrationTest` starts RustFS instead.
 
-### 5.5 Gate Rule
+### 5.7 Gate Rule
 
-**`./gradlew build` must pass before every commit.** This runs:
-
-1. `spotlessCheck` — code formatting
-2. `compileJava` — compilation with `-Xlint:deprecation` and `--enable-preview`
-3. `test` — all unit and integration tests
+**`./gradlew verify` must pass before a change is done** — without Docker,
+`./gradlew verify -PexcludeTags=slow`. It runs, across all modules: Spotless, compile with Error Prone + NullAway
+(`-Werror`), Checkstyle, ForbiddenAPIs, SpotBugs, every test including the ArchUnit / Modulith contract tests, and
+the per-module coverage floors (full suite only, ADR-0014). The per-edit protocol and the anti-bypass rules are in
+`AGENTS.md`.
 
 ---
 
@@ -547,11 +552,11 @@ tests write to a local directory. To exercise the real S3 path, run with
 The standard production image uses a two-stage Dockerfile:
 
 **Stage 1: Training** (based on `azul/zulu-openjdk:25`)
-- Copy the fat JAR (`server-<name>/build/libs/server-<name>.jar`)
+- Copy the fat JAR (`archforge-server-<name>/build/libs/archforge-server-<name>.jar`)
 - Generate Project Leyden CDS/AOT cache (`-XX:AOTMode=record` then `-XX:AOTMode=create`)
 - Run `jlink` to produce a minimal JRE with only required modules
 
-**Stage 2: Runtime** (based on `alpine:3.21`)
+**Stage 2: Runtime** (based on `debian:trixie-slim`)
 - Copy minimal JRE, JAR, and AOT cache from training stage
 - Run as non-root user (`archforge:1001`)
 - JVM flags: `UseZGC`, `UseCompactObjectHeaders`, `MaxRAMPercentage=75%`, AOT cache enabled
@@ -573,13 +578,15 @@ The standard production image uses a two-stage Dockerfile:
 
 ```
 docker/
-├── docker-compose.yml          # JVM mode
-├── docker-compose.native.yml   # Native Image mode
-├── start.sh                    # ./start.sh jvm | ./start.sh native
-├── init-db.sql                 # Database initialization
-├── jvm/Dockerfile
-├── native/Dockerfile
-└── nginx/                      # Reverse proxy config
+├── docker-compose.infra.yml        # dev dependencies only: PostgreSQL + Redis
+├── docker-compose.yml              # dev full stack
+├── docker-compose.{fulljre,jlink,native,allinone}.yml   # one per image variant
+├── docker-compose.{staging,prod}.yml
+├── fulljre/ jlink/ native/ allinone/                     # Dockerfiles per variant
+├── Dockerfile.frontend
+├── observability/                  # Prometheus / Grafana / Jaeger / Alertmanager
+├── init-db.sql
+└── start.sh
 ```
 
 Full stack includes: PostgreSQL + Redis + Application + Nginx reverse proxy.
@@ -718,7 +725,7 @@ dependencies {
 - [ ] Profile YAML files created (dev at minimum)
 - [ ] Secrets use environment variables, not hardcoded values
 - [ ] Flyway migrations for all database schema
-- [ ] Testcontainers for dev profile database/cache
+- [ ] Dev profile connects to the services in `docker/docker-compose.infra.yml` (nothing in `src/main` starts a container)
 - [ ] Unit tests (JUnit 6 or Spock) for business logic
 - [ ] Integration tests with Testcontainers for repositories
 - [ ] API integration tests using RestClient

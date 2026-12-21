@@ -26,7 +26,8 @@ permission matrix and data scope unable to grant anything). `AdminPermissionCove
 a permission and for a class-level `@SaCheckRole`; the only handlers without one are listed there (login, the
 caller's own profile and routes). `RolePermissionIntegrationTest` logs in with a role that holds one permission.
 
-The task module's `task:*` permissions have no menu row yet, so only the super admin can use `/admin/task`.
+The task module seeds its own `task:*` menu and button rows (`db/migration/task/V2__task_menu.sql`), so a role can be
+granted them like any other permission.
 
 ```java
 @SaCheckPermission(value = "system:user:add", type = StpAdminUtil.TYPE)
