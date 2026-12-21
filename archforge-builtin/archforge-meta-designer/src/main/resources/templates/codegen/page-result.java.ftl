@@ -1,9 +1,10 @@
-package ${packageBase}.dto;
+package ${packageBase}.api.dto;
 
 import java.util.List;
 import lombok.Data;
 
 @Data
+@SuppressWarnings("NullAway.Init") // Jackson-populated DTO
 public class ${entityName}PageResult<T> {
 
     private List<T> list;

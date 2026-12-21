@@ -63,24 +63,37 @@ public class MetaTableCodeGenerator {
 
         Path projectRoot = requireDirectory(options.getProjectRoot(), "projectRoot");
         Path backendOutputDir = resolveOutputDir(projectRoot, options.getBackendOutputDir(), "backendOutputDir");
-        Path frontendOutputDir = resolveOutputDir(projectRoot, options.getFrontendOutputDir(), "frontendOutputDir");
-
         validateOutputDirectory(projectRoot, backendOutputDir, "backendOutputDir");
-        validateOutputDirectory(projectRoot, frontendOutputDir, "frontendOutputDir");
 
-        Path frontendRoot = resolveFrontendRoot(frontendOutputDir, tableCode);
-        if (!isWithinProjectRoot(projectRoot, frontendRoot)) {
-            throw new MetaTableException("frontendRoot must be inside project root: " + frontendRoot);
+        @Nullable
+        Path frontendOutputDir = null;
+        @Nullable
+        Path frontendRoot = null;
+        @Nullable
+        Path configuredFrontendDir = options.getFrontendOutputDir();
+        if (configuredFrontendDir != null) {
+            Path resolvedFrontendDir = resolveOutputDir(projectRoot, configuredFrontendDir, "frontendOutputDir");
+            validateOutputDirectory(projectRoot, resolvedFrontendDir, "frontendOutputDir");
+            Path resolvedFrontendRoot = resolveFrontendRoot(resolvedFrontendDir, tableCode);
+            if (!isWithinProjectRoot(projectRoot, resolvedFrontendRoot)) {
+                throw new MetaTableException("frontendRoot must be inside project root: " + resolvedFrontendRoot);
+            }
+            frontendOutputDir = resolvedFrontendDir;
+            frontendRoot = resolvedFrontendRoot;
         }
 
         if (!options.isOverwrite()) {
             checkNotEmpty(backendOutputDir);
-            checkNotEmpty(frontendOutputDir);
-            checkFileNotExists(frontendRoot.resolve("src/api/" + tableCode + ".ts"));
-            checkFileNotExists(frontendRoot.resolve("src/router/modules/" + tableCode + ".ts"));
+            if (frontendOutputDir != null && frontendRoot != null) {
+                checkNotEmpty(frontendOutputDir);
+                checkFileNotExists(frontendRoot.resolve("src/api/" + tableCode + ".ts"));
+                checkFileNotExists(frontendRoot.resolve("src/router/modules/" + tableCode + ".ts"));
+            }
         } else {
             deleteIfExists(backendOutputDir);
-            deleteIfExists(frontendOutputDir);
+            if (frontendOutputDir != null) {
+                deleteIfExists(frontendOutputDir);
+            }
         }
 
         Map<String, Object> model = CodeGenModelFactory.buildModel(table, columns, options, extensionRegistry,
@@ -88,13 +101,17 @@ public class MetaTableCodeGenerator {
 
         List<Path> files = new ArrayList<>();
         files.addAll(renderBackend(backendOutputDir, model));
-        files.addAll(renderFrontend(frontendRoot, model));
+        Path frontendForExtensions = backendOutputDir;
+        if (frontendRoot != null) {
+            files.addAll(renderFrontend(frontendRoot, model));
+            frontendForExtensions = frontendRoot;
+        }
 
-        extensionRegistry.postProcess(backendOutputDir, frontendRoot, model, files);
+        extensionRegistry.postProcess(backendOutputDir, frontendForExtensions, model, files);
 
         GeneratedResult result = new GeneratedResult();
         result.setBackendDir(backendOutputDir);
-        result.setFrontendDir(frontendOutputDir);
+        result.setFrontendDir(frontendOutputDir == null ? backendOutputDir : frontendOutputDir);
         result.setFiles(files);
         return result;
     }
@@ -232,27 +249,38 @@ public class MetaTableCodeGenerator {
     }
 
     private List<Path> renderBackend(Path backendDir, Map<String, Object> model) {
-        String javaPackage = (String) model.get("javaPackage");
+        String packageBase = Objects.requireNonNull((String) model.get("packageBase"), "packageBase");
         String entityName = (String) model.get("entityName");
-        String packagePath = "com/lesofn/archforge/generated/" + javaPackage;
+        String packagePath = packageBase.replace('.', '/');
 
         Map<String, String> templateToPath = new LinkedHashMap<>();
         templateToPath.put("build.gradle.kts.ftl", "build.gradle.kts");
-        templateToPath.put("entity.java.ftl", "src/main/java/" + packagePath + "/domain/" + entityName + ".java");
-        templateToPath.put("dao.java.ftl", "src/main/java/" + packagePath + "/dao/" + entityName + "Dao.java");
-        templateToPath.put("create-request.java.ftl", "src/main/java/" + packagePath + "/dto/" + entityName +
+        templateToPath.put("module-agents.md.ftl", "AGENTS.md");
+        templateToPath.put("entity.java.ftl", "src/main/java/" + packagePath + "/api/domain/" + entityName + ".java");
+        templateToPath.put("dao.java.ftl", "src/main/java/" + packagePath + "/internal/dao/" + entityName +
+                "Repository.java");
+        templateToPath.put("create-request.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
                 "CreateRequest.java");
-        templateToPath.put("update-request.java.ftl", "src/main/java/" + packagePath + "/dto/" + entityName +
+        templateToPath.put("update-request.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
                 "UpdateRequest.java");
-        templateToPath.put("list-request.java.ftl", "src/main/java/" + packagePath + "/dto/" + entityName + "ListRequest.java");
-        templateToPath.put("response.java.ftl", "src/main/java/" + packagePath + "/dto/" + entityName + "Response.java");
-        templateToPath.put("page-result.java.ftl", "src/main/java/" + packagePath + "/dto/" + entityName + "PageResult.java");
-        templateToPath.put("service.java.ftl", "src/main/java/" + packagePath + "/service/" + entityName + "Service.java");
-        templateToPath.put("controller.java.ftl", "src/main/java/" + packagePath + "/rest/" + entityName + "Controller.java");
-        templateToPath.put("project-module.java.ftl", "src/main/java/" + packagePath + "/error/" + entityName +
+        templateToPath.put("list-request.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
+                "ListRequest.java");
+        templateToPath.put("response.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
+                "Response.java");
+        templateToPath.put("page-result.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
+                "PageResult.java");
+        templateToPath.put("service.java.ftl", "src/main/java/" + packagePath + "/internal/service/" + entityName +
+                "Service.java");
+        templateToPath.put("controller.java.ftl", "src/main/java/" + packagePath + "/internal/web/" + entityName +
+                "Controller.java");
+        templateToPath.put("project-module.java.ftl", "src/main/java/" + packagePath + "/api/errors/" + entityName +
                 "ProjectModule.java");
-        templateToPath.put("error-code.java.ftl", "src/main/java/" + packagePath + "/error/" + entityName + "ErrorCode.java");
-        templateToPath.put("exception.java.ftl", "src/main/java/" + packagePath + "/error/" + entityName + "Exception.java");
+        templateToPath.put("error-code.java.ftl", "src/main/java/" + packagePath + "/api/errors/" + entityName +
+                "ErrorCode.java");
+        templateToPath.put("exception.java.ftl", "src/main/java/" + packagePath + "/api/errors/" + entityName +
+                "Exception.java");
+        templateToPath.put("module-architecture-test.java.ftl", "src/test/java/" + packagePath +
+                "/ModuleArchitectureTest.java");
         templateToPath.put("test-application.java.ftl", "src/test/java/" + packagePath + "/GeneratedTestApplication.java");
         templateToPath.put("integration-test.java.ftl", "src/test/java/" + packagePath + "/" + entityName +
                 "IntegrationTest.java");
@@ -268,7 +296,24 @@ public class MetaTableCodeGenerator {
             templateToPath.put(entry.getKey(), entry.getValue());
         }
 
-        return renderAll(backendDir, templateToPath, model);
+        List<Path> files = new ArrayList<>(renderAll(backendDir, templateToPath, model));
+        files.addAll(renderPackageInfos(backendDir, model));
+        return files;
+    }
+
+    private List<Path> renderPackageInfos(Path backendDir, Map<String, Object> model) {
+        String packageBase = Objects.requireNonNull((String) model.get("packageBase"), "packageBase");
+        List<Path> files = new ArrayList<>();
+        for (String sub : List.of("", ".api.domain", ".api.dto", ".api.errors", ".internal.dao", ".internal.service",
+                ".internal.web")) {
+            Map<String, Object> packageModel = new LinkedHashMap<>(model);
+            packageModel.put("packageInfoPackage", packageBase + sub);
+            packageModel.put("packageInfoRoot", sub.isEmpty());
+            Path target = backendDir.resolve("src/main/java").resolve((packageBase + sub).replace('.', '/'))
+                    .resolve("package-info.java");
+            files.add(renderTemplate("package-info.java.ftl", target, packageModel));
+        }
+        return files;
     }
 
     private List<Path> renderFrontend(Path frontendRoot, Map<String, Object> model) {

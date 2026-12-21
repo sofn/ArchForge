@@ -230,7 +230,7 @@ public class MetaTableDesignerController {
 
         String basePath = request.getBasePath();
         if (basePath == null || basePath.isBlank()) {
-            basePath = "/generated/" + tableCode;
+            basePath = "/admin/" + com.lesofn.archforge.meta.table.api.codegen.CodeGenModelFactory.toModuleSlug(tableCode);
         }
         boolean overwrite = Boolean.TRUE.equals(request.getOverwrite());
 

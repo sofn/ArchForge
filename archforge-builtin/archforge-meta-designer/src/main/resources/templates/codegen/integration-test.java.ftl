@@ -1,8 +1,8 @@
 package ${packageBase};
 
-import ${packageBase}.dto.${entityName}CreateRequest;
-import ${packageBase}.dto.${entityName}UpdateRequest;
-import ${packageBase}.service.${entityName}Service;
+import ${packageBase}.api.dto.${entityName}CreateRequest;
+import ${packageBase}.api.dto.${entityName}UpdateRequest;
+import ${packageBase}.internal.service.${entityName}Service;
 <#list imports as imp>
 import ${imp};
 </#list>

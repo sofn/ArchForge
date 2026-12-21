@@ -1,15 +1,12 @@
-plugins {
-    `java-library`
-}
-
 dependencies {
-    api(project(":archforge-infrastructure"))
-    api(project(":archforge-builtin:archforge-meta-runtime"))
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation(project(":archforge-infrastructure"))
+    // export / import delegate to the meta-table runtime (MetaTableCrudService)
+    implementation(project(":archforge-builtin:archforge-meta-runtime"))
 
-    // Lombok
     compileOnly("org.projectlombok:lombok")
 
-    // Testcontainers
+    testImplementation("com.tngtech.archunit:archunit")
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")

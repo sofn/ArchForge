@@ -1,4 +1,4 @@
-package ${packageBase}.error;
+package ${packageBase}.api.errors;
 
 import com.lesofn.archforge.common.error.api.ErrorCode;
 import com.lesofn.archforge.common.error.manager.ErrorManager;

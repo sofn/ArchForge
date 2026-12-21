@@ -52,15 +52,15 @@ class MetaTableCodeGeneratorTest {
         options.setProjectRoot(tempDir);
         options.setBackendOutputDir(tempDir.resolve("backend"));
         options.setFrontendOutputDir(tempDir.resolve("src/views/demo_project"));
-        options.setBasePath("/generated/demo_project");
+        options.setBasePath("/admin/demo-project");
         options.setOverwrite(true);
 
         GeneratedResult result = generator.generate(table, columns, options);
 
         Path entityFile = tempDir.resolve(
-                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/domain/DemoProject.java");
+                "backend/src/main/java/com/lesofn/archforge/demoproject/api/domain/DemoProject.java");
         Path controllerFile = tempDir.resolve(
-                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/rest/DemoProjectController.java");
+                "backend/src/main/java/com/lesofn/archforge/demoproject/internal/web/DemoProjectController.java");
         Path buildGradleFile = tempDir.resolve("backend/build.gradle.kts");
         Path indexVue = tempDir.resolve("src/views/demo_project/index.vue");
         Path typesTs = tempDir.resolve("src/views/demo_project/utils/types.ts");
@@ -77,13 +77,13 @@ class MetaTableCodeGeneratorTest {
         assertThat(entityContent).contains("private OffsetDateTime createdAtTz");
 
         String serviceContent = Files.readString(tempDir.resolve(
-                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/service/DemoProjectService.java"));
+                "backend/src/main/java/com/lesofn/archforge/demoproject/internal/service/DemoProjectService.java"));
         assertThat(serviceContent).contains("cb.equal(root.get(\"uuidCol\"), request.getUuidCol())");
         assertThat(serviceContent).contains("cb.equal(root.get(\"tags\"), request.getTags())");
         assertThat(serviceContent).contains("StringUtils.hasText(request.getKeyword())");
         assertThat(serviceContent).contains("Math.min(request.getPageSize(), 100)");
         assertThat(serviceContent).contains("escapeLike(");
-        assertThat(serviceContent).doesNotContain("import com.lesofn.archforge.generated.demoproject.dto.*;");
+        assertThat(serviceContent).doesNotContain("import com.lesofn.archforge.demoproject.api.dto.*;");
         assertThat(serviceContent).doesNotContain("cb.like(root.get(\"metadata\")");
         assertThat(serviceContent).doesNotContain("cb.like(root.get(\"location\")");
 
@@ -91,12 +91,12 @@ class MetaTableCodeGeneratorTest {
         assertThat(controllerContent).doesNotContain("import org.springframework.web.bind.annotation.*;");
 
         String updateReqContent = Files.readString(tempDir.resolve(
-                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/dto/DemoProjectUpdateRequest.java"));
+                "backend/src/main/java/com/lesofn/archforge/demoproject/api/dto/DemoProjectUpdateRequest.java"));
         assertThat(updateReqContent).doesNotContain("@NotNull");
         assertThat(updateReqContent).contains("@Size(");
 
         String itContent = Files.readString(tempDir.resolve(
-                "backend/src/test/java/com/lesofn/archforge/generated/demoproject/DemoProjectIntegrationTest.java"));
+                "backend/src/test/java/com/lesofn/archforge/demoproject/DemoProjectIntegrationTest.java"));
         assertThat(itContent).contains("@Tag(\"slow\")");
         assertThat(controllerContent).contains("@GetMapping(\"/export\")");
         assertThat(controllerContent).contains("@PostMapping(\"/import\")");
@@ -108,7 +108,7 @@ class MetaTableCodeGeneratorTest {
         assertThat(controllerContent.split("@DataPermission", -1)).hasSize(3);
 
         String buildGradleContent = Files.readString(buildGradleFile);
-        assertThat(buildGradleContent).contains("api(project(\":archforge-builtin:archforge-meta-runtime\"))");
+        assertThat(buildGradleContent).contains("implementation(project(\":archforge-builtin:archforge-meta-runtime\"))");
 
         Path migrationSql = tempDir.resolve(
                 "backend/src/main/resources/db/migration/demo-project/V1__demo_project_table.sql");
@@ -125,13 +125,31 @@ class MetaTableCodeGeneratorTest {
         assertThat(menuContent).contains("SELECT '新增', 1,");
         assertThat(menuContent).doesNotContain("LIKE 'demo_project:%'");
         assertThat(tempDir.resolve(
-                "backend/src/main/java/com/lesofn/archforge/generated/demoproject/config/DemoProjectDbConfig.java"))
+                "backend/src/main/java/com/lesofn/archforge/demoproject/config/DemoProjectDbConfig.java"))
                 .doesNotExist();
 
         String typesContent = Files.readString(typesTs);
         assertThat(typesContent).doesNotContain(": ,");
         assertThat(typesContent).contains("uuidCol?: string");
         assertThat(typesContent).contains("tags?: string[]");
+
+        Path base = tempDir.resolve("backend/src/main/java/com/lesofn/archforge/demoproject");
+        for (String pkg : List.of("", "api/domain", "api/dto", "api/errors", "internal/dao", "internal/service",
+                "internal/web")) {
+            assertThat(Files.readString(base.resolve(pkg).resolve("package-info.java"))).contains("@NullMarked");
+        }
+        assertThat(Files.readString(base.resolve("package-info.java")))
+                .contains("@ApplicationModule(id = \"demo-project\", type = ApplicationModule.Type.CLOSED");
+        assertThat(base.resolve("internal/dao/DemoProjectRepository.java")).exists();
+        assertThat(base.resolve("dao")).doesNotExist();
+        assertThat(entityContent).doesNotContain(".*;").contains("@SuppressWarnings(\"NullAway.Init\")");
+        assertThat(Files.readString(base.resolve("api/dto/DemoProjectCreateRequest.java")))
+                .contains("@SuppressWarnings(\"NullAway.Init\")");
+        assertThat(Files.readString(base.resolve("api/errors/DemoProjectProjectModule.java")))
+                .containsPattern("INSTANCE\\(\"ArchForge-Admin\", 1, \"[^\"]*\", [5-9][0-9]\\)");
+        assertThat(tempDir.resolve("backend/src/test/java/com/lesofn/archforge/demoproject/ModuleArchitectureTest.java"))
+                .exists();
+        assertThat(tempDir.resolve("backend/AGENTS.md")).exists();
     }
 
     @Test
@@ -225,11 +243,11 @@ class MetaTableCodeGeneratorTest {
         generator.generate(table, columns, safeOpts);
 
         String controller = Files.readString(tempDir.resolve(
-                "backend-esc/src/main/java/com/lesofn/archforge/generated/escorder/rest/EscOrderController.java"));
+                "backend-esc/src/main/java/com/lesofn/archforge/escorder/internal/web/EscOrderController.java"));
         assertThat(controller).contains("@Tag(name = \"Order';\\n\\\"`\\\\${1+1}<script>\")");
 
         String createReq = Files.readString(tempDir.resolve(
-                "backend-esc/src/main/java/com/lesofn/archforge/generated/escorder/dto/EscOrderCreateRequest.java"));
+                "backend-esc/src/main/java/com/lesofn/archforge/escorder/api/dto/EscOrderCreateRequest.java"));
         assertThat(createReq).contains("Title\\\"'\\\\<b>不能为空");
 
         String menuSql = Files.readString(tempDir.resolve(

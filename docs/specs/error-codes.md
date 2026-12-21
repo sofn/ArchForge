@@ -31,6 +31,15 @@ Duplicates fail at startup (`错误码重复`).
 
 `SecurityErrorCode` shares `ADMIN_AUTH` and starts `nodeNum` at `40` so it does not collide with `AdminAuthErrorCode`.
 
+### Modules with their own `ProjectModule`
+
+A generated business module carries `<Entity>ProjectModule` instead of an `ArchForgeProjectModule` constant. Codes
+1–49 are assigned by hand, 50–99 are the generator's default range (`--error-module-code` overrides it). Every such
+module gets a row here; `scripts/check-error-codes.py` fails on a missing row, a duplicate, or a code above 99.
+
+| Enum | projectCode | moduleCode | Typical codes |
+|------|------------:|-----------:|---------------|
+
 ## How to add a code
 
 1. Put the enum in `api/errors/` of the owning module.

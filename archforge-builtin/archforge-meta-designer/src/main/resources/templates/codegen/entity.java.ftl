@@ -1,14 +1,10 @@
-package ${packageBase}.domain;
+package ${packageBase}.api.domain;
 
-import com.lesofn.archforge.common.repository.BaseEntity;
-import ${packageBase}.dto.${entityName}CreateRequest;
-import ${packageBase}.dto.${entityName}UpdateRequest;
 <#list entityImports as imp>
 import ${imp};
 </#list>
-import jakarta.persistence.*;
-import lombok.*;
 
+@SuppressWarnings("NullAway.Init") // JPA assigns @Id
 @Setter
 @Getter
 @ToString
@@ -26,7 +22,7 @@ public class ${entityName} extends BaseEntity<${entityName}> {
 <#list col.jpaAnnotations as anno>
     ${anno}
 </#list>
-    private ${col.javaType} ${col.fieldName};
+    private <#if !col.required>@Nullable </#if>${col.javaType} ${col.fieldName};
 </#list>
 
     public static ${entityName} create(${entityName}CreateRequest request) {
