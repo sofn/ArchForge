@@ -70,48 +70,20 @@ public class GoldenItem extends BaseEntity<GoldenItem> {
 
     public static GoldenItem create(GoldenItemCreateRequest request) {
         GoldenItem entity = new GoldenItem();
-        entity.updateFrom(request);
+        entity.name = request.getName();
+        entity.summary = request.getSummary();
+        entity.quantity = request.getQuantity();
+        entity.price = request.getPrice();
+        entity.active = request.getActive();
+        entity.dueDate = request.getDueDate();
+        entity.happenedAt = request.getHappenedAt();
+        entity.state = request.getState();
+        entity.payload = request.getPayload();
+        entity.externalId = request.getExternalId();
+        entity.seenAt = request.getSeenAt();
+        entity.labels = request.getLabels();
         entity.setDeleted(false);
         return entity;
-    }
-
-    public void updateFrom(GoldenItemCreateRequest request) {
-        if (request.getName() != null) {
-            this.name = request.getName();
-        }
-        if (request.getSummary() != null) {
-            this.summary = request.getSummary();
-        }
-        if (request.getQuantity() != null) {
-            this.quantity = request.getQuantity();
-        }
-        if (request.getPrice() != null) {
-            this.price = request.getPrice();
-        }
-        if (request.getActive() != null) {
-            this.active = request.getActive();
-        }
-        if (request.getDueDate() != null) {
-            this.dueDate = request.getDueDate();
-        }
-        if (request.getHappenedAt() != null) {
-            this.happenedAt = request.getHappenedAt();
-        }
-        if (request.getState() != null) {
-            this.state = request.getState();
-        }
-        if (request.getPayload() != null) {
-            this.payload = request.getPayload();
-        }
-        if (request.getExternalId() != null) {
-            this.externalId = request.getExternalId();
-        }
-        if (request.getSeenAt() != null) {
-            this.seenAt = request.getSeenAt();
-        }
-        if (request.getLabels() != null) {
-            this.labels = request.getLabels();
-        }
     }
 
     public void updateFrom(GoldenItemUpdateRequest request) {

@@ -27,17 +27,11 @@ public class ${entityName} extends BaseEntity<${entityName}> {
 
     public static ${entityName} create(${entityName}CreateRequest request) {
         ${entityName} entity = new ${entityName}();
-        entity.updateFrom(request);
+<#list columns as col>
+        entity.${col.fieldName} = request.get${col.fieldName?cap_first}();
+</#list>
         entity.setDeleted(false);
         return entity;
-    }
-
-    public void updateFrom(${entityName}CreateRequest request) {
-<#list columns as col>
-        if (request.get${col.fieldName?cap_first}() != null) {
-            this.${col.fieldName} = request.get${col.fieldName?cap_first}();
-        }
-</#list>
     }
 
     public void updateFrom(${entityName}UpdateRequest request) {
