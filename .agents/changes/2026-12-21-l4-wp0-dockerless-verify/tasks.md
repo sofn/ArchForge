@@ -1,10 +1,7 @@
-# Tasks: <topic>
-
-Order: data model → API contract → low-level impl → orchestration → entry points.
+# Tasks: WP-0 baseline fix — Docker-less verify green
 
 | # | Task | Files (exact paths + signatures) | Verify | Status |
 |---|------|----------------------------------|--------|--------|
-| T1 | <name> | `a/b/C.java` — `C.foo(int)` | `./gradlew :m:compileJava :m:checkstyleMain` | pending |
-| T2 | <name> | | | pending |
+| T0.1 | Docker-less verify green (G-01) | `build.gradle.kts` (`checkSlowTags`, coverage `onlyIf`, `verify` banner); `AdminApiIntegrationTest.groovy` `@Tag("slow")`; `docs/adr/0014-*.md`; `docs/adr/README.md`; `AGENTS.md`; `.agents/memory/pitfalls/build.md` | `./gradlew verify -PexcludeTags=slow --console=plain` | done |
 
 Status values: `pending` / `in_progress` / `done` / `blocked(<reason>)`
