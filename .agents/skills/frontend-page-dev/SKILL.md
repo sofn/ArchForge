@@ -1,3 +1,8 @@
+---
+name: frontend-page-dev
+description: Use when adding a page or wiring a new API in ArchForgeAdmin (Vue, :8848) or ArchForgeWeb (Next.js, :3000) — which server to call, where pages and API wrappers live, auth and error shapes.
+---
+
 # Skill: frontend page development
 
 Use when adding a page in ArchForgeAdmin or ArchForgeWeb.

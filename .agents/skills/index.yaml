@@ -6,7 +6,7 @@
 
 skills:
   - id: backend-api-design
-    file: backend-api-design.md
+    file: backend-api-design/SKILL.md
     when:
       - adding or changing a REST endpoint
       - changing request/response shapes
@@ -14,30 +14,24 @@ skills:
     repos: [ArchForge]
 
   - id: frontend-page-dev
-    file: frontend-page-dev.md
+    file: frontend-page-dev/SKILL.md
     when:
       - adding an Admin or Web page
       - wiring a new API on a client
     repos: [ArchForgeAdmin, ArchForgeWeb]
 
   - id: cross-module-change
-    file: cross-module-change.md
+    file: cross-module-change/SKILL.md
     when:
       - a change spans the contract and its implementation
       - a change spans more than one repository
       - contract, enum, or path prefix changes
     repos: [ArchForge, ArchForgeAdmin, ArchForgeWeb]
 
-  - id: backend-standard
-    file: ../docs/specs/backend-standard.md
-    when:
-      - writing or reviewing ArchForge Java code
-      - applying backend conventions
-    repos: [ArchForge]
-
   - id: archforge-project-standard
     file: archforge-project-standard/SKILL.md
     when:
+      - writing or reviewing ArchForge Java code
       - applying the canonical backend standard
       - reviewing module structure or layering
     repos: [ArchForge]

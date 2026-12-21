@@ -1,17 +1,21 @@
+---
+name: archforge-project-standard
+description: Use when writing or reviewing ArchForge backend Java code, adding a Gradle module, or auditing structure — the canonical standard for tech stack, module layout, code style, configuration, testing and deployment.
+---
+
 # ArchForge Project Standard
 
-Use this skill when starting a new Spring Boot project or auditing an existing one against team standards.
+Read [`standard.md`](standard.md) — only the section the task needs:
 
-## When to Use
-- Starting a new backend service
-- Reviewing project structure compliance
-- Onboarding new team members
-- Auditing tech stack alignment
+| Task | Section |
+|------|---------|
+| New module, dependency direction | §2 Module Structure |
+| Java style, Lombok, null-safety, JDK 25 idioms | §3 Code Standards |
+| Paged search endpoint | §3.9 Query Pattern |
+| Profiles, secrets, datasources | §4 Configuration Standards |
+| Tests, tags, Testcontainers | §5 Testing Standards |
+| Docker, Flyway, health, observability | §6 Deployment Standards |
+| Adding a library | §7 Dependency Management |
 
-## What it Provides
-- Module structure template (DDD + Clean Architecture)
-- Code style rules (Google Java Style + Lombok conventions)
-- Configuration standards (Spring profiles, arch-forge prefix)
-- JDK 25 feature adoption checklist
-- Testing strategy (Spock + JUnit 6 + Testcontainers)
-- Deployment patterns (Docker + jlink + Leyden CDS)
+The gates in `AGENTS.md` are the arbiter: where `standard.md` and a gate disagree, the gate is right and
+`standard.md` has a bug — fix it in the same change.
