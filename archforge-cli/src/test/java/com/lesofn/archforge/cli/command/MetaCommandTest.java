@@ -1,5 +1,7 @@
 package com.lesofn.archforge.cli.command;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -21,5 +23,25 @@ class MetaCommandTest {
         assertTrue(args.contains("--spring.main.web-application-type=none"), args.toString());
         assertTrue(args.contains("--arch-forge.scheduler.enabled=false"), args.toString());
         assertTrue(args.contains("--arch-forge.meta.sync.mode=check"), args.toString());
+    }
+
+    @Test
+    void generateArgsCarryOnlyWhatWasAsked() {
+        MetaCommand.Generate options = new MetaCommand.Generate();
+        options.table = "order_note";
+        options.dryRun = true;
+        options.json = true;
+        options.errorModuleCode = 12;
+
+        assertEquals(List.of("--table", "order_note", "--error-module-code", "12", "--dry-run", "--json"),
+                MetaCommand.generateArgs(options));
+    }
+
+    @Test
+    void generateRejectsATableCodeThatIsNotAnIdentifier() {
+        MetaCommand.Generate options = new MetaCommand.Generate();
+        options.table = "x; rm -rf /";
+
+        assertThrows(IllegalArgumentException.class, () -> MetaCommand.generateArgs(options));
     }
 }

@@ -49,8 +49,10 @@ public final class CodeGenModelFactory {
         } else {
             validateBasePath(basePath);
         }
-        String packageBase = options.getBasePackage() != null && !options.getBasePackage().isBlank()
-                ? validateBasePackage(options.getBasePackage())
+        @Nullable
+        String configuredBasePackage = options.getBasePackage();
+        String packageBase = configuredBasePackage != null && !configuredBasePackage.isBlank()
+                ? validateBasePackage(configuredBasePackage)
                 : "com.lesofn.archforge." + validateModulePackage(javaPackage);
         String safeTableName = tableName == null ? "" : tableName;
 

@@ -10,4 +10,15 @@ public class GeneratedResult {
     private Path backendDir;
     private Path frontendDir;
     private List<Path> files;
+    private List<FileAction> actions = List.of();
+
+    public record FileAction(Path path, Action action) {
+    }
+
+    public enum Action {
+        CREATE,
+        UPDATE,
+        UNCHANGED,
+        SKIPPED_MODIFIED
+    }
 }

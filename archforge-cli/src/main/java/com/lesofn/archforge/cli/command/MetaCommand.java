@@ -28,7 +28,8 @@ import picocli.CommandLine.Spec;
         subcommands = {
                 MetaCommand.Export.class,
                 MetaCommand.Import.class,
-                MetaCommand.Check.class
+                MetaCommand.Check.class,
+                MetaCommand.Generate.class
         })
 public class MetaCommand implements Callable<Integer> {
 
@@ -99,6 +100,97 @@ public class MetaCommand implements Callable<Integer> {
         @Override
         public Integer call() {
             return runSync("check", options, false);
+        }
+    }
+
+    @Command(
+            mixinStandardHelpOptions = true,
+            name = "generate",
+            description = "Generate a business module from a definition YAML (offline: no database, no server)")
+    static class Generate implements Callable<Integer> {
+
+        @Option(names = "--table", required = true, description = "tableCode of the definition (<dir>/<tableCode>.yaml)")
+        String table;
+
+        @Option(names = {
+                "-d", "--dir"
+        }, description = "Definition directory (default: project-definition/meta, else archforge/meta)")
+        @Nullable
+        String dir;
+
+        @Option(names = "--out", description = "Module directory (default: archforge-module-<table-code>)")
+        @Nullable
+        String out;
+
+        @Option(names = "--base-package", description = "Base package (default: com.lesofn.archforge.<tablecode>)")
+        @Nullable
+        String basePackage;
+
+        @Option(names = "--base-path", description = "HTTP base path (default: /admin/<table-code>)")
+        @Nullable
+        String basePath;
+
+        @Option(names = "--error-module-code", description = "Error-code module number, 1..99 (default: 50..99 by hash)")
+        @Nullable
+        Integer errorModuleCode;
+
+        @Option(names = "--frontend-dir", description = "Also generate admin pages into this directory")
+        @Nullable
+        String frontendDir;
+
+        @Option(names = "--refresh", description = "Update an existing generated module (unchanged files only)")
+        boolean refresh;
+
+        @Option(names = "--dry-run", description = "Print the file plan, write nothing")
+        boolean dryRun;
+
+        @Option(names = "--json", description = "Print the report as one JSON object")
+        boolean json;
+
+        @Override
+        public Integer call() {
+            Path root = ProjectPaths.repoRoot();
+            if (!Files.isDirectory(root.resolve("archforge-builtin/archforge-meta-designer"))) {
+                System.err.println("meta generate needs the designer module — available in the ArchForge repository," +
+                        " not in generated projects yet.");
+                return 1;
+            }
+            return new ProcessRunner().run(
+                    List.of("./gradlew", "-q", ":archforge-builtin:archforge-meta-designer:codegen",
+                            "--args=" + formatBootRunArgs(generateArgs(this))),
+                    root, Map.of(), true);
+        }
+    }
+
+    /** Arguments of the offline generator (package-private for tests). */
+    static List<String> generateArgs(Generate options) {
+        if (!TABLE_CODE_PATTERN.matcher(options.table).matches()) {
+            throw new IllegalArgumentException("Invalid --table value '" + options.table +
+                    "' — use letters, digits, underscores, or dashes.");
+        }
+        List<String> args = new ArrayList<>(List.of("--table", options.table));
+        addValue(args, "--definition-dir", options.dir);
+        addValue(args, "--out", options.out);
+        addValue(args, "--base-package", options.basePackage);
+        addValue(args, "--base-path", options.basePath);
+        addValue(args, "--error-module-code", options.errorModuleCode == null ? null : options.errorModuleCode.toString());
+        addValue(args, "--frontend-dir", options.frontendDir);
+        if (options.refresh) {
+            args.add("--refresh");
+        }
+        if (options.dryRun) {
+            args.add("--dry-run");
+        }
+        if (options.json) {
+            args.add("--json");
+        }
+        return args;
+    }
+
+    private static void addValue(List<String> args, String name, @Nullable String value) {
+        if (value != null) {
+            args.add(name);
+            args.add(value);
         }
     }
 

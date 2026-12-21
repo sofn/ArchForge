@@ -11,17 +11,14 @@ import freemarker.template.Template;
 import freemarker.template.TemplateExceptionHandler;
 import java.io.IOException;
 import java.io.StringWriter;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,30 +86,78 @@ public class MetaTableCodeGenerator {
                 checkFileNotExists(frontendRoot.resolve("src/api/" + tableCode + ".ts"));
                 checkFileNotExists(frontendRoot.resolve("src/router/modules/" + tableCode + ".ts"));
             }
-        } else {
-            deleteIfExists(backendOutputDir);
-            if (frontendOutputDir != null) {
-                deleteIfExists(frontendOutputDir);
-            }
         }
 
         Map<String, Object> model = CodeGenModelFactory.buildModel(table, columns, options, extensionRegistry,
                 dictionaryProvider);
 
-        List<Path> files = new ArrayList<>();
-        files.addAll(renderBackend(backendOutputDir, model));
-        Path frontendForExtensions = backendOutputDir;
+        @Nullable
+        Path frontendForExtensions = null;
+        Map<Path, String> rendered = new LinkedHashMap<>(renderBackend(backendOutputDir, model));
         if (frontendRoot != null) {
-            files.addAll(renderFrontend(frontendRoot, model));
+            rendered.putAll(renderFrontend(frontendRoot, model));
             frontendForExtensions = frontendRoot;
         }
 
-        extensionRegistry.postProcess(backendOutputDir, frontendForExtensions, model, files);
+        CodeGenManifest previous = CodeGenManifest.read(backendOutputDir);
+        Map<String, String> recorded = new TreeMap<>(previous.files());
+        List<GeneratedResult.FileAction> actions = new ArrayList<>();
+        List<Path> written = new ArrayList<>();
+        for (Map.Entry<Path, String> file : rendered.entrySet()) {
+            Path target = file.getKey();
+            String key = target.startsWith(backendOutputDir)
+                    ? backendOutputDir.relativize(target).toString().replace('\\', '/')
+                    : "frontend:" + Objects.requireNonNull(frontendRoot)
+                            .relativize(target).toString().replace('\\', '/');
+            String next = CodeGenManifest.fingerprint(file.getValue());
+            GeneratedResult.Action action;
+            if (!Files.exists(target)) {
+                action = GeneratedResult.Action.CREATE;
+            } else {
+                String now;
+                try {
+                    now = CodeGenManifest.fingerprint(Files.readString(target, StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    throw new MetaTableException("Failed to read existing generated file: " + target, e);
+                }
+                if (now.equals(next)) {
+                    action = GeneratedResult.Action.UNCHANGED;
+                } else if (now.equals(previous.files().get(key))) {
+                    action = GeneratedResult.Action.UPDATE;
+                } else {
+                    action = GeneratedResult.Action.SKIPPED_MODIFIED;
+                }
+            }
+            actions.add(new GeneratedResult.FileAction(target, action));
+            boolean write = action == GeneratedResult.Action.CREATE || action == GeneratedResult.Action.UPDATE;
+            if (write && !options.isDryRun()) {
+                try {
+                    Path parent = target.toAbsolutePath().getParent();
+                    if (parent != null) {
+                        Files.createDirectories(parent);
+                    }
+                    Files.writeString(target, file.getValue(), StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    throw new MetaTableException("Failed to write generated file: " + target, e);
+                }
+                written.add(target);
+            }
+            if (action != GeneratedResult.Action.SKIPPED_MODIFIED) {
+                recorded.put(key, next);
+            }
+        }
+        Path extensionFrontend = frontendForExtensions == null ? backendOutputDir : frontendForExtensions;
+        if (!options.isDryRun()) {
+            String version = MetaTableCodeGenerator.class.getPackage().getImplementationVersion();
+            new CodeGenManifest(version == null ? "dev" : version, recorded).write(backendOutputDir);
+            extensionRegistry.postProcess(backendOutputDir, extensionFrontend, model, written);
+        }
 
         GeneratedResult result = new GeneratedResult();
         result.setBackendDir(backendOutputDir);
         result.setFrontendDir(frontendOutputDir == null ? backendOutputDir : frontendOutputDir);
-        result.setFiles(files);
+        result.setFiles(written);
+        result.setActions(actions);
         return result;
     }
 
@@ -225,30 +270,7 @@ public class MetaTableCodeGenerator {
         }
     }
 
-    private void deleteIfExists(Path dir) {
-        if (!Files.exists(dir)) {
-            return;
-        }
-        try {
-            Files.walkFileTree(dir, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    Files.delete(file);
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
-                    Files.delete(dir);
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (IOException e) {
-            throw new MetaTableException("Failed to clean output directory: " + dir, e);
-        }
-    }
-
-    private List<Path> renderBackend(Path backendDir, Map<String, Object> model) {
+    private Map<Path, String> renderBackend(Path backendDir, Map<String, Object> model) {
         String packageBase = Objects.requireNonNull((String) model.get("packageBase"), "packageBase");
         String entityName = (String) model.get("entityName");
         String packagePath = packageBase.replace('.', '/');
@@ -296,27 +318,27 @@ public class MetaTableCodeGenerator {
             templateToPath.put(entry.getKey(), entry.getValue());
         }
 
-        List<Path> files = new ArrayList<>(renderAll(backendDir, templateToPath, model));
-        files.addAll(renderPackageInfos(backendDir, model));
+        Map<Path, String> files = new LinkedHashMap<>(renderAll(backendDir, templateToPath, model));
+        files.putAll(renderPackageInfos(backendDir, model));
         return files;
     }
 
-    private List<Path> renderPackageInfos(Path backendDir, Map<String, Object> model) {
+    private Map<Path, String> renderPackageInfos(Path backendDir, Map<String, Object> model) {
         String packageBase = Objects.requireNonNull((String) model.get("packageBase"), "packageBase");
-        List<Path> files = new ArrayList<>();
+        Map<Path, String> files = new LinkedHashMap<>();
         for (String sub : List.of("", ".api.domain", ".api.dto", ".api.errors", ".internal.dao", ".internal.service",
                 ".internal.web")) {
             Map<String, Object> packageModel = new LinkedHashMap<>(model);
             packageModel.put("packageInfoPackage", packageBase + sub);
             packageModel.put("packageInfoRoot", sub.isEmpty());
             Path target = backendDir.resolve("src/main/java").resolve((packageBase + sub).replace('.', '/'))
-                    .resolve("package-info.java");
-            files.add(renderTemplate("package-info.java.ftl", target, packageModel));
+                    .resolve("package-info.java").normalize();
+            files.put(target, renderToString("package-info.java.ftl", packageModel));
         }
         return files;
     }
 
-    private List<Path> renderFrontend(Path frontendRoot, Map<String, Object> model) {
+    private Map<Path, String> renderFrontend(Path frontendRoot, Map<String, Object> model) {
         String tableCode = (String) model.get("tableCode");
         Map<String, String> templateToPath = new LinkedHashMap<>();
         templateToPath.put("api.ts.ftl", "src/api/" + tableCode + ".ts");
@@ -334,36 +356,18 @@ public class MetaTableCodeGenerator {
         return renderAll(frontendRoot, templateToPath, model);
     }
 
-    private List<Path> renderAll(Path baseDir, Map<String, String> templateToPath, Map<String, Object> model) {
+    private Map<Path, String> renderAll(Path baseDir, Map<String, String> templateToPath, Map<String, Object> model) {
         Path safeBase = resolveRealOrNormalized(baseDir);
-        List<Path> files = new ArrayList<>();
+        Map<Path, String> files = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : templateToPath.entrySet()) {
             Path target = baseDir.resolve(entry.getValue()).normalize();
             Path realTarget = resolveRealOrNormalized(target);
             if (!realTarget.startsWith(safeBase)) {
                 throw new MetaTableException("Generated file escapes output directory: " + entry.getValue());
             }
-            files.add(renderTemplate(entry.getKey(), target, model));
+            files.put(target, renderToString(entry.getKey(), model));
         }
         return files;
-    }
-
-    private Path renderTemplate(String templateName, Path target, Map<String, Object> model) {
-        try {
-            Template template = configuration.getTemplate(templateName);
-            java.nio.file.Path targetParent = target.toAbsolutePath().getParent();
-            if (targetParent != null) {
-                Files.createDirectories(targetParent);
-            }
-            try (Writer writer = Files.newBufferedWriter(target, StandardCharsets.UTF_8)) {
-                template.process(model, writer);
-            }
-            return target.normalize();
-        } catch (IOException e) {
-            throw new MetaTableException("Failed to write generated file: " + target, e);
-        } catch (freemarker.template.TemplateException e) {
-            throw new MetaTableException("Failed to process template: " + templateName, e);
-        }
     }
 
     public String renderToString(String templateName, Map<String, Object> model) {
