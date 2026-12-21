@@ -19,6 +19,9 @@ public interface SysFileService {
     /** The ids among {@code ids} that exist — one query for a page of covers. */
     Set<Long> existingIds(Collection<Long> ids);
 
+    /** The ids among {@code ids} that exist, are not soft-deleted, and are publicly visible. */
+    Set<Long> existingPublicIds(Collection<Long> ids);
+
     Page<SysFile> findFiles(String originalName, String storageType, Pageable pageable);
 
     void deleteById(Long id);

@@ -15,13 +15,19 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CmsArticleRepository extends JpaRepository<CmsArticle, Long>, JpaSpecificationExecutor<CmsArticle> {
 
+    Optional<CmsArticle> findByIdAndDeletedFalse(Long id);
+
     Optional<CmsArticle> findBySlugAndStatusAndDeletedFalse(String slug, CmsArticleStatus status);
 
     Optional<CmsArticle> findBySlugAndDeletedFalse(String slug);
 
+    long countByCategoryIdAndDeletedFalse(Long categoryId);
+
     long countByCategoryIdAndStatusAndDeletedFalse(Long categoryId, CmsArticleStatus status);
 
     long countByDeletedFalse();
+
+    Page<CmsArticle> findByDeletedFalse(Pageable pageable);
 
     /** Rows of (categoryId, count) for the given status. */
     @Query("select a.categoryId, count(a) from CmsArticle a where a.status = :status and a.deleted = false " +

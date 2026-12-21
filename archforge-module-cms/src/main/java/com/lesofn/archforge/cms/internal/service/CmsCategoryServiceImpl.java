@@ -1,12 +1,12 @@
 package com.lesofn.archforge.cms.internal.service;
 
-import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
-import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
-import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.errors.CmsErrorCode;
 import com.lesofn.archforge.cms.api.errors.CmsException;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
+import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
+import jakarta.persistence.criteria.Predicate;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -25,8 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 @Service
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class CmsCategoryServiceImpl implements CmsCategoryService {
+
+    private static final char LIKE_ESCAPE_CHAR = '\\';
 
     private final CmsCategoryRepository categoryRepository;
     private final CmsArticleRepository articleRepository;
@@ -39,17 +43,19 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
     @Override
     public Page<CmsCategory> page(Pageable pageable, @Nullable String name) {
         Specification<CmsCategory> spec = (root, query, cb) -> {
-            if (!StringUtils.hasText(name)) {
-                return cb.conjunction();
+            Predicate predicate = cb.equal(root.get("deleted"), false);
+            if (StringUtils.hasText(name)) {
+                String pattern = "%" + CmsArticleServiceImpl.escapeLike(name.toLowerCase(Locale.ROOT)) + "%";
+                predicate = cb.and(predicate, cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE_CHAR));
             }
-            return cb.like(cb.lower(root.get("name")), "%" + name.toLowerCase(Locale.ROOT) + "%");
+            return predicate;
         };
         return categoryRepository.findAll(spec, pageable);
     }
 
     @Override
     public Optional<CmsCategory> findById(Long id) {
-        return categoryRepository.findById(id);
+        return categoryRepository.findByIdAndDeletedFalse(id);
     }
 
     @Override
@@ -57,7 +63,7 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
         if (ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        return categoryRepository.findAllById(ids).stream()
+        return categoryRepository.findByIdInAndDeletedFalse(ids).stream()
                 .collect(Collectors.toMap(CmsCategory::getId, Function.identity(), (a, b) -> a));
     }
 
@@ -72,13 +78,17 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
         if (categoryRepository.existsBySlugAndDeletedFalse(category.getSlug())) {
             throw new CmsException(CmsErrorCode.SLUG_EXISTS);
         }
-        return categoryRepository.save(category);
+        try {
+            return categoryRepository.saveAndFlush(category);
+        } catch (DataIntegrityViolationException e) {
+            throw new CmsException(CmsErrorCode.SLUG_EXISTS);
+        }
     }
 
     @Override
     @Transactional
     public CmsCategory update(CmsCategory category) {
-        CmsCategory existing = categoryRepository.findById(category.getId())
+        CmsCategory existing = categoryRepository.findByIdAndDeletedFalse(category.getId())
                 .orElseThrow(() -> new CmsException(CmsErrorCode.CATEGORY_NOT_FOUND));
         categoryRepository.findBySlugAndDeletedFalse(category.getSlug())
                 .filter(c -> !c.getId().equals(category.getId()))
@@ -89,20 +99,23 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
                 .setSlug(category.getSlug())
                 .setSortOrder(category.getSortOrder())
                 .setStatus(category.getStatus());
-        return categoryRepository.save(existing);
+        try {
+            return categoryRepository.saveAndFlush(existing);
+        } catch (DataIntegrityViolationException e) {
+            throw new CmsException(CmsErrorCode.SLUG_EXISTS);
+        }
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        CmsCategory category = categoryRepository.findById(id)
+        CmsCategory category = categoryRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.CATEGORY_NOT_FOUND));
-        long count = articleRepository.countByCategoryIdAndStatusAndDeletedFalse(id, CmsArticleStatus.PUBLISHED) +
-                articleRepository.countByCategoryIdAndStatusAndDeletedFalse(id, CmsArticleStatus.DRAFT) + articleRepository
-                        .countByCategoryIdAndStatusAndDeletedFalse(id, CmsArticleStatus.OFFLINE);
+        long count = articleRepository.countByCategoryIdAndDeletedFalse(id);
         if (count > 0) {
             throw new CmsException(CmsErrorCode.CATEGORY_HAS_ARTICLES);
         }
-        categoryRepository.delete(category);
+        category.setDeleted(true);
+        categoryRepository.save(category);
     }
 }

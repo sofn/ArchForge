@@ -10,6 +10,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CmsCategoryRepository extends JpaRepository<CmsCategory, Long>, JpaSpecificationExecutor<CmsCategory> {
 
+    Optional<CmsCategory> findByIdAndDeletedFalse(Long id);
+
+    List<CmsCategory> findByIdInAndDeletedFalse(java.util.Collection<Long> ids);
+
     Optional<CmsCategory> findBySlugAndDeletedFalse(String slug);
 
     boolean existsBySlugAndDeletedFalse(String slug);

@@ -12,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import lombok.Getter;
@@ -40,7 +41,7 @@ public class CmsArticle extends BaseEntity<CmsArticle> {
     @Column(nullable = false, length = 256)
     private @Nullable String title;
 
-    @Column(nullable = false, unique = true, length = 256)
+    @Column(nullable = false, length = 256)
     private String slug;
 
     @Column(length = 1024)
@@ -62,6 +63,10 @@ public class CmsArticle extends BaseEntity<CmsArticle> {
 
     @Column(name = "publish_time")
     private LocalDateTime publishTime;
+
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
     public CmsArticle publish() {
         if (this.status != CmsArticleStatus.DRAFT && this.status != CmsArticleStatus.OFFLINE) {

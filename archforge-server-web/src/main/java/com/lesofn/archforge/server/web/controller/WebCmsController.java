@@ -1,9 +1,8 @@
 package com.lesofn.archforge.server.web.controller;
 
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
-import org.jspecify.annotations.Nullable;
-import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
+import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
@@ -17,14 +16,15 @@ import com.lesofn.archforge.user.api.domain.SysFile;
 import com.lesofn.archforge.user.api.service.SysFileService;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Set;
-import java.util.Objects;
-import java.util.Map;
-import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,11 +44,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class WebCmsController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_BASE_SLUG_LENGTH = 200;
+
     private final CmsCategoryService categoryService;
     private final CmsArticleService articleService;
     private final SysFileService sysFileService;
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     @Value("${arch-forge.web.public-url:http://localhost:8081}")
     private String webPublicUrl;
@@ -68,10 +69,10 @@ public class WebCmsController {
 
     @GetMapping("/articles")
     public WebPageResponse<WebArticleSummaryResponse> getArticles(
-            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) @Nullable Long categoryId,
             @RequestParam(required = false, defaultValue = "1") int currentPage,
             @RequestParam(required = false, defaultValue = "10") int pageSize,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) @Nullable String keyword) {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(currentPage - 1, 0),
                 Math.clamp(pageSize, 1, MAX_PAGE_SIZE),
@@ -100,17 +101,17 @@ public class WebCmsController {
     @RateLimit(key = "web-cms-article-create", time = 60, maxCount = 5, limitType = RateLimit.LimitType.USER)
     @PostMapping("/articles")
     public Long createArticle(@RequestBody @Valid WebArticleCreateRequest request) {
-        Long authorId = java.util.Objects.requireNonNull(LoginContext.getWebUserId());
-        String baseSlug = request.getTitle().trim()
-                .replaceAll("\\s+", "-")
-                .replaceAll("[^a-zA-Z0-9-]", "")
-                .toLowerCase(Locale.ROOT);
-        if (baseSlug.isBlank()) {
-            baseSlug = "article";
+        Long authorId = Objects.requireNonNull(LoginContext.getWebUserId());
+        CmsCategory category = categoryService.findById(request.getCategoryId())
+                .filter(CmsCategory::isVisible)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类不存在或不可用"));
+        if (request.getCoverImageFileId() != null) {
+            validateCoverImage(request.getCoverImageFileId(), authorId);
         }
-        String slug = baseSlug + "-" + System.currentTimeMillis();
+
+        String slug = buildUniqueSlug(request.getTitle());
         CmsArticle article = new CmsArticle()
-                .setCategoryId(request.getCategoryId())
+                .setCategoryId(category.getId())
                 .setTitle(request.getTitle())
                 .setSlug(slug)
                 .setSummary(request.getSummary())
@@ -125,7 +126,7 @@ public class WebCmsController {
     public WebPageResponse<WebArticleSummaryResponse> myArticles(
             @RequestParam(required = false, defaultValue = "1") int currentPage,
             @RequestParam(required = false, defaultValue = "10") int pageSize) {
-        Long authorId = java.util.Objects.requireNonNull(LoginContext.getWebUserId());
+        Long authorId = Objects.requireNonNull(LoginContext.getWebUserId());
         PageRequest pageRequest = PageRequest.of(
                 Math.max(currentPage - 1, 0),
                 Math.clamp(pageSize, 1, MAX_PAGE_SIZE),
@@ -135,18 +136,54 @@ public class WebCmsController {
         return new WebPageResponse<>(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
-    /** One lookup per distinct category and one for all covers — not one of each per article. */
+    private void validateCoverImage(Long fileId, Long authorId) {
+        SysFile file = sysFileService.findById(fileId)
+                .filter(f -> !Boolean.TRUE.equals(f.getDeleted()))
+                .filter(f -> Boolean.TRUE.equals(f.getPublicVisible()) || authorId.equals(f.getCreatorId()))
+                .filter(f -> {
+                    String ct = f.getContentType();
+                    return ct != null && ct.toLowerCase(Locale.ROOT).startsWith("image/") && !ct.toLowerCase(Locale.ROOT)
+                            .contains("svg");
+                })
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "封面图片不存在或无权使用"));
+        if (file.getFileId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "封面图片无效");
+        }
+    }
+
+    static String buildUniqueSlug(String title) {
+        String baseSlug = title.trim()
+                .replaceAll("\\s+", "-")
+                .replaceAll("[^a-zA-Z0-9-]", "")
+                .replaceAll("-{2,}", "-")
+                .replaceAll("^-+|-+$", "")
+                .toLowerCase(Locale.ROOT);
+        if (baseSlug.isBlank() || "me".equals(baseSlug)) {
+            baseSlug = "article";
+        }
+        if (baseSlug.length() > MAX_BASE_SLUG_LENGTH) {
+            baseSlug = baseSlug.substring(0, MAX_BASE_SLUG_LENGTH).replaceAll("-+$", "");
+        }
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        return baseSlug + "-" + suffix;
+    }
+
+    /** Batch-load visible categories and publicly visible cover files in one query each. */
     private List<WebArticleSummaryResponse> toSummaryResponses(List<CmsArticle> articles) {
-        Set<Long> covers = sysFileService.existingIds(articles.stream()
+        Set<Long> covers = sysFileService.existingPublicIds(articles.stream()
                 .map(CmsArticle::getCoverImageFileId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
-        Map<Long, String> categoryNames = new HashMap<>();
+        Set<Long> categoryIds = articles.stream()
+                .map(CmsArticle::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, CmsCategory> categories = categoryService.findAllByIds(categoryIds);
         return articles.stream().map(article -> {
             Long coverId = article.getCoverImageFileId();
             String coverUrl = coverId != null && covers.contains(coverId) ? webPublicUrl + "/web/file/" + coverId : "";
-            String categoryName = categoryNames.computeIfAbsent(article.getCategoryId(), id -> categoryService
-                    .findById(id).map(CmsCategory::getName).orElse(""));
+            CmsCategory cat = categories.get(article.getCategoryId());
+            String categoryName = cat != null ? cat.getName() : "";
             return new WebArticleSummaryResponse(article.getId(), article.getTitle(), article.getSlug(), article
                     .getSummary(), coverId, coverUrl, categoryName, article.getPublishTime());
         }).collect(Collectors.toList());
@@ -160,11 +197,12 @@ public class WebCmsController {
                                 : "", article.getPublishTime(), article.getCreateTime());
     }
 
-    private String buildFileUrl(Long fileId) {
+    private String buildFileUrl(@Nullable Long fileId) {
         if (fileId == null) {
             return "";
         }
-        Optional<SysFile> fileOpt = sysFileService.findById(fileId);
+        Optional<SysFile> fileOpt = sysFileService.findById(fileId)
+                .filter(f -> !Boolean.TRUE.equals(f.getDeleted()) && Boolean.TRUE.equals(f.getPublicVisible()));
         return fileOpt.isPresent() ? webPublicUrl + "/web/file/" + fileId : "";
     }
 }

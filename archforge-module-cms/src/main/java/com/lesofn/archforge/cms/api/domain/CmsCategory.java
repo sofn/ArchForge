@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -29,7 +30,7 @@ public class CmsCategory extends BaseEntity<CmsCategory> {
     @Column(nullable = false, length = 128)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 128)
+    @Column(nullable = false, length = 128)
     private String slug;
 
     @Column(name = "sort_order")
@@ -38,6 +39,10 @@ public class CmsCategory extends BaseEntity<CmsCategory> {
     /** 1=显示 0=隐藏 */
     @Column(nullable = false)
     private Integer status = 1;
+
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
     public boolean isVisible() { return Integer.valueOf(1).equals(this.status); }
 }

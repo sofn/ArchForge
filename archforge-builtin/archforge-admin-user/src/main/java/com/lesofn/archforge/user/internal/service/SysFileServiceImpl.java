@@ -41,6 +41,18 @@ public class SysFileServiceImpl implements SysFileService {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<Long> existingPublicIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return fileRepository.findAllById(ids).stream()
+                .filter(f -> !Boolean.TRUE.equals(f.getDeleted()) && Boolean.TRUE.equals(f.getPublicVisible()))
+                .map(SysFile::getFileId)
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<SysFile> findById(Long id) {
         return fileRepository.findById(id);
     }

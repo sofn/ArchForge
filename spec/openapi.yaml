@@ -30,12 +30,17 @@ components:
           format: "int64"
           type: "integer"
         slug:
-          minLength: 1
+          maxLength: 256
+          minLength: 0
+          pattern: "^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$"
           type: "string"
         summary:
+          maxLength: 1024
+          minLength: 0
           type: "string"
         title:
-          minLength: 1
+          maxLength: 256
+          minLength: 0
           type: "string"
       required:
       - "categoryId"
@@ -113,12 +118,17 @@ components:
           format: "int64"
           type: "integer"
         slug:
-          minLength: 1
+          maxLength: 256
+          minLength: 0
+          pattern: "^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$"
           type: "string"
         summary:
+          maxLength: 1024
+          minLength: 0
           type: "string"
         title:
-          minLength: 1
+          maxLength: 256
+          minLength: 0
           type: "string"
       required:
       - "categoryId"
@@ -130,16 +140,21 @@ components:
     AdminCmsCategoryCreateRequest:
       properties:
         name:
-          minLength: 1
+          maxLength: 128
+          minLength: 0
           type: "string"
         slug:
-          minLength: 1
+          maxLength: 128
+          minLength: 0
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           type: "string"
         sortOrder:
           format: "int32"
           type: "integer"
         status:
           format: "int32"
+          maximum: 1
+          minimum: 0
           type: "integer"
       required:
       - "name"
@@ -186,16 +201,21 @@ components:
           format: "int64"
           type: "integer"
         name:
-          minLength: 1
+          maxLength: 128
+          minLength: 0
           type: "string"
         slug:
-          minLength: 1
+          maxLength: 128
+          minLength: 0
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           type: "string"
         sortOrder:
           format: "int32"
           type: "integer"
         status:
           format: "int32"
+          maximum: 1
+          minimum: 0
           type: "integer"
       required:
       - "id"
@@ -2580,9 +2600,12 @@ components:
           format: "int64"
           type: "integer"
         summary:
+          maxLength: 1024
+          minLength: 0
           type: "string"
         title:
-          minLength: 1
+          maxLength: 256
+          minLength: 0
           type: "string"
       required:
       - "categoryId"
@@ -5588,7 +5611,9 @@ paths:
         required: false
         schema:
           format: "int64"
-          type: "integer"
+          type:
+          - "integer"
+          - "null"
       - in: "query"
         name: "currentPage"
         required: false
@@ -5607,7 +5632,9 @@ paths:
         name: "keyword"
         required: false
         schema:
-          type: "string"
+          type:
+          - "string"
+          - "null"
       responses:
         "200":
           content:

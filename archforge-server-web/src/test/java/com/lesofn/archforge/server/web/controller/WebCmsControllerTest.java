@@ -1,7 +1,10 @@
 package com.lesofn.archforge.server.web.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -15,10 +18,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
+import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
 import com.lesofn.archforge.cms.testing.ArticleTestBuilder;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.user.api.domain.SysFile;
 import com.lesofn.archforge.user.api.service.SysFileService;
 import java.util.List;
 import java.util.Map;
@@ -84,9 +89,10 @@ class WebCmsControllerTest {
                 .published()
                 .build();
         CmsCategory category = new CmsCategory().setName("技术").setSlug("tech");
+        category.setId(article.getCategoryId());
         when(articleService.pagePublished(any(), isNull(), isNull()))
                 .thenReturn(new PageImpl<>(List.of(article)));
-        when(categoryService.findById(article.getCategoryId())).thenReturn(Optional.of(category));
+        when(categoryService.findAllByIds(anyCollection())).thenReturn(Map.of(article.getCategoryId(), category));
 
         mockMvc.perform(get("/web/articles"))
                 .andExpect(status().isOk())
@@ -111,17 +117,19 @@ class WebCmsControllerTest {
         pageable.getAllValues().forEach(p -> assertEquals(100, p.getPageSize()));
     }
 
-    /** One query per article for its category and one for its cover made the list slower with every row. */
+    /** Batch lookups for categories and publicly visible covers — never leaks private files. */
     @Test
-    void aPageLooksUpItsCategoriesAndCoversOnce() throws Exception {
+    void aPageLooksUpItsCategoriesAndPublicCoversOnce() throws Exception {
         CmsArticle first = ArticleTestBuilder.anArticle().withSlug("one").published().build();
         CmsArticle second = ArticleTestBuilder.anArticle().withSlug("two").published().build();
         first.setCoverImageFileId(11L);
         second.setCoverImageFileId(12L);
+        CmsCategory tech = new CmsCategory().setName("技术").setSlug("tech");
+        tech.setId(first.getCategoryId());
         when(articleService.pagePublished(any(), isNull(), isNull())).thenReturn(new PageImpl<>(List.of(first, second)));
-        when(categoryService.findById(first.getCategoryId()))
-                .thenReturn(Optional.of(new CmsCategory().setName("技术").setSlug("tech")));
-        when(sysFileService.existingIds(Set.of(11L, 12L))).thenReturn(Set.of(11L));
+        when(categoryService.findAllByIds(Set.of(first.getCategoryId())))
+                .thenReturn(Map.of(first.getCategoryId(), tech));
+        when(sysFileService.existingPublicIds(Set.of(11L, 12L))).thenReturn(Set.of(11L));
 
         mockMvc.perform(get("/web/articles"))
                 .andExpect(status().isOk())
@@ -129,29 +137,36 @@ class WebCmsControllerTest {
                 .andExpect(jsonPath("$.list[1].coverImageUrl").value(""))
                 .andExpect(jsonPath("$.list[1].categoryName").value("技术"));
 
-        verify(categoryService, times(1)).findById(first.getCategoryId());
+        verify(categoryService, times(1)).findAllByIds(Set.of(first.getCategoryId()));
         verify(sysFileService, never()).findById(any());
     }
 
     @Test
-    void articleDetailResolvesCategory() throws Exception {
+    void articleDetailResolvesCategoryAndHidesPrivateCover() throws Exception {
         CmsArticle article = ArticleTestBuilder.anArticle()
                 .withSlug("detail-slug")
                 .published()
                 .build();
+        article.setCoverImageFileId(55L);
+        SysFile privateFile = new SysFile().setFileId(55L).setPublicVisible(false);
         CmsCategory category = new CmsCategory().setName("随笔").setSlug("essay");
         when(articleService.findPublishedBySlug("detail-slug")).thenReturn(Optional.of(article));
         when(categoryService.findById(article.getCategoryId())).thenReturn(Optional.of(category));
+        when(sysFileService.findById(55L)).thenReturn(Optional.of(privateFile));
 
         mockMvc.perform(get("/web/articles/detail-slug"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.slug").value("detail-slug"))
                 .andExpect(jsonPath("$.title").value(article.getTitle()))
-                .andExpect(jsonPath("$.categoryName").value("随笔"));
+                .andExpect(jsonPath("$.categoryName").value("随笔"))
+                .andExpect(jsonPath("$.coverImageUrl").value(""));
     }
 
     @Test
-    void createArticleDefaultsToDraftAndReturnsGeneratedId() throws Exception {
+    void createArticleDefaultsToDraftValidatesVisibleCategoryAndTruncatesLongSlug() throws Exception {
+        CmsCategory visible = new CmsCategory().setName("技术").setSlug("tech").setStatus(1);
+        visible.setId(1L);
+        when(categoryService.findById(1L)).thenReturn(Optional.of(visible));
         ArgumentCaptor<CmsArticle> captor = ArgumentCaptor.forClass(CmsArticle.class);
         when(articleService.create(captor.capture())).thenAnswer(inv -> {
             CmsArticle a = inv.getArgument(0);
@@ -159,13 +174,48 @@ class WebCmsControllerTest {
             return a;
         });
 
+        String longTitle = "a".repeat(250);
         mockMvc.perform(post("/web/articles")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"categoryId\":1,\"title\":\"Hello\",\"content\":\"<p>x</p>\"}"))
+                .content("{\"categoryId\":1,\"title\":\"" + longTitle + "\",\"content\":\"<p>x</p>\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").value(99));
 
-        assertEquals(com.lesofn.archforge.cms.api.enums.CmsArticleStatus.DRAFT, captor.getValue().getStatus());
+        assertEquals(CmsArticleStatus.DRAFT, captor.getValue().getStatus());
+        assertTrue(captor.getValue().getSlug().length() <= 256);
+    }
+
+    @Test
+    void createArticleRejectsHiddenCategoryAndPrivateUnownedCover() throws Exception {
+        CmsCategory hidden = new CmsCategory().setName("Hidden").setSlug("hidden").setStatus(0);
+        hidden.setId(2L);
+        when(categoryService.findById(2L)).thenReturn(Optional.of(hidden));
+
+        mockMvc.perform(post("/web/articles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"categoryId\":2,\"title\":\"Hello\",\"content\":\"body\"}"))
+                .andExpect(status().isBadRequest());
+
+        CmsCategory visible = new CmsCategory().setName("Tech").setSlug("tech").setStatus(1);
+        visible.setId(1L);
+        when(categoryService.findById(1L)).thenReturn(Optional.of(visible));
+        SysFile otherPrivate = new SysFile().setFileId(77L).setPublicVisible(false).setContentType("image/png");
+        otherPrivate.setCreatorId(999L);
+        when(sysFileService.findById(77L)).thenReturn(Optional.of(otherPrivate));
+
+        mockMvc.perform(post("/web/articles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"categoryId\":1,\"title\":\"Hello\",\"content\":\"body\",\"coverImageFileId\":77}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void buildUniqueSlugNeverExceedsColumnLimitAndAvoidsReservedMe() {
+        String longSlug = WebCmsController.buildUniqueSlug("x".repeat(256));
+        assertTrue(longSlug.length() <= 210);
+        String meSlug = WebCmsController.buildUniqueSlug("me");
+        assertFalse("me".equals(meSlug));
+        assertTrue(meSlug.startsWith("article-"));
     }
 
     @Test
@@ -201,7 +251,7 @@ class WebCmsControllerTest {
                 .withTitle("我的文章")
                 .build();
         when(articleService.pageByAuthorId(any(), eq(7L))).thenReturn(new PageImpl<>(List.of(article)));
-        when(categoryService.findById(article.getCategoryId())).thenReturn(Optional.empty());
+        when(categoryService.findAllByIds(anyCollection())).thenReturn(Map.of());
 
         mockMvc.perform(get("/web/user/articles"))
                 .andExpect(status().isOk())

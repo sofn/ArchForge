@@ -29,12 +29,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/admin/cms/article")
@@ -118,7 +120,7 @@ public class CmsArticleController {
             case 0 -> CmsArticleStatus.DRAFT;
             case 1 -> CmsArticleStatus.PUBLISHED;
             case 2 -> CmsArticleStatus.OFFLINE;
-            default -> throw new IllegalArgumentException("状态值无效: " + value);
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "状态值无效: " + value);
         };
     }
 

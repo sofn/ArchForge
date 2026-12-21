@@ -65,6 +65,8 @@ springdoc:
     enabled: false
 
 arch-forge:
+  web:
+    public-url: ${WEB_PUBLIC_URL}
   security:
     # proxies whose X-Forwarded-For is believed: single addresses or CIDR networks, comma separated
     trusted-proxies: ${TRUSTED_PROXIES:}

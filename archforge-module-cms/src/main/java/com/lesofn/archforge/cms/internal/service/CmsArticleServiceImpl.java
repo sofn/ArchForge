@@ -1,51 +1,69 @@
 package com.lesofn.archforge.cms.internal.service;
 
-import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
-import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
+import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.errors.CmsErrorCode;
 import com.lesofn.archforge.cms.api.errors.CmsException;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
+import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
+import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
-import java.util.List;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 
 @Service
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class CmsArticleServiceImpl implements CmsArticleService {
+
+    private static final char LIKE_ESCAPE_CHAR = '\\';
 
     private final CmsArticleRepository articleRepository;
     private final CmsCategoryRepository categoryRepository;
 
     private Specification<CmsArticle> buildSpec(@Nullable Long categoryId, @Nullable String keyword,
-            @Nullable CmsArticleStatus status) {
+            @Nullable CmsArticleStatus status, boolean visibleCategoryOnly) {
         return (root, query, cb) -> {
-            jakarta.persistence.criteria.Predicate predicate = cb.equal(root.get("deleted"), false);
+            Predicate predicate = cb.equal(root.get("deleted"), false);
             if (categoryId != null) {
                 predicate = cb.and(predicate, cb.equal(root.get("categoryId"), categoryId));
             }
             if (StringUtils.hasText(keyword)) {
+                String pattern = "%" + escapeLike(keyword.toLowerCase(Locale.ROOT)) + "%";
                 predicate = cb.and(predicate,
                         cb.or(
-                                cb.like(cb.lower(root.get("title")), "%" + keyword.toLowerCase(Locale.ROOT) + "%"),
-                                cb.like(cb.lower(root.get("summary")), "%" + keyword.toLowerCase(Locale.ROOT) + "%")));
+                                cb.like(cb.lower(root.get("title")), pattern, LIKE_ESCAPE_CHAR),
+                                cb.like(cb.lower(root.get("summary")), pattern, LIKE_ESCAPE_CHAR)));
             }
             if (status != null) {
                 predicate = cb.and(predicate, cb.equal(root.get("status"), status));
+            }
+            if (visibleCategoryOnly && query != null) {
+                Subquery<Long> visibleCat = query.subquery(Long.class);
+                Root<CmsCategory> catRoot = visibleCat.from(CmsCategory.class);
+                visibleCat.select(catRoot.get("id")).where(
+                        cb.equal(catRoot.get("id"), root.get("categoryId")),
+                        cb.equal(catRoot.get("deleted"), false),
+                        cb.equal(catRoot.get("status"), 1));
+                predicate = cb.and(predicate, cb.exists(visibleCat));
             }
             return predicate;
         };
@@ -53,13 +71,13 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     public Page<CmsArticle> pagePublished(Pageable pageable, @Nullable Long categoryId, @Nullable String keyword) {
-        return articleRepository.findAll(buildSpec(categoryId, keyword, CmsArticleStatus.PUBLISHED), pageable);
+        return articleRepository.findAll(buildSpec(categoryId, keyword, CmsArticleStatus.PUBLISHED, true), pageable);
     }
 
     @Override
     public Page<CmsArticle> pageAll(Pageable pageable, @Nullable Long categoryId, @Nullable String keyword,
             @Nullable CmsArticleStatus status) {
-        return articleRepository.findAll(buildSpec(categoryId, keyword, status), pageable);
+        return articleRepository.findAll(buildSpec(categoryId, keyword, status, false), pageable);
     }
 
     @Override
@@ -85,7 +103,10 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     public Optional<CmsArticle> findPublishedBySlug(String slug) {
-        return articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.PUBLISHED);
+        return articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.PUBLISHED)
+                .filter(article -> categoryRepository.findByIdAndDeletedFalse(article.getCategoryId())
+                        .map(CmsCategory::isVisible)
+                        .orElse(false));
     }
 
     @Override
@@ -95,17 +116,14 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     public Optional<CmsArticle> findById(Long id) {
-        return articleRepository.findById(id);
+        return articleRepository.findByIdAndDeletedFalse(id);
     }
 
     @Override
     @Transactional
     public CmsArticle create(CmsArticle article) {
         validateCategory(article.getCategoryId());
-        if (articleRepository.findBySlugAndStatusAndDeletedFalse(article.getSlug(), CmsArticleStatus.DRAFT).isPresent() ||
-                articleRepository.findBySlugAndStatusAndDeletedFalse(article.getSlug(), CmsArticleStatus.PUBLISHED)
-                        .isPresent() || articleRepository.findBySlugAndStatusAndDeletedFalse(article.getSlug(),
-                                CmsArticleStatus.OFFLINE).isPresent()) {
+        if (articleRepository.findBySlugAndDeletedFalse(article.getSlug()).isPresent()) {
             throw new CmsException(CmsErrorCode.SLUG_EXISTS);
         }
         String sanitizedContent = CmsContentSanitizer.sanitize(article.getContent());
@@ -115,13 +133,17 @@ public class CmsArticleServiceImpl implements CmsArticleService {
         if (article.getStatus() == CmsArticleStatus.PUBLISHED) {
             article.setPublishTime(java.time.LocalDateTime.now(ZoneId.systemDefault()));
         }
-        return articleRepository.save(article);
+        try {
+            return articleRepository.saveAndFlush(article);
+        } catch (DataIntegrityViolationException e) {
+            throw new CmsException(CmsErrorCode.SLUG_EXISTS);
+        }
     }
 
     @Override
     @Transactional
     public CmsArticle update(CmsArticle article) {
-        CmsArticle existing = articleRepository.findById(article.getId())
+        CmsArticle existing = articleRepository.findByIdAndDeletedFalse(article.getId())
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
         validateCategory(article.getCategoryId());
         checkSlugUnique(article.getSlug(), article.getId());
@@ -132,21 +154,26 @@ public class CmsArticleServiceImpl implements CmsArticleService {
                 .setSummary(article.getSummary())
                 .setContent(sanitizedContent != null ? sanitizedContent : "")
                 .setCoverImageFileId(article.getCoverImageFileId());
-        return articleRepository.save(existing);
+        try {
+            return articleRepository.saveAndFlush(existing);
+        } catch (DataIntegrityViolationException e) {
+            throw new CmsException(CmsErrorCode.SLUG_EXISTS);
+        }
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        CmsArticle article = articleRepository.findById(id)
+        CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
-        articleRepository.delete(article);
+        article.setDeleted(true);
+        articleRepository.save(article);
     }
 
     @Override
     @Transactional
     public CmsArticle publish(Long id) {
-        CmsArticle article = articleRepository.findById(id)
+        CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
         return articleRepository.save(article.publish());
     }
@@ -154,31 +181,19 @@ public class CmsArticleServiceImpl implements CmsArticleService {
     @Override
     @Transactional
     public CmsArticle offline(Long id) {
-        CmsArticle article = articleRepository.findById(id)
+        CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
         return articleRepository.save(article.offline());
     }
 
     private void validateCategory(Long categoryId) {
-        // existence check — discarding orElseThrow's value would silently disable the
-        // validation (found by Error Prone's ReturnValueIgnored)
-        if (categoryRepository.findById(categoryId).isEmpty()) {
+        if (categoryRepository.findByIdAndDeletedFalse(categoryId).isEmpty()) {
             throw new CmsException(CmsErrorCode.CATEGORY_NOT_FOUND);
         }
     }
 
     private void checkSlugUnique(String slug, Long excludeId) {
-        articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.DRAFT)
-                .filter(a -> !a.getId().equals(excludeId))
-                .ifPresent(a -> {
-                    throw new CmsException(CmsErrorCode.SLUG_EXISTS);
-                });
-        articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.PUBLISHED)
-                .filter(a -> !a.getId().equals(excludeId))
-                .ifPresent(a -> {
-                    throw new CmsException(CmsErrorCode.SLUG_EXISTS);
-                });
-        articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.OFFLINE)
+        articleRepository.findBySlugAndDeletedFalse(slug)
                 .filter(a -> !a.getId().equals(excludeId))
                 .ifPresent(a -> {
                     throw new CmsException(CmsErrorCode.SLUG_EXISTS);
@@ -192,6 +207,13 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     public List<CmsArticle> latest(int limit) {
-        return articleRepository.findAll(PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, "id"))).getContent();
+        int safeLimit = Math.clamp(limit, 1, 100);
+        return articleRepository
+                .findByDeletedFalse(PageRequest.of(0, safeLimit, Sort.by(Sort.Direction.DESC, "id")))
+                .getContent();
+    }
+
+    static String escapeLike(String raw) {
+        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }
