@@ -54,3 +54,36 @@ commits carried a trailer.
 | Changes done | 16 |
 | Reviewed changes | 6/16 |
 | Tier mix | T2: 6, unset: 10 |
+
+## 2026-12-21 — final verification
+
+**Commands**:
+```
+$ ./gradlew verify --console=plain
+| ARCHFORGE VERIFY
+| [PASS] compile + spotless
+| [PASS] checkstyle + errorprone/nullaway + spotbugs
+| [PASS] forbiddenapis (incl. test-skip annotation ban)
+| [PASS] unit + integration tests
+| [PASS] archunit contract
+| [PASS] coverage floors
+| Result: PASS
+BUILD SUCCESSFUL in 2m 30s
+
+$ ./archforge verify --docker-less --json
+{"result":"PASS","dockerLess":true,"failedTasks":[],"failedTests":[],"coverageViolations":[],"log":".../build/verify.log"}
+
+$ ./gradlew generateOpenApi   # spec/openapi.yaml 0 diff
+BUILD SUCCESSFUL
+
+$ ./gradlew :archforge-server-admin:test --tests '*AgentAssetsConsistencyTest*' -PexcludeTags=slow
+BUILD SUCCESSFUL (7 tests)
+
+$ python3 scripts/change-tier.py --self-test && python3 scripts/ai-metrics.py --self-test
+self-test ok / self-test ok
+```
+**Findings**: full suite (Docker/Testcontainers + coverage floors) and Docker-less inner loop are both green
+after the review fixes; `spec/openapi.yaml` regenerated with zero diff.
+**Skipped**: `archforge-server-admin:bootRun` live smoke not repeated here (same app context is exercised by the
+integration tests and CI startup-smoke job).
+**Services**: none.
