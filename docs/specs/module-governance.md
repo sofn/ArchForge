@@ -58,6 +58,8 @@ orthogonal axis decides **who ships to production** and **who is publishable**:
   (`api/codegen/**`), DDL generators, schema diff, physical-table introspection,
   `MetaTableAdminService`/`Import`/`Migration*` surfaces. One-way dependency:
   designer → runtime, never reverse (ArchUnit `ARCH-014`).
+  Codegen runs offline from a definition file (`archforge meta generate`, ADR-0017); its output for a reference
+  definition is committed as `archforge-codegen-golden` and gated like any module.
 - HTTP surface is gated: `MetaTableDesignerController` assembles only when
   `arch-forge.designer.enabled=true` (dev/test profiles set it; prod omits it).
 - `server-admin` / `server-web` are **Reference Applications** — bootable shells

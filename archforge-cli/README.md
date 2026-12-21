@@ -36,6 +36,8 @@ Global flags: `--verbose` echoes every external command; `-h/--help` and
 ./archforge meta import         # YAML → DB (dry-run diff; --apply writes + validates)
 ./archforge meta check          # file ↔ DB drift gate (exit 1 on drift / orphan tables)
                                 # (one-shot runs pin arch-forge.meta.source=db)
+./archforge meta generate --table <code> [--dry-run] [--refresh] [--json]
+                                # definition YAML → archforge-module-<code> (offline: no DB, no server)
 ```
 
 ### All-in-one image (`archforge:allinone`)
@@ -105,7 +107,8 @@ Run `install` again after `.agents/` changes. (`skills update` and `skills list`
 ### MCP tools
 
 `./archforge mcp` (registered for agents in `.mcp.json`) exposes the read-only and verification commands:
-`project_info`, `skill_list`, `doctor`, `status`, `verify` (`dockerLess: boolean`), `meta_check`.
+`project_info`, `skill_list`, `doctor`, `status`, `verify` (`dockerLess: boolean`), `meta_check`,
+`codegen_plan` (`table: string`).
 Commands that change the environment — `up`, `down`, `db restore`, `skills install` — are deliberately not exposed.
 
 ## Notes

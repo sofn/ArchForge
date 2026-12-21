@@ -64,7 +64,15 @@ public final class McpServerMode {
                                             ? List.of("verify", "--json", "--docker-less")
                                             : List.of("verify", "--json"))),
             new Tool("meta_check", "Compare the meta-table definition YAML files with the database; fails on drift. Needs the dev database.", schema(
-                    Map.of()), (arguments, cli) -> run(cli, List.of("meta", "check"))));
+                    Map.of()), (arguments, cli) -> run(cli, List.of("meta", "check"))),
+            new Tool("codegen_plan", "Preview what the code generator would write for a meta-table definition: the file plan and the" +
+                    " wiring steps that follow. Writes nothing.", schema(Map.of("table", Map.of("type", "string", "description",
+                            "tableCode of project-definition/meta/<tableCode>.yaml"))), (arguments, cli) -> {
+                                String table = arguments == null ? "" : text(arguments.get("table"));
+                                return table.matches("[a-z][a-z0-9_]*")
+                                        ? run(cli, List.of("meta", "generate", "--table", table, "--dry-run", "--json"))
+                                        : new ToolResult(true, "table must be a tableCode: lowercase letters, digits, underscores");
+                            }));
 
     private static final ObjectMapper MAPPER = JsonUtil.getObjectMapper();
 

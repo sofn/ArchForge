@@ -35,3 +35,11 @@ skills:
       - applying the canonical backend standard
       - reviewing module structure or layering
     repos: [ArchForge]
+
+  - id: add-business-module
+    file: add-business-module/SKILL.md
+    when:
+      - a requirement needs a new business table
+      - adding a CRUD-style business module
+      - deciding between the meta-table runtime, the code generator and hand-written code
+    repos: [ArchForge]

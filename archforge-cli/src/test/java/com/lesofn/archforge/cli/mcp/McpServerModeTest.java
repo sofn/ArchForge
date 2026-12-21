@@ -50,7 +50,8 @@ class McpServerModeTest {
         for (String mutating : List.of("up", "down", "db_backup", "db_recovery", "db_restore", "skill_install")) {
             assertFalse(names.contains(mutating), mutating + " must stay a human-run CLI command");
         }
-        assertTrue(names.containsAll(List.of("project_info", "skill_list", "doctor", "status", "verify", "meta_check")));
+        assertTrue(names.containsAll(List.of("project_info", "skill_list", "doctor", "status", "verify", "meta_check",
+                "codegen_plan")));
     }
 
     @Test
@@ -114,5 +115,22 @@ class McpServerModeTest {
     void unknownMethodsStayMethodNotFound() {
         JsonNode node = parse(McpServerMode.handleLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/list\"}"));
         assertEquals(-32601, node.path("error").path("code").asInt());
+    }
+
+    @Test
+    void codegenPlanIsADryRunAndRejectsAnythingThatIsNotATableCode() {
+        McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\"," +
+                        "\"params\":{\"name\":\"codegen_plan\",\"arguments\":{\"table\":\"order_note\"}}}",
+                answering(0, "{}"));
+        assertEquals(List.of(List.of("meta", "generate", "--table", "order_note", "--dry-run", "--json")), invocations);
+
+        invocations.clear();
+        JsonNode rejected = parse(McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\"," +
+                        "\"params\":{\"name\":\"codegen_plan\",\"arguments\":{\"table\":\"x --refresh\"}}}",
+                answering(0, "{}")));
+        assertEquals(List.of(), invocations);
+        assertTrue(rejected.path("result").path("isError").asBoolean());
     }
 }
