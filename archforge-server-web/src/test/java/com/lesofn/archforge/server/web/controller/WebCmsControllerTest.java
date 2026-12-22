@@ -216,6 +216,8 @@ class WebCmsControllerTest {
         String meSlug = WebCmsController.buildUniqueSlug("me");
         assertFalse("me".equals(meSlug));
         assertTrue(meSlug.startsWith("article-"));
+        String trimmed = WebCmsController.buildUniqueSlug("---Hello   World---");
+        assertTrue(trimmed.startsWith("hello-world-"), trimmed);
     }
 
     @Test

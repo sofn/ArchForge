@@ -27,8 +27,6 @@ public final class DisplayExpression {
     private static final Pattern REF_TERM = Pattern.compile("ref\\.([a-z][a-z0-9_]{0,62})(?:::(text|varchar))?",
             Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern LITERAL = Pattern.compile("'(?:[^']|'')*'");
-
     private static final String CONCAT = "||";
 
     private DisplayExpression() {
@@ -48,19 +46,19 @@ public final class DisplayExpression {
         }
         int length = expression.length();
         Matcher refTerm = REF_TERM.matcher(expression);
-        Matcher literal = LITERAL.matcher(expression);
         StringBuilder sql = new StringBuilder();
         int pos = skipWhitespace(expression, 0);
         while (true) {
+            int literalEnd = matchLiteralEnd(expression, pos);
             if (refTerm.region(pos, length).lookingAt()) {
                 sql.append(refAlias).append('.').append(SqlIdentifier.quote(refTerm.group(1).toLowerCase(Locale.ROOT)));
                 if (refTerm.group(2) != null) {
                     sql.append("::").append(refTerm.group(2).toLowerCase(Locale.ROOT));
                 }
                 pos = refTerm.end();
-            } else if (literal.region(pos, length).lookingAt()) {
-                sql.append(literal.group());
-                pos = literal.end();
+            } else if (literalEnd > pos) {
+                sql.append(expression, pos, literalEnd);
+                pos = literalEnd;
             } else {
                 throw invalid("第 " + (pos + 1) + " 个字符处应为 ref.列名 或 '字符串'");
             }
@@ -74,6 +72,25 @@ public final class DisplayExpression {
             sql.append(' ').append(CONCAT).append(' ');
             pos = skipWhitespace(expression, pos + CONCAT.length());
         }
+    }
+
+    private static int matchLiteralEnd(String expression, int pos) {
+        int length = expression.length();
+        if (pos >= length || expression.charAt(pos) != '\'') {
+            return -1;
+        }
+        int i = pos + 1;
+        while (i < length) {
+            if (expression.charAt(i) == '\'') {
+                if (i + 1 < length && expression.charAt(i + 1) == '\'') {
+                    i += 2;
+                    continue;
+                }
+                return i + 1;
+            }
+            i++;
+        }
+        return -1;
     }
 
     private static int skipWhitespace(String text, int from) {

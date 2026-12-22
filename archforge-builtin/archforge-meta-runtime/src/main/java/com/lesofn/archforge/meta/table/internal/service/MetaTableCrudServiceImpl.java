@@ -76,6 +76,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
 
     @Override
     @Transactional
+    @SuppressWarnings("java:S2077") // Table/column identifiers strictly validated & quoted via SqlIdentifier.quote; all values bound via named params.
     public Boolean update(String tableCode, Long dataId, Map<String, Object> row, Long currentUid) {
         TableSnapshot definition = load(tableCode);
         MetaTable table = definition.table();

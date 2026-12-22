@@ -122,10 +122,23 @@ public class NewCommand implements Callable<Integer> {
         return 0;
     }
 
-    private static final Pattern GROUP_PATTERN = Pattern.compile("^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$");
-
     static boolean isValidGroupId(String value) {
-        return value != null && !value.isEmpty() && GROUP_PATTERN.matcher(value).matches();
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        boolean expectWordChar = true;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean isWord = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            if (isWord) {
+                expectWordChar = false;
+            } else if ((c == '.' || c == '-') && !expectWordChar) {
+                expectWordChar = true;
+            } else {
+                return false;
+            }
+        }
+        return !expectWordChar;
     }
 
     static boolean isValidJavaPackage(String value) {

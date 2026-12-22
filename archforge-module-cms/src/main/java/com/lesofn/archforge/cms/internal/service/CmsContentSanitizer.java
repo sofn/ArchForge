@@ -11,15 +11,13 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CmsContentSanitizer {
 
-    private static final Pattern FENCED_CODE_BLOCK = Pattern.compile("(?m)^(`{3,}|~{3,})[^\\n]*\\n[\\s\\S]*?^\\1[ \\t]*$");
-
     private static final Pattern DANGEROUS_BLOCK_TAGS = Pattern.compile(
             "(?is)<\\s*(script|style|iframe|object|embed|applet|svg|math|form|noscript)\\b[^>]*>[\\s\\S]*?<\\s*/\\s*\\1\\s*>");
 
     private static final Pattern DANGEROUS_OPEN_OR_SELF_TAGS = Pattern.compile(
-            "(?is)<\\s*/?\\s*(script|style|iframe|object|embed|applet|svg|math|form|base|meta|link|noscript)\\b[^>]*>");
+            "(?is)<\\s*(?:/\\s*)?(script|style|iframe|object|embed|applet|svg|math|form|base|meta|link|noscript)\\b[^>]*>");
 
-    private static final Pattern HTML_TAG = Pattern.compile("(?is)<[a-z][a-z0-9:-]*(\\s+[^<>]*)?>");
+    private static final Pattern HTML_TAG = Pattern.compile("(?is)<[a-z][a-z0-9:-]*\\b[^<>]*>");
 
     private static final Pattern INLINE_EVENT_ATTR = Pattern.compile(
             "(?i)\\s+on[a-z0-9_-]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)");
@@ -37,16 +35,77 @@ public final class CmsContentSanitizer {
         if (content == null || content.isEmpty()) {
             return content;
         }
-        Matcher codeMatcher = FENCED_CODE_BLOCK.matcher(content);
         StringBuilder result = new StringBuilder(content.length());
-        int lastEnd = 0;
-        while (codeMatcher.find()) {
-            result.append(sanitizeProse(content.substring(lastEnd, codeMatcher.start())));
-            result.append(codeMatcher.group());
-            lastEnd = codeMatcher.end();
+        StringBuilder prose = new StringBuilder();
+        char fenceChar = 0;
+        int fenceLen = 0;
+
+        int pos = 0;
+        int length = content.length();
+        while (pos < length) {
+            int lineEnd = content.indexOf('\n', pos);
+            int nextPos = lineEnd == -1 ? length : lineEnd + 1;
+            String lineWithBreak = content.substring(pos, nextPos);
+            String line = lineEnd == -1 ? lineWithBreak : lineWithBreak.substring(0, lineWithBreak.length() - 1);
+
+            if (fenceChar == 0) {
+                int detected = detectFenceOpen(line);
+                if (detected >= 3) {
+                    if (!prose.isEmpty()) {
+                        result.append(sanitizeProse(prose.toString()));
+                        prose.setLength(0);
+                    }
+                    fenceChar = line.charAt(0);
+                    fenceLen = detected;
+                    result.append(lineWithBreak);
+                } else {
+                    prose.append(lineWithBreak);
+                }
+            } else {
+                result.append(lineWithBreak);
+                if (isFenceClose(line, fenceChar, fenceLen)) {
+                    fenceChar = 0;
+                    fenceLen = 0;
+                }
+            }
+            pos = nextPos;
         }
-        result.append(sanitizeProse(content.substring(lastEnd)));
+        if (!prose.isEmpty()) {
+            result.append(sanitizeProse(prose.toString()));
+        }
         return result.toString();
+    }
+
+    private static int detectFenceOpen(String line) {
+        if (line.length() < 3) {
+            return 0;
+        }
+        char ch = line.charAt(0);
+        if (ch != '`' && ch != '~') {
+            return 0;
+        }
+        int count = 0;
+        while (count < line.length() && line.charAt(count) == ch) {
+            count++;
+        }
+        return count >= 3 ? count : 0;
+    }
+
+    private static boolean isFenceClose(String line, char fenceChar, int fenceLen) {
+        int count = 0;
+        while (count < line.length() && line.charAt(count) == fenceChar) {
+            count++;
+        }
+        if (count < fenceLen) {
+            return false;
+        }
+        for (int i = count; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c != ' ' && c != '\t' && c != '\r') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String sanitizeProse(String segment) {

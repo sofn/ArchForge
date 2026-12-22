@@ -27,7 +27,8 @@ public class AdminCmsCategoryUpdateRequest {
 
     @NotBlank(message = "URL标识不能为空")
     @Size(max = 128, message = "URL标识不能超过128字符")
-    @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$", message = "URL标识仅允许小写字母、数字和中划线")
+    @Pattern(regexp = "^(?![a-z0-9-]{0,127}--)[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$",
+            message = "URL标识仅允许小写字母、数字和中划线")
     private String slug;
 
     @Builder.Default

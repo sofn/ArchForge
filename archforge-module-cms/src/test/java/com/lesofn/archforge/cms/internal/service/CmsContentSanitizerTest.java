@@ -28,7 +28,10 @@ class CmsContentSanitizerTest {
 
     @Test
     void preservesMarkdownSyntaxAndFencedCodeBlocks() {
-        String md = "# Heading\n\n> A blockquote with a < b\n\n```html\n<script>console.log('demo')</script>\n```\n\n[ok](https://example.com)";
+        String md = "# Heading\n\n> A blockquote with a < b\n\n```html\n<script>console.log('demo')</script>\n```\n\n~~~xml\n<svg onload=\"x\"/>\n~~~\n\n[ok](https://example.com)";
         assertEquals(md, CmsContentSanitizer.sanitize(md));
+        assertEquals("ab", CmsContentSanitizer.sanitize("ab"));
+        assertEquals("", CmsContentSanitizer.sanitize(""));
+        assertEquals(null, CmsContentSanitizer.sanitize(null));
     }
 }
