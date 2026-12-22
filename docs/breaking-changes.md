@@ -27,6 +27,19 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   `.agents/{skills,agents,commands}` into `.claude/` (skipping existing user files) and `remove` deletes only files
   listed in its manifest.
 
+## Web client and all-in-one image
+
+- **ArchForgeWeb is a React SPA served by its own Node BFF** ([ADR-0018](adr/0018-web-client-spa-behind-node-bff.md)).
+  Deployment variables are `API_BASE_URL` and `SITE_URL` (were `NEXT_PUBLIC_*`); `WEB_PUBLIC_URL` is
+  `<site>/api/proxy`; the all-in-one image sets `TRUSTED_PROXY_HOPS=1`.
+- **`archforge build` tags the web image `archforge-web-ui:<profile>`** (was `archforge-web:<profile>`) and
+  builds it with ArchForgeWeb's own Dockerfile; the admin image stays `archforge-admin:<profile>`. `build --allinone`
+  stages `apps/web/dist`, `dist-server` and `package.json` — `.next/standalone` is gone.
+- **`TRUSTED_PROXY_HOPS` default changed**: `0` now trusts only the socket address (no forwarded headers). A
+  deployment behind nginx or another reverse proxy must set `TRUSTED_PROXY_HOPS=1`, or all visitors share one
+  rate-limit bucket. The BFF now sends `X-Forwarded-For`, so the backend's `TRUSTED_PROXIES` must include the BFF
+  address (the all-in-one default `127.0.0.1,::1` already does).
+
 ## Auth and sessions
 
 - **`AESEncrypter.getInstance()` is gone** — use `AESEncrypter.of(base64Key)` (AES-GCM, no built-in key).

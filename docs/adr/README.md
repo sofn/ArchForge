@@ -48,3 +48,4 @@ test additions.
 | 0015 | [A gate must be able to fail, and a written rule must be a gate](0015-gates-must-be-able-to-fail.md) | accepted |
 | 0016 | [L4 business modules are self-contained](0016-l4-modules-are-self-contained.md) | accepted |
 | 0017 | [Codegen is an offline, definition-driven scaffolder verified by a golden module](0017-codegen-offline-definition-driven.md) | accepted |
+| 0018 | [Web client: React SPA behind its own Node BFF](0018-web-client-spa-behind-node-bff.md) | accepted |

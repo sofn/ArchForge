@@ -66,13 +66,21 @@ New business pages go under `src/views/<feature>/` with a matching `src/api/<fea
 ```
 apps/web/
 ├── src/
-│   ├── app/                 # App Router pages
-│   ├── components/          # UI + Header / AuthProvider
-│   └── lib/                 # api.ts, httpClient.ts
+│   ├── pages/               # one lazy route page per file
+│   ├── components/          # ui/ · shared/ · layout/ · providers/ · theme/ · boundaries/
+│   ├── lib/                 # api/, query/, http/, i18n/, validation/, routes.ts, site-meta.ts
+│   ├── stores/              # Zustand stores (never tokens)
+│   ├── server/              # Node HttpOnly BFF: app.ts, bff.ts, head.ts, security.ts, index.ts
+│   └── types/               # generated schema.d.ts + enums.generated.ts
 ├── messages/                # en.json, zh.json
-├── i18n/
-├── e2e/
-└── middleware.ts
+├── e2e/                     # Playwright specs (production server, BFF-boundary stubs)
+├── scripts/verify.mjs       # single gate: lint, typecheck, test+coverage, build, size
+├── index.html               # SPA shell with __CSP_NONCE__ theme bootstrap
+└── vite.config.ts           # Vite 8 + React + Tailwind + dev BFF/CSP plugin
 ```
 
-New C-end routes are App Router folders under `apps/web/src/app/`. API calls stay in `src/lib/api.ts` (or a split module next to it), always hitting `/web/*` on :8081.
+New C-end routes are pages under `apps/web/src/pages/`, registered in `src/router.tsx` and
+listed in `src/lib/routes.ts` (`PUBLIC_PATHS` / `PRIVATE_PATHS`). API calls stay in
+`src/lib/api/` + `src/lib/query/hooks.ts` (typed by `src/types/schema.d.ts`) and always go through
+the same-origin BFF proxy to `/web/*` on :8081. Server-only code lives in `src/server/` and must
+never be imported by browser code.

@@ -11,7 +11,7 @@ archforge/
 │   ├── archforge-server-admin    :8080
 │   └── archforge-server-web      :8081
 ├── ArchForgeAdmin/     # admin UI (Vite)         :8848
-└── ArchForgeWeb/       # C-end Next.js           :3000
+└── ArchForgeWeb/       # C-end React SPA + Node BFF :3000
 ```
 
 The retired `ArchForgeSpec` repository was merged into `ArchForge`: its contract,
@@ -26,11 +26,11 @@ Machine-readable map: [`repos.yaml`](../repos.yaml).
 | `archforge-server-admin` | ArchForge | **8080** | PostgreSQL, Redis, object storage |
 | `archforge-server-web` | ArchForge | **8081** | same infra, separate sa-token realm |
 | ArchForgeAdmin (Vite) | ArchForgeAdmin | **8848** | proxies `/api` → `:8080` |
-| ArchForgeWeb (Next.js) | ArchForgeWeb | **3000** | `NEXT_PUBLIC_API_BASE_URL` → `:8081` |
+| ArchForgeWeb (React SPA + Node BFF) | ArchForgeWeb | **3000** | `API_BASE_URL` → `:8081` (browser uses same-origin `/api/proxy`) |
 
 ```
 Browser :8848 ──/api──► server-admin :8080     envelope {code,message,data}
-Browser :3000 ─────────► server-web  :8081     errors as ProblemDetail
+Browser :3000 ──same-origin BFF──► server-web :8081     errors as ProblemDetail
 ```
 
 Do not point Admin at `:8081` or Web at `:8080`.
@@ -44,19 +44,19 @@ one container, s6-overlay supervises four processes; postgres/redis stay externa
 
 ```
                     ┌──────────────── archforge:allinone ───────────────┐
-Browser ──:80─────►│ nginx ──► next.js :3000 ──BFF──► server-web :8081 │
+Browser ──:80─────►│ nginx ──► web BFF :3000 ──BFF──► server-web :8081 │
 Browser ──:8088───►│ nginx ──► admin SPA (static)                     │
         :8088/api─►│ nginx ──► server-admin :8080                     │
                     └──────────────────────────────────────────────────┘
 ```
 
-- `:80` → C-end web; the browser never sees `:8081` (same-origin BFF proxy).
+- `:80` → C-end web (React SPA served by its Node BFF, `TRUSTED_PROXY_HOPS=1` behind nginx); the browser never sees `:8081`.
 - `:8088` → admin console; `:8088/api/*` strips prefix → `server-admin` (vite-parity).
 - `:8080` / `:8081` / `:3000` are container-internal only.
 
 **Split** (`docker-compose.prod.yml` / `staging`): `backend` (:8080) +
 `backend-web` (:8081) + `frontend` (admin SPA) as separate services —
-independent scale/release; the C-end web deploys its own Next.js.
+independent scale/release; the C-end web deploys its own Node BFF container (`archforge-web-ui` image).
 
 ## Backend modules
 

@@ -28,7 +28,7 @@ public class BuildCommand implements Callable<Integer> {
 
     @Option(
             names = "--allinone",
-            description = "Build the all-in-one image (nginx + server-admin + server-web + next.js) " +
+            description = "Build the all-in-one image (nginx + server-admin + server-web + web BFF) " +
                     "instead of the per-service images")
     boolean allinone;
 
@@ -52,25 +52,28 @@ public class BuildCommand implements Callable<Integer> {
             return web;
         }
         Path frontendDockerfile = root.resolve("docker/Dockerfile.frontend");
-        if (Files.exists(frontendDockerfile)) {
-            Path adminRepo = ProjectPaths.adminRepo(root);
-            Path webRepo = ProjectPaths.webRepo(root);
-            if (Files.exists(adminRepo)) {
-                int code = runner.run(
-                        List.of("docker", "build", "-f", frontendDockerfile.toString(), "-t", "archforge-admin:" + profile,
-                                "."),
-                        adminRepo, Map.of(), true);
-                if (code != 0) {
-                    return code;
-                }
+        Path adminRepo = ProjectPaths.adminRepo(root);
+        Path webRepo = ProjectPaths.webRepo(root);
+        if (Files.exists(frontendDockerfile) && Files.exists(adminRepo)) {
+            int code = runner.run(
+                    List.of("docker", "build", "-f", frontendDockerfile.toString(), "-t", "archforge-admin:" + profile,
+                            "."),
+                    adminRepo, Map.of(), true);
+            if (code != 0) {
+                return code;
             }
-            if (Files.exists(webRepo)) {
-                int code = runner.run(
-                        List.of("docker", "build", "-f", frontendDockerfile.toString(), "-t", "archforge-web:" + profile, "."),
-                        webRepo, Map.of(), true);
-                if (code != 0) {
-                    return code;
-                }
+        }
+        if (Files.exists(webRepo)) {
+            Path webDockerfile = webRepo.resolve("Dockerfile");
+            if (!Files.exists(webDockerfile)) {
+                System.err.println("ArchForgeWeb needs its own Dockerfile at " + webDockerfile);
+                return 1;
+            }
+            int code = runner.run(
+                    List.of("docker", "build", "-f", webDockerfile.toString(), "-t", "archforge-web-ui:" + profile, "."),
+                    webRepo, Map.of(), true);
+            if (code != 0) {
+                return code;
             }
         }
         return 0;
@@ -123,24 +126,24 @@ public class BuildCommand implements Callable<Integer> {
         return runner.run(List.of("pnpm", "build"), repo, Map.of(), true);
     }
 
-    private void stage(Path context, Path root, Path adminRepo, Path webRepo) {
+    static void stage(Path context, Path root, Path adminRepo, Path webRepo) {
         Path adminDist = adminRepo.resolve("dist");
         Path webApp = webRepo.resolve("apps/web");
-        Path standalone = webApp.resolve(".next/standalone");
-        Path statik = webApp.resolve(".next/static");
-        Path publik = webApp.resolve("public");
+        Path webDist = webApp.resolve("dist");
+        Path webServer = webApp.resolve("dist-server");
+        Path webPackage = webApp.resolve("package.json");
         Path adminJar = root.resolve("archforge-server-admin/build/libs/archforge-server-admin.jar");
         Path webJar = root.resolve("archforge-server-web/build/libs/archforge-server-web.jar");
-        for (Path required : List.of(adminDist, standalone, statik, publik, adminJar, webJar)) {
+        for (Path required : List.of(adminDist, webDist, webServer, webPackage, adminJar, webJar)) {
             if (!Files.exists(required)) {
                 throw new UncheckedIOException(new IOException("missing build artifact: " + required));
             }
         }
         deleteRecursively(context);
         copyTree(adminDist, context.resolve("admin"));
-        copyTree(standalone, context.resolve("web"));
-        copyTree(statik, context.resolve("web-static"));
-        copyTree(publik, context.resolve("web-public"));
+        copyTree(webDist, context.resolve("web/dist"));
+        copyTree(webServer, context.resolve("web/dist-server"));
+        copyFile(webPackage, context.resolve("web/package.json"));
         copyFile(adminJar, context.resolve("server-admin.jar"));
         copyFile(webJar, context.resolve("server-web.jar"));
         System.out.println("staged allinone context at " + context);

@@ -39,7 +39,7 @@
 flowchart LR
   subgraph clients["前端"]
     A["ArchForgeAdmin<br/>Vue 3 · :8848"]
-    W["ArchForgeWeb<br/>Next.js · :3000"]
+    W["ArchForgeWeb<br/>React SPA + Node BFF · :3000"]
   end
   subgraph backend["本仓库 —— 两个 Spring Boot 应用"]
     SA["server-admin :8080<br/>B 端 API"]
