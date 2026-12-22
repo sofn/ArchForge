@@ -2,7 +2,6 @@ package com.lesofn.archforge.cms.internal.service;
 
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,9 +22,6 @@ public final class CmsContentSanitizer {
 
     private static final Set<String> URI_ATTR_NAMES = Set.of(
             "href", "src", "action", "formaction", "xlink:href", "poster", "background");
-
-    private static final Pattern MARKDOWN_DANGEROUS_LINK = Pattern.compile(
-            "(?i)(\\[[^\\]]*]\\(\\s*)(?:javascript|vbscript|data\\s*:\\s*text/html)([^)]*\\))");
 
     private CmsContentSanitizer() {
     }
@@ -107,7 +103,33 @@ public final class CmsContentSanitizer {
             cleaned = stripDangerousHtmlLinear(cleaned);
         } while (!cleaned.equals(previous));
 
-        return MARKDOWN_DANGEROUS_LINK.matcher(cleaned).replaceAll("$1#)");
+        return sanitizeMarkdownLinks(cleaned);
+    }
+
+    private static String sanitizeMarkdownLinks(String input) {
+        int len = input.length();
+        StringBuilder out = new StringBuilder(len);
+        int i = 0;
+        while (i < len) {
+            int marker = input.indexOf("](", i);
+            if (marker < 0) {
+                out.append(input, i, len);
+                break;
+            }
+            int close = input.indexOf(')', marker + 2);
+            if (close < 0) {
+                out.append(input, i, len);
+                break;
+            }
+            String url = input.substring(marker + 2, close);
+            if (isDangerousUri(url)) {
+                out.append(input, i, marker + 2).append("#)");
+            } else {
+                out.append(input, i, close + 1);
+            }
+            i = close + 1;
+        }
+        return out.toString();
     }
 
     private static String stripDangerousHtmlLinear(String input) {
