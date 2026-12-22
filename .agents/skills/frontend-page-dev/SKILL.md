@@ -39,7 +39,7 @@ Do not call the other server.
 - Localized links: build paths with `localePath(...)`; a literal `/…` link drops the locale prefix.
 - Backend base: Node server `API_BASE_URL` (default `http://localhost:8081`); client calls stay on `/api/proxy`.
 - On HTTP error, read ProblemDetail `detail` (or envelope `message`).
-- `pnpm dev` (3000), `pnpm verify` (lint, typecheck, test + coverage, build, bundle size).
+- `pnpm dev` (3000), `pnpm verify` (format, lint, typecheck, test + coverage, build, bundle size).
 
 ## Do not
 

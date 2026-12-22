@@ -74,7 +74,7 @@ apps/web/
 │   └── types/               # generated schema.d.ts + enums.generated.ts
 ├── messages/                # en.json, zh.json
 ├── e2e/                     # Playwright specs (production server, BFF-boundary stubs)
-├── scripts/verify.mjs       # single gate: lint, typecheck, test+coverage, build, size
+├── scripts/verify.mjs       # single gate: format, lint, typecheck, test+coverage, build, size
 ├── index.html               # SPA shell with __CSP_NONCE__ theme bootstrap
 └── vite.config.ts           # Vite 8 + React + Tailwind + dev BFF/CSP plugin
 ```

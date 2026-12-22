@@ -50,7 +50,7 @@ Browser ──:8088───►│ nginx ──► admin SPA (static)           
                     └──────────────────────────────────────────────────┘
 ```
 
-- `:80` → C-end web (React SPA served by its Node BFF, `TRUSTED_PROXY_HOPS=1` behind nginx); the browser never sees `:8081`.
+- `:80` → C-end web (React SPA served by its Node BFF, `TRUSTED_PROXY_HOPS=1` behind nginx, `2` with an outer proxy); the browser never sees `:8081`.
 - `:8088` → admin console; `:8088/api/*` strips prefix → `server-admin` (vite-parity).
 - `:8080` / `:8081` / `:3000` are container-internal only.
 
