@@ -28,7 +28,8 @@ public class AdminCmsArticleUpdateRequest {
 
     @NotBlank(message = "URL标识不能为空")
     @Size(max = 256, message = "URL标识不能超过256字符")
-    @Pattern(regexp = "^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$", message = "URL标识仅允许小写字母、数字和中划线，且不能为保留词 me")
+    @Pattern(regexp = "^(?!me$)(?![a-z0-9-]{0,255}--)[a-z0-9](?:[a-z0-9-]{0,254}[a-z0-9])?$",
+            message = "URL标识仅允许小写字母、数字和中划线，且不能为保留词 me")
     private String slug;
 
     @Size(max = 1024, message = "文章摘要不能超过1024字符")

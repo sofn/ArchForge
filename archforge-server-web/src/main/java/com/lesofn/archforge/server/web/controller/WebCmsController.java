@@ -152,20 +152,31 @@ public class WebCmsController {
     }
 
     static String buildUniqueSlug(String title) {
-        String baseSlug = title.trim()
+        String baseSlug = trimDashes(title.trim()
                 .replaceAll("\\s+", "-")
                 .replaceAll("[^a-zA-Z0-9-]", "")
                 .replaceAll("-{2,}", "-")
-                .replaceAll("^-+|-+$", "")
-                .toLowerCase(Locale.ROOT);
+                .toLowerCase(Locale.ROOT));
         if (baseSlug.isBlank() || "me".equals(baseSlug)) {
             baseSlug = "article";
         }
         if (baseSlug.length() > MAX_BASE_SLUG_LENGTH) {
-            baseSlug = baseSlug.substring(0, MAX_BASE_SLUG_LENGTH).replaceAll("-+$", "");
+            baseSlug = trimDashes(baseSlug.substring(0, MAX_BASE_SLUG_LENGTH));
         }
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         return baseSlug + "-" + suffix;
+    }
+
+    private static String trimDashes(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && value.charAt(start) == '-') {
+            start++;
+        }
+        while (end > start && value.charAt(end - 1) == '-') {
+            end--;
+        }
+        return value.substring(start, end);
     }
 
     /** Batch-load visible categories and publicly visible cover files in one query each. */

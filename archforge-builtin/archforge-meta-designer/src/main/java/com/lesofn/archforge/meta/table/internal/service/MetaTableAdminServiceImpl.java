@@ -359,6 +359,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
     }
 
     @Override
+    @SuppressWarnings("java:S2077") // Physical table name is strictly validated & quoted via SqlIdentifier.quote.
     public long checkDelete(Long id) {
         MetaTable table = findById(id);
         Long count = jdbcTemplate.queryForObject(

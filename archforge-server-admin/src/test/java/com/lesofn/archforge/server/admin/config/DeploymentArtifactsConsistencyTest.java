@@ -109,13 +109,25 @@ class DeploymentArtifactsConsistencyTest {
         Set<String> variables = new TreeSet<>();
         for (String line : Files.readAllLines(yaml)) {
             // comments (commented-out blocks such as an optional read replica) require nothing
-            String content = line.strip().startsWith("#") ? "" : line.replaceFirst("\\s+#.*$", "");
+            String content = stripInlineComment(line);
             Matcher matcher = REQUIRED_PLACEHOLDER.matcher(content);
             while (matcher.find()) {
                 variables.add(matcher.group(1));
             }
         }
         return variables;
+    }
+
+    private static String stripInlineComment(String line) {
+        if (line.strip().startsWith("#")) {
+            return "";
+        }
+        for (int i = 1; i < line.length(); i++) {
+            if (line.charAt(i) == '#' && Character.isWhitespace(line.charAt(i - 1))) {
+                return line.substring(0, i).stripTrailing();
+            }
+        }
+        return line;
     }
 
     @SuppressWarnings("unchecked")

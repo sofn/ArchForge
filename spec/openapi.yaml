@@ -32,7 +32,7 @@ components:
         slug:
           maxLength: 256
           minLength: 0
-          pattern: "^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$"
+          pattern: "^(?!me$)(?![a-z0-9-]{0,255}--)[a-z0-9](?:[a-z0-9-]{0,254}[a-z0-9])?$"
           type: "string"
         summary:
           maxLength: 1024
@@ -120,7 +120,7 @@ components:
         slug:
           maxLength: 256
           minLength: 0
-          pattern: "^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$"
+          pattern: "^(?!me$)(?![a-z0-9-]{0,255}--)[a-z0-9](?:[a-z0-9-]{0,254}[a-z0-9])?$"
           type: "string"
         summary:
           maxLength: 1024
@@ -146,7 +146,7 @@ components:
         slug:
           maxLength: 128
           minLength: 0
-          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          pattern: "^(?![a-z0-9-]{0,127}--)[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$"
           type: "string"
         sortOrder:
           format: "int32"
@@ -207,7 +207,7 @@ components:
         slug:
           maxLength: 128
           minLength: 0
-          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          pattern: "^(?![a-z0-9-]{0,127}--)[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$"
           type: "string"
         sortOrder:
           format: "int32"
