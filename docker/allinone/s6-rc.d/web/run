@@ -1,0 +1,13 @@
+#!/command/with-contenv sh
+# web (:3000) — C-end React SPA + Node HttpOnly BFF.
+# nginx is the first reverse proxy, so the default trusts one proxy hop for the visitor address.
+# Set TRUSTED_PROXY_HOPS=2 when another proxy or load balancer terminates TLS in front of the
+# container. API_BASE_URL stays on the container loopback and the browser only talks to nginx :80.
+cd /srv/web
+exec env NODE_ENV=production \
+    HOSTNAME=127.0.0.1 \
+    PORT=3000 \
+    API_BASE_URL=http://localhost:8081 \
+    SITE_URL=${SITE_URL:-} \
+    TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1} \
+    node dist-server/server/index.js

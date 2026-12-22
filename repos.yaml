@@ -72,11 +72,11 @@ repos:
     path: ../ArchForgeWeb
     role: web-ui
     can_modify: [web-ui]
-    description: C-end Next.js client. Consumes server-web only.
-    stack: Next.js 16.x + React 19 + Tailwind + shadcn/ui
+    description: C-end React SPA + Node BFF client. Consumes server-web only.
+    stack: React 19 + React Router 7 + Vite 8 + Tailwind + shadcn/ui, Node 22 HttpOnly BFF
     app:
       port: 3000
-      api_base_env: NEXT_PUBLIC_API_BASE_URL
+      api_base_env: API_BASE_URL
       api_base_default: http://localhost:8081
       backend: ArchForge/archforge-server-web
       auth: sa-token cookies (token, tokenName, refreshToken)

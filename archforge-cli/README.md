@@ -43,14 +43,15 @@ Global flags: `--verbose` echoes every external command; `-h/--help` and
 ### All-in-one image (`archforge:allinone`)
 
 `build --allinone` stages `docker/allinone/context/` (both bootJars +
-ArchForgeAdmin `dist` + ArchForgeWeb `.next/standalone`) then builds one image
-running **nginx + server-admin + server-web + next.js** under s6-overlay.
+ArchForgeAdmin `dist` + ArchForgeWeb `dist`, `dist-server`, `package.json`) then builds one image
+running **nginx + server-admin + server-web + web BFF** under s6-overlay.
 `up -p allinone` starts it with external postgres/redis
 (`docker/docker-compose.allinone.yml`).
 
-Ports: `:80` → C-end web (nginx → next.js), `:8088` → admin console
+Ports: `:80` → C-end web (nginx → Node BFF :3000, `TRUSTED_PROXY_HOPS=1`), `:8088` → admin console
 (nginx → SPA; `/api/*` → `server-admin:8080`). Browser never sees `:8081`
-— web API calls stay on the same-origin BFF proxy inside next.js.
+— web API calls stay on the same-origin BFF proxy inside the Node server. The separate Web image
+builds from ArchForgeWeb's own Dockerfile and is tagged `archforge-web-ui:<profile>`.
 
 ### `db` — dev database (postgres container)
 

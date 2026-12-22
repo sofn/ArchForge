@@ -10,7 +10,7 @@ import picocli.CommandLine.ITypeConverter;
 public enum Profile {
     /** Local dev full stack — docker-compose.yml (postgres + redis + app image). */
     dev,
-    /** Single-image product stack — docker-compose.allinone.yml (nginx + 2 JVM + next.js in one container). */
+    /** Single-image product stack — docker-compose.allinone.yml (nginx + 2 JVM + Node BFF in one container). */
     allinone,
     /** Full stack on the full JRE image variant. */
     fulljre,

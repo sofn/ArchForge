@@ -212,7 +212,7 @@ archforge/
 │   ├── docs/specs/     # API / naming / error-code / security standards
 │   ├── docs/architecture.md
 │   └── .agents/        # canonical AI assets (skills, memory, changes, …)
-├── ArchForgeWeb/       # C-end web client (Next.js)  — consumes server-web :8081
+├── ArchForgeWeb/       # C-end web client (React SPA + Node BFF) — consumes server-web :8081
 └── ArchForgeAdmin/     # admin client (vue-pure-admin) — consumes server-admin :8080
 ```
 

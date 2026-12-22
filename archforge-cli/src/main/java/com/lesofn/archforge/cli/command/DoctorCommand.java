@@ -30,11 +30,11 @@ public class DoctorCommand implements Callable<Integer> {
         checkToolVersion(runner, List.of("node", "--version"), "node", 22);
         checkFile(root.resolve(".env"), ".env (run `archforge init --write` to create)");
         checkFile(ProjectPaths.adminRepo(root), "ArchForgeAdmin repo (sibling checkout, admin-ui)");
-        checkFile(ProjectPaths.webRepo(root), "ArchForgeWeb repo (sibling checkout, next.js)");
+        checkFile(ProjectPaths.webRepo(root), "ArchForgeWeb repo (sibling checkout, web BFF)");
         checkPort(8080, "server-admin");
         checkPort(8081, "server-web");
         checkPort(8848, "admin-ui dev");
-        checkPort(3000, "web-ui next.js dev");
+        checkPort(3000, "web-ui dev (React SPA + Node BFF)");
 
         System.out.println();
         if (failures == 0) {
