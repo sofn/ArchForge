@@ -72,6 +72,9 @@ enums:
       - name: OFFLINE
         value: 2
         label: 已下线
+      - name: REJECTED
+        value: 3
+        label: 已退回
 
   TaskStatus:
     source: archforge-module-task

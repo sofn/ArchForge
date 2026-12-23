@@ -24,4 +24,9 @@ public class WebArticleDetailResponse {
     private @Nullable String categorySlug;
     private @Nullable LocalDateTime publishTime;
     private LocalDateTime createTime;
+    /** CmsArticleStatus code (spec/enums.yaml). */
+    private Integer status;
+    private @Nullable String rejectReason;
+    /** Send it back with an update. */
+    private Long version;
 }

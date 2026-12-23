@@ -24,6 +24,9 @@ public class AdminCmsArticleResponse {
     private @Nullable Integer status;
     private @Nullable String statusLabel;
     private @Nullable LocalDateTime publishTime;
+    private @Nullable String rejectReason;
+    private @Nullable LocalDateTime scheduledPublishTime;
+    private @Nullable Long version;
     private @Nullable LocalDateTime createTime;
     private @Nullable LocalDateTime updateTime;
 }

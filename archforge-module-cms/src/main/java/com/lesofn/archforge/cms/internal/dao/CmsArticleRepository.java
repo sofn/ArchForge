@@ -2,6 +2,7 @@ package com.lesofn.archforge.cms.internal.dao;
 
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
 import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,13 @@ public interface CmsArticleRepository extends JpaRepository<CmsArticle, Long>, J
     long countByCategoryIdAndStatusAndDeletedFalse(Long categoryId, CmsArticleStatus status);
 
     long countByDeletedFalse();
+
+    long countByStatusAndDeletedFalse(CmsArticleStatus status);
+
+    long countByDeletedFalseAndCreateTimeLessThan(LocalDateTime instant);
+
+    List<CmsArticle> findByStatusAndScheduledPublishTimeLessThanEqualAndDeletedFalse(CmsArticleStatus status,
+            LocalDateTime instant);
 
     Page<CmsArticle> findByDeletedFalse(Pageable pageable);
 

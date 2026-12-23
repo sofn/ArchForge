@@ -15,3 +15,4 @@ Copy the description from the failing CI step. Example of a line:
     2026-12-23 POST /admin/task/create the `description` request property's maxLength was set to `255`
     2026-12-23 PUT /admin/task/update the `title` request property's maxLength was set to `255`
     2026-12-23 PUT /admin/task/update the `description` request property's maxLength was set to `255`
+    2026-12-23 PUT /admin/cms/article/update added the new required request property `version`

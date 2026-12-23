@@ -57,10 +57,8 @@ class CmsControllersSecurityTest {
         AdminCmsConvertor convertor = mock(AdminCmsConvertor.class);
         CmsArticleController controller = new CmsArticleController(articleService, categoryService, convertor);
 
-        CmsArticle a1 = new CmsArticle().setId(1L).setCategoryId(10L).setTitle("t1").setSlug("s1")
-                .setStatus(CmsArticleStatus.DRAFT);
-        CmsArticle a2 = new CmsArticle().setId(2L).setCategoryId(10L).setTitle("t2").setSlug("s2")
-                .setStatus(CmsArticleStatus.PUBLISHED);
+        CmsArticle a1 = new CmsArticle().setId(1L).setCategoryId(10L).setTitle("t1").setSlug("s1");
+        CmsArticle a2 = new CmsArticle().setId(2L).setCategoryId(10L).setTitle("t2").setSlug("s2").publish();
         CmsCategory cat = new CmsCategory().setName("Tech").setSlug("tech");
         cat.setId(10L);
 

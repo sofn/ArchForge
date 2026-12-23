@@ -65,6 +65,15 @@ components:
         title:
           type: "string"
       type: "object"
+    AdminCmsArticleRejectRequest:
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 0
+          type: "string"
+      required:
+      - "reason"
+      type: "object"
     AdminCmsArticleResponse:
       properties:
         categoryId:
@@ -88,6 +97,11 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
+        scheduledPublishTime:
+          format: "date-time"
+          type: "string"
         slug:
           type: "string"
         status:
@@ -100,6 +114,15 @@ components:
         title:
           type: "string"
         updateTime:
+          format: "date-time"
+          type: "string"
+        version:
+          format: "int64"
+          type: "integer"
+      type: "object"
+    AdminCmsArticleScheduleRequest:
+      properties:
+        publishAt:
           format: "date-time"
           type: "string"
       type: "object"
@@ -130,12 +153,16 @@ components:
           maxLength: 256
           minLength: 0
           type: "string"
+        version:
+          format: "int64"
+          type: "integer"
       required:
       - "categoryId"
       - "content"
       - "id"
       - "slug"
       - "title"
+      - "version"
       type: "object"
     AdminCmsCategoryCreateRequest:
       properties:
@@ -2607,12 +2634,20 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
         slug:
           type: "string"
+        status:
+          format: "int32"
+          type: "integer"
         summary:
           type: "string"
         title:
           type: "string"
+        version:
+          format: "int64"
+          type: "integer"
       type: "object"
     WebArticleSummaryResponse:
       properties:
@@ -2629,12 +2664,45 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
         slug:
           type: "string"
+        status:
+          format: "int32"
+          type: "integer"
         summary:
           type: "string"
         title:
           type: "string"
+      type: "object"
+    WebArticleUpdateRequest:
+      properties:
+        categoryId:
+          format: "int64"
+          type: "integer"
+        content:
+          minLength: 1
+          type: "string"
+        coverImageFileId:
+          format: "int64"
+          type: "integer"
+        summary:
+          maxLength: 1024
+          minLength: 0
+          type: "string"
+        title:
+          maxLength: 256
+          minLength: 0
+          type: "string"
+        version:
+          format: "int64"
+          type: "integer"
+      required:
+      - "categoryId"
+      - "content"
+      - "title"
+      - "version"
       type: "object"
     WebCategoryResponse:
       properties:
@@ -3247,6 +3315,62 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Publish"
+      tags:
+      - "cms-article-controller"
+  /admin/cms/article/{id}/reject:
+    post:
+      operationId: "reject"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticleRejectRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Reject"
+      tags:
+      - "cms-article-controller"
+  /admin/cms/article/{id}/schedule:
+    post:
+      operationId: "schedule"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticleScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Schedule"
       tags:
       - "cms-article-controller"
   /admin/cms/category:
@@ -5624,6 +5748,55 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Create article"
+      tags:
+      - "web-cms-controller"
+  /web/articles/{id}:
+    delete:
+      operationId: "deleteArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Delete article"
+      tags:
+      - "web-cms-controller"
+    put:
+      operationId: "updateArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebArticleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Update article"
       tags:
       - "web-cms-controller"
   /web/articles/{slug}:
