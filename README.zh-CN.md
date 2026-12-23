@@ -104,7 +104,9 @@ set -a; source .env; set +a         # 导出 DB_PASSWORD、sa-token 密钥
 FILE_STORAGE_TYPE=local ./gradlew :archforge-server-admin:bootRun
 ```
 
-默认管理员 `admin / admin123`（`dev` 开验证码）。C 端 API：
+默认管理员 `admin / admin123`（`dev` 开验证码）。`dev` 演示数据开启时，`demo.lead`、`demo.dev`、`demo.market`
+的密码只在启动时从 admin 复制一次——之后修改 admin 密码不会同步到这三个账号；共享机器上请设
+`ARCH_FORGE_DEMO_DATA=false`。C 端 API：
 
 ```bash
 ./gradlew :archforge-server-web:bootRun
