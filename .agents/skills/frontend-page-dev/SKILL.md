@@ -27,7 +27,7 @@ Do not call the other server.
 - API: `src/api/<feature>.ts` using `http` (`baseURL: /api`)
 - Auth header from `src/utils/auth`
 - Permissions: `v-perms` / `hasPerms()` matching backend permission strings
-- `pnpm dev` (8848), `pnpm typecheck`, `pnpm lint`
+- `pnpm dev` (8848), `pnpm verify` (`lint:check`, `typecheck`, `test`, `build`; add `--contract --audit` before PR)
 
 ## Web
 

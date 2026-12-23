@@ -72,6 +72,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Deployment and configuration
 
+- **Admin container image now listens on port `8080` (non-root nginx) and is built from `ArchForgeAdmin/Dockerfile`**:
+  the duplicate `docker/Dockerfile.frontend` is removed; `archforge build` and `scripts/{prod,staging}/deploy.sh` now
+  build from `../ArchForgeAdmin/Dockerfile`, and `docker-compose.{prod,staging}.yml` map `"80:8080"`. Custom
+  deployments (`docker run -p 80:80` or Kubernetes `Service` targeting port `80`) must switch their target port to
+  `8080`.
 - **staging/prod actuator is on a management port** (admin 8089, web 8091);
   probes are `/livez` and `/readyz` on the business port — [ADR-0009](adr/0009-actuator-management-port-and-sql-hardening.md).
 - **`archforge init` without `--write` is a pure dry-run**; `JWT_SECRET` / `arch-forge.jwt.*` no longer exist,

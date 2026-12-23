@@ -51,12 +51,16 @@ public class BuildCommand implements Callable<Integer> {
         if (web != 0) {
             return web;
         }
-        Path frontendDockerfile = root.resolve("docker/Dockerfile.frontend");
         Path adminRepo = ProjectPaths.adminRepo(root);
         Path webRepo = ProjectPaths.webRepo(root);
-        if (Files.exists(frontendDockerfile) && Files.exists(adminRepo)) {
+        if (Files.exists(adminRepo)) {
+            Path adminDockerfile = adminRepo.resolve("Dockerfile");
+            if (!Files.exists(adminDockerfile)) {
+                System.err.println("ArchForgeAdmin needs its own Dockerfile at " + adminDockerfile);
+                return 1;
+            }
             int code = runner.run(
-                    List.of("docker", "build", "-f", frontendDockerfile.toString(), "-t", "archforge-admin:" + profile,
+                    List.of("docker", "build", "-f", adminDockerfile.toString(), "-t", "archforge-admin:" + profile,
                             "."),
                     adminRepo, Map.of(), true);
             if (code != 0) {

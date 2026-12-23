@@ -583,7 +583,6 @@ docker/
 ├── docker-compose.{fulljre,jlink,native,allinone}.yml   # one per image variant
 ├── docker-compose.{staging,prod}.yml
 ├── fulljre/ jlink/ native/ allinone/                     # Dockerfiles per variant
-├── Dockerfile.frontend
 ├── observability/                  # Prometheus / Grafana / Jaeger / Alertmanager
 ├── init-db.sql
 └── start.sh
