@@ -93,8 +93,8 @@ public class WebCmsController {
         return new WebPageResponse<>(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
-    @GetMapping("/articles/{slug}")
-    public WebArticleDetailResponse getArticle(@PathVariable String slug) {
+    @GetMapping("/articles/{id}")
+    public WebArticleDetailResponse getArticle(@PathVariable("id") String slug) {
         Optional<CmsArticle> articleOpt = articleService.findPublishedBySlug(slug);
         if (articleOpt.isEmpty()) {
             Long currentUserId = LoginContext.getWebUserId();

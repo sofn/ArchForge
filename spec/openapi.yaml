@@ -5772,6 +5772,26 @@ paths:
       summary: "Delete article"
       tags:
       - "web-cms-controller"
+    get:
+      operationId: "getArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WebArticleDetailResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Get article"
+      tags:
+      - "web-cms-controller"
     put:
       operationId: "updateArticle"
       parameters:
@@ -5797,27 +5817,6 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Update article"
-      tags:
-      - "web-cms-controller"
-  /web/articles/{slug}:
-    get:
-      operationId: "getArticle"
-      parameters:
-      - in: "path"
-        name: "slug"
-        required: true
-        schema:
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/WebArticleDetailResponse"
-          description: "OK"
-        "4XX":
-          $ref: "#/components/responses/Error"
-      summary: "Get article"
       tags:
       - "web-cms-controller"
   /web/categories:
