@@ -1,6 +1,7 @@
 package com.lesofn.archforge.user.internal.dao;
 
 import com.lesofn.archforge.user.api.domain.SysUser;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -22,6 +23,8 @@ public interface SysUserRepository extends JpaRepository<SysUser, Long>, JpaSpec
     boolean existsByPhoneNumber(String phoneNumber);
 
     long countByDeletedFalse();
+
+    long countByDeletedFalseAndCreateTimeLessThan(LocalDateTime instant);
 
     long countByDeletedFalseAndStatus(Integer status);
 }

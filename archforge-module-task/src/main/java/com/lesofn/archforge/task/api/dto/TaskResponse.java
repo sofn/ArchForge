@@ -20,5 +20,10 @@ public class TaskResponse {
 
     private Long uid;
 
+    /** Null when the owner has been deleted since. */
+    private @Nullable String ownerName;
+
+    private Long version;
+
     private @Nullable Long createTime;
 }

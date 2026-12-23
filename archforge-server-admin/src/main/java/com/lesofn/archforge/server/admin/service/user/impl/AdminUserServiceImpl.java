@@ -7,7 +7,7 @@ import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
 import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
 import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
-import com.lesofn.archforge.server.admin.datascope.DataScopeSpecification;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.AdminUserDTO;
 import com.lesofn.archforge.server.admin.dto.AdminUserListRequest;

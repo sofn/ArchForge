@@ -55,6 +55,7 @@ public class FlywayConfig {
     static final String ROOT_MODULE = "__root";
 
     private static final String MIGRATION_ROOT = "db/migration";
+    private static final String DEMO_LOCATION = "db/demo";
     private static final String HISTORY_TABLE_PREFIX = "flyway_schema_history_";
 
     private final DataSource dataSource;
@@ -106,6 +107,18 @@ public class FlywayConfig {
                         .load()
                         .migrate();
                 log.info("Flyway: 模块 {} 迁移完成", module);
+            }
+
+            if (properties.isDemoData()) {
+                // db/demo is outside db/migration on purpose: module discovery must never pick it up
+                log.info("Flyway: 开始演示数据（arch-forge.flyway.demo-data=true）...");
+                base.locations("classpath:" + DEMO_LOCATION)
+                        .table(HISTORY_TABLE_PREFIX + "demo")
+                        .load()
+                        .migrate();
+                log.info("Flyway: 演示数据完成");
+                log.warn("Flyway: demo accounts active (demo.lead, demo.dev, demo.market) with the initial admin " +
+                        "password; set arch-forge.flyway.demo-data=false on shared hosts");
             }
         }
 

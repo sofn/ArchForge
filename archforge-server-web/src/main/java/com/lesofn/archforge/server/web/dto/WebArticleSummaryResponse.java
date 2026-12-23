@@ -20,4 +20,8 @@ public class WebArticleSummaryResponse {
     private String coverImageUrl;
     private String categoryName;
     private @Nullable LocalDateTime publishTime;
+    /** CmsArticleStatus code (spec/enums.yaml). */
+    private Integer status;
+    /** Why a reviewer sent it back; only on a rejected article. */
+    private @Nullable String rejectReason;
 }

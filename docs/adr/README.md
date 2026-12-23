@@ -49,3 +49,4 @@ test additions.
 | 0016 | [L4 business modules are self-contained](0016-l4-modules-are-self-contained.md) | accepted |
 | 0017 | [Codegen is an offline, definition-driven scaffolder verified by a golden module](0017-codegen-offline-definition-driven.md) | accepted |
 | 0018 | [Web client: React SPA behind its own Node BFF](0018-web-client-spa-behind-node-bff.md) | accepted |
+| 0019 | [Example modules: task is the copyable reference, cms is the capability tour](0019-example-modules-task-reference-cms-tour.md) | accepted |

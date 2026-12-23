@@ -1,9 +1,7 @@
 package com.lesofn.archforge.cms.testing;
 
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
-import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -62,15 +60,23 @@ public final class ArticleTestBuilder {
         return this;
     }
 
-    /** Marks the article published without going through the domain state machine. */
     public ArticleTestBuilder published() {
-        article.setStatus(CmsArticleStatus.PUBLISHED);
-        article.setPublishTime(LocalDateTime.now(ZoneId.systemDefault()));
+        article.publish();
         return this;
     }
 
     public ArticleTestBuilder offline() {
-        article.setStatus(CmsArticleStatus.OFFLINE);
+        article.publish().offline();
+        return this;
+    }
+
+    public ArticleTestBuilder rejected(String reason) {
+        article.reject(reason);
+        return this;
+    }
+
+    public ArticleTestBuilder scheduledAt(LocalDateTime publishAt) {
+        article.schedule(publishAt);
         return this;
     }
 
@@ -90,9 +96,6 @@ public final class ArticleTestBuilder {
         }
         if (article.getCategoryId() == null) {
             article.setCategoryId(1L);
-        }
-        if (article.getStatus() == null) {
-            article.setStatus(CmsArticleStatus.DRAFT);
         }
         if (article.getDeleted() == null) {
             article.setDeleted(false);

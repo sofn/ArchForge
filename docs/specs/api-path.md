@@ -9,6 +9,21 @@ Every contract path carries a service prefix:
 
 New endpoints go under `/admin/{resource}` or `/web/{resource}`. Do not add a third prefix.
 
+## Admin CRUD shape
+
+A new admin resource uses the shape most admin controllers already have (user, role, menu, dept, config, notice, cms,
+task) — see `archforge-module-task`:
+
+| Operation | Method and path | Body |
+|-----------|-----------------|------|
+| list (paged, filtered) | `POST /admin/{resource}` | `*ListRequest` |
+| create | `POST /admin/{resource}/create` | `*CreateRequest` |
+| update | `PUT /admin/{resource}/update` | `*UpdateRequest` (carries `id`, and `version` when the entity has one) |
+| delete | `POST /admin/{resource}/delete` | `{ "id": … }` |
+| state change | `POST /admin/{resource}/{action}` or `POST /admin/{resource}/{id}/{action}` | `{ "id": … }` or the action's request |
+
+Older controllers that differ (dict, file, scheduler-job, meta-table) keep their paths; do not copy them.
+
 ## Live admin resources
 
 ```

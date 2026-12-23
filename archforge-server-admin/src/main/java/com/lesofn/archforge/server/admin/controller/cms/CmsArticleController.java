@@ -15,6 +15,9 @@ import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleCreateRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleListRequest;
+import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticlePublishRequest;
+import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleRejectRequest;
+import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleScheduleRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleUpdateRequest;
 import com.lesofn.archforge.server.admin.dto.request.IdRequest;
 import com.lesofn.archforge.server.admin.dto.response.AdminCmsArticleResponse;
@@ -79,9 +82,7 @@ public class CmsArticleController {
     @PostMapping("/create")
     public Long create(@RequestBody @Valid AdminCmsArticleCreateRequest request) {
         SystemLoginUser loginUser = LoginContext.getAdminUser();
-        CmsArticle article = buildFromRequest(request)
-                .setAuthorId(loginUser.getUserId())
-                .setStatus(CmsArticleStatus.DRAFT);
+        CmsArticle article = buildFromRequest(request).setAuthorId(loginUser.getUserId());
         article.setCreatorId(loginUser.getUserId());
         return articleService.create(article).getId();
     }
@@ -92,7 +93,7 @@ public class CmsArticleController {
     public Boolean update(@RequestBody @Valid AdminCmsArticleUpdateRequest request) {
         CmsArticle article = buildFromRequest(request).setId(request.getId());
         article.setUpdaterId(LoginContext.getAdminUserId());
-        articleService.update(article);
+        articleService.update(article, request.getVersion());
         return true;
     }
 
@@ -107,8 +108,8 @@ public class CmsArticleController {
     @Log(module = "CMS文章管理", summary = "发布文章")
     @SaCheckPermission(value = "cms:article:publish", type = StpAdminUtil.TYPE)
     @PostMapping("/{id}/publish")
-    public Boolean publish(@PathVariable Long id) {
-        articleService.publish(id);
+    public Boolean publish(@PathVariable Long id, @RequestBody @Valid AdminCmsArticlePublishRequest request) {
+        articleService.publish(id, request.getVersion());
         return true;
     }
 
@@ -117,6 +118,22 @@ public class CmsArticleController {
     @PostMapping("/{id}/offline")
     public Boolean offline(@PathVariable Long id) {
         articleService.offline(id);
+        return true;
+    }
+
+    @Log(module = "CMS文章管理", summary = "退回文章")
+    @SaCheckPermission(value = "cms:article:publish", type = StpAdminUtil.TYPE)
+    @PostMapping("/{id}/reject")
+    public Boolean reject(@PathVariable Long id, @RequestBody @Valid AdminCmsArticleRejectRequest request) {
+        articleService.reject(id, request.getReason());
+        return true;
+    }
+
+    @Log(module = "CMS文章管理", summary = "定时发布文章")
+    @SaCheckPermission(value = "cms:article:publish", type = StpAdminUtil.TYPE)
+    @PostMapping("/{id}/schedule")
+    public Boolean schedule(@PathVariable Long id, @RequestBody @Valid AdminCmsArticleScheduleRequest request) {
+        articleService.schedule(id, request.getPublishAt());
         return true;
     }
 

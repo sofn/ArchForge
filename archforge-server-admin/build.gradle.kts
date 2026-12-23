@@ -175,6 +175,8 @@ dependencies {
     api(project(":archforge-builtin:archforge-meta-runtime"))
     api(project(":archforge-builtin:archforge-meta-designer"))
     api(project(":archforge-module-cms"))
+    // L1 (Caffeine) + L2 (Redis) cache with cross-instance eviction; the cms example reads through it
+    implementation(project(":archforge-starters:archforge-cache-starter"))
     api(project(":archforge-module-task"))
 
     // 排除logback，使用log4j2

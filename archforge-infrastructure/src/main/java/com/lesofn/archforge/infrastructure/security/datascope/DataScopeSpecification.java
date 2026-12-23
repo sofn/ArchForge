@@ -1,12 +1,11 @@
-package com.lesofn.archforge.server.admin.datascope;
+package com.lesofn.archforge.infrastructure.security.datascope;
 
-import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
 import com.lesofn.archforge.common.auth.DataScopeEnum;
-import com.lesofn.archforge.user.api.domain.SysUser;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +24,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DataScopeSpecification {
 
-    private final DeptTreeResolver deptTreeResolver;
+    private final Optional<DeptTreeProvider> deptTreeProvider;
 
     /**
      * 将数据权限条件追加到基础查询条件中。
@@ -34,7 +33,7 @@ public class DataScopeSpecification {
      * @param context 数据权限上下文
      * @return 组合后的 Specification
      */
-    public Specification<SysUser> apply(Specification<SysUser> base, @Nullable DataScopeContext context) {
+    public <T> Specification<T> apply(Specification<T> base, @Nullable DataScopeContext context) {
         if (context == null || context.getDataScope() == null || context.getDataScope() == DataScopeEnum.ALL) {
             return base;
         }
@@ -45,7 +44,7 @@ public class DataScopeSpecification {
         };
     }
 
-    private Predicate buildScopePredicate(Root<SysUser> root, CriteriaBuilder cb, DataScopeContext context) {
+    private Predicate buildScopePredicate(Root<?> root, CriteriaBuilder cb, DataScopeContext context) {
         String deptAlias = context.getDeptAlias() == null ? "deptId" : context.getDeptAlias();
         String userAlias = context.getUserAlias() == null ? "id" : context.getUserAlias();
         Path<Long> deptPath = root.get(deptAlias);
@@ -60,7 +59,9 @@ public class DataScopeSpecification {
                 yield cb.equal(deptPath, context.getDeptId());
             }
             case DEPT_TREE -> {
-                Set<Long> deptIds = deptTreeResolver.resolveTree(context.getDeptId());
+                // no provider (an application without departments): nothing is in the tree, so no row is visible
+                Set<Long> deptIds = deptTreeProvider.map(provider -> provider.resolveTree(context.getDeptId()))
+                        .orElse(Set.of());
                 if (deptIds.isEmpty()) {
                     yield denyAll(cb);
                 }

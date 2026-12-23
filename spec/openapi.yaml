@@ -65,6 +65,23 @@ components:
         title:
           type: "string"
       type: "object"
+    AdminCmsArticlePublishRequest:
+      properties:
+        version:
+          format: "int64"
+          type: "integer"
+      required:
+      - "version"
+      type: "object"
+    AdminCmsArticleRejectRequest:
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 0
+          type: "string"
+      required:
+      - "reason"
+      type: "object"
     AdminCmsArticleResponse:
       properties:
         categoryId:
@@ -88,6 +105,11 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
+        scheduledPublishTime:
+          format: "date-time"
+          type: "string"
         slug:
           type: "string"
         status:
@@ -100,6 +122,15 @@ components:
         title:
           type: "string"
         updateTime:
+          format: "date-time"
+          type: "string"
+        version:
+          format: "int64"
+          type: "integer"
+      type: "object"
+    AdminCmsArticleScheduleRequest:
+      properties:
+        publishAt:
           format: "date-time"
           type: "string"
       type: "object"
@@ -130,12 +161,16 @@ components:
           maxLength: 256
           minLength: 0
           type: "string"
+        version:
+          format: "int64"
+          type: "integer"
       required:
       - "categoryId"
       - "content"
       - "id"
       - "slug"
       - "title"
+      - "version"
       type: "object"
     AdminCmsCategoryCreateRequest:
       properties:
@@ -735,19 +770,6 @@ components:
           type: "string"
       required:
       - "content"
-      type: "object"
-    ClientVersion:
-      properties:
-        channel:
-          type: "string"
-        clientVersion:
-          $ref: "#/components/schemas/Version"
-        device:
-          type: "string"
-        sdkVersion:
-          $ref: "#/components/schemas/Version"
-        udid:
-          type: "string"
       type: "object"
     ConfigCreateRequest:
       properties:
@@ -1999,27 +2021,6 @@ components:
         refreshToken:
           type: "string"
       type: "object"
-    RequestContext:
-      properties:
-        app_id:
-          format: "int32"
-          type: "integer"
-        client_version:
-          $ref: "#/components/schemas/ClientVersion"
-        current_uid:
-          format: "int64"
-          type: "integer"
-        ip:
-          type: "string"
-        is_official_app:
-          type: "boolean"
-        officialApp:
-          type: "boolean"
-        platform:
-          type: "string"
-        request_id:
-          type: "string"
-      type: "object"
     ResponseResultString:
       properties:
         code:
@@ -2305,9 +2306,12 @@ components:
     TaskCreateRequest:
       properties:
         description:
+          maxLength: 255
+          minLength: 0
           type: "string"
         title:
-          minLength: 1
+          maxLength: 255
+          minLength: 0
           type: "string"
         uid:
           format: "int64"
@@ -2365,6 +2369,8 @@ components:
         id:
           format: "int64"
           type: "integer"
+        ownerName:
+          type: "string"
         status:
           type: "string"
         statusLabel:
@@ -2374,23 +2380,33 @@ components:
         uid:
           format: "int64"
           type: "integer"
+        version:
+          format: "int64"
+          type: "integer"
       type: "object"
     TaskUpdateRequest:
       properties:
         description:
+          maxLength: 255
+          minLength: 0
           type: "string"
         id:
           format: "int64"
           type: "integer"
         title:
-          minLength: 1
+          maxLength: 255
+          minLength: 0
           type: "string"
         uid:
+          format: "int64"
+          type: "integer"
+        version:
           format: "int64"
           type: "integer"
       required:
       - "id"
       - "title"
+      - "version"
       type: "object"
     TransitionDTO:
       properties:
@@ -2577,21 +2593,6 @@ components:
       required:
       - "id"
       type: "object"
-    Version:
-      properties:
-        build:
-          format: "int32"
-          type: "integer"
-        major:
-          format: "int32"
-          type: "integer"
-        minor:
-          format: "int32"
-          type: "integer"
-        revision:
-          format: "int32"
-          type: "integer"
-      type: "object"
     WebArticleCreateRequest:
       properties:
         categoryId:
@@ -2641,12 +2642,20 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
         slug:
           type: "string"
+        status:
+          format: "int32"
+          type: "integer"
         summary:
           type: "string"
         title:
           type: "string"
+        version:
+          format: "int64"
+          type: "integer"
       type: "object"
     WebArticleSummaryResponse:
       properties:
@@ -2663,12 +2672,45 @@ components:
         publishTime:
           format: "date-time"
           type: "string"
+        rejectReason:
+          type: "string"
         slug:
           type: "string"
+        status:
+          format: "int32"
+          type: "integer"
         summary:
           type: "string"
         title:
           type: "string"
+      type: "object"
+    WebArticleUpdateRequest:
+      properties:
+        categoryId:
+          format: "int64"
+          type: "integer"
+        content:
+          minLength: 1
+          type: "string"
+        coverImageFileId:
+          format: "int64"
+          type: "integer"
+        summary:
+          maxLength: 1024
+          minLength: 0
+          type: "string"
+        title:
+          maxLength: 256
+          minLength: 0
+          type: "string"
+        version:
+          format: "int64"
+          type: "integer"
+      required:
+      - "categoryId"
+      - "content"
+      - "title"
+      - "version"
       type: "object"
     WebCategoryResponse:
       properties:
@@ -3271,6 +3313,12 @@ paths:
         schema:
           format: "int64"
           type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticlePublishRequest"
+        required: true
       responses:
         "200":
           content:
@@ -3281,6 +3329,62 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Publish"
+      tags:
+      - "cms-article-controller"
+  /admin/cms/article/{id}/reject:
+    post:
+      operationId: "reject"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticleRejectRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Reject"
+      tags:
+      - "cms-article-controller"
+  /admin/cms/article/{id}/schedule:
+    post:
+      operationId: "schedule"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticleScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Schedule"
       tags:
       - "cms-article-controller"
   /admin/cms/category:
@@ -5266,12 +5370,6 @@ paths:
   /admin/task:
     post:
       operationId: "list"
-      parameters:
-      - in: "query"
-        name: "rc"
-        required: true
-        schema:
-          $ref: "#/components/schemas/RequestContext"
       requestBody:
         content:
           application/json:
@@ -5335,12 +5433,6 @@ paths:
   /admin/task/create:
     post:
       operationId: "create"
-      parameters:
-      - in: "query"
-        name: "rc"
-        required: true
-        schema:
-          $ref: "#/components/schemas/RequestContext"
       requestBody:
         content:
           application/json:
@@ -5976,6 +6068,55 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "My articles"
+      tags:
+      - "web-cms-controller"
+  /web/user/articles/{id}:
+    delete:
+      operationId: "deleteArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Delete article"
+      tags:
+      - "web-cms-controller"
+    put:
+      operationId: "updateArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebArticleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Update article"
       tags:
       - "web-cms-controller"
   /web/user/change-password:

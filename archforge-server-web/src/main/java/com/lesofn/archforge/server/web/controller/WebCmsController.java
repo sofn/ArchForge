@@ -1,15 +1,18 @@
 package com.lesofn.archforge.server.web.controller;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
-import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
+import com.lesofn.archforge.infrastructure.annotation.Idempotent;
+import com.lesofn.archforge.infrastructure.annotation.IdempotentType;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.server.web.dto.WebArticleCreateRequest;
 import com.lesofn.archforge.server.web.dto.WebArticleDetailResponse;
 import com.lesofn.archforge.server.web.dto.WebArticleSummaryResponse;
+import com.lesofn.archforge.server.web.dto.WebArticleUpdateRequest;
 import com.lesofn.archforge.server.web.dto.WebCategoryResponse;
 import com.lesofn.archforge.server.web.dto.WebPageResponse;
 import com.lesofn.archforge.user.api.domain.SysFile;
@@ -31,6 +34,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -57,6 +62,11 @@ public class WebCmsController {
     @Value("${arch-forge.cms.web-auto-publish:false}")
     private boolean webAutoPublish;
 
+    /**
+     * The two public lists read from the replica when one is configured ({@code slave}); without one they fall back
+     * to the primary. The detail does not: an author who just saved must read back the new content and version.
+     */
+    @DS("slave")
     @GetMapping("/categories")
     public List<WebCategoryResponse> getCategories() {
         List<CmsCategory> categories = categoryService.listVisible();
@@ -67,6 +77,7 @@ public class WebCmsController {
                 .collect(Collectors.toList());
     }
 
+    @DS("slave")
     @GetMapping("/articles")
     public WebPageResponse<WebArticleSummaryResponse> getArticles(
             @RequestParam(required = false) @Nullable Long categoryId,
@@ -98,6 +109,8 @@ public class WebCmsController {
         return toDetailResponse(article, category);
     }
 
+    /** The client first asks GET /web/idempotent/token and sends it as X-Idempotent-Token: a retry cannot post twice. */
+    @Idempotent(type = IdempotentType.TOKEN)
     @RateLimit(key = "web-cms-article-create", time = 60, maxCount = 5, limitType = RateLimit.LimitType.USER)
     @PostMapping("/articles")
     public Long createArticle(@RequestBody @Valid WebArticleCreateRequest request) {
@@ -117,9 +130,39 @@ public class WebCmsController {
                 .setSummary(request.getSummary())
                 .setContent(request.getContent())
                 .setCoverImageFileId(request.getCoverImageFileId())
-                .setAuthorId(authorId)
-                .setStatus(webAutoPublish ? CmsArticleStatus.PUBLISHED : CmsArticleStatus.DRAFT);
+                .setAuthorId(authorId);
+        if (webAutoPublish) {
+            article.publish();
+        }
         return articleService.create(article).getId();
+    }
+
+    @RateLimit(key = "web-cms-article-update", time = 60, maxCount = 20, limitType = RateLimit.LimitType.USER)
+    @PutMapping("/user/articles/{id}")
+    public Boolean updateArticle(@PathVariable Long id, @RequestBody @Valid WebArticleUpdateRequest request) {
+        Long authorId = Objects.requireNonNull(LoginContext.getWebUserId());
+        CmsCategory category = categoryService.findById(request.getCategoryId())
+                .filter(CmsCategory::isVisible)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类不存在或不可用"));
+        if (request.getCoverImageFileId() != null) {
+            validateCoverImage(request.getCoverImageFileId(), authorId);
+        }
+        CmsArticle changes = new CmsArticle()
+                .setId(id)
+                .setCategoryId(category.getId())
+                .setTitle(request.getTitle())
+                .setSummary(request.getSummary())
+                .setContent(request.getContent())
+                .setCoverImageFileId(request.getCoverImageFileId());
+        changes.setUpdaterId(authorId);
+        articleService.reviseByAuthor(authorId, changes, request.getVersion());
+        return true;
+    }
+
+    @DeleteMapping("/user/articles/{id}")
+    public Boolean deleteArticle(@PathVariable Long id) {
+        articleService.deleteByAuthor(Objects.requireNonNull(LoginContext.getWebUserId()), id);
+        return true;
     }
 
     @GetMapping("/user/articles")
@@ -196,7 +239,8 @@ public class WebCmsController {
             CmsCategory cat = categories.get(article.getCategoryId());
             String categoryName = cat != null ? cat.getName() : "";
             return new WebArticleSummaryResponse(article.getId(), article.getTitle(), article.getSlug(), article
-                    .getSummary(), coverId, coverUrl, categoryName, article.getPublishTime());
+                    .getSummary(), coverId, coverUrl, categoryName, article.getPublishTime(), article.getStatus()
+                            .getCode(), article.getRejectReason());
         }).collect(Collectors.toList());
     }
 
@@ -205,7 +249,8 @@ public class WebCmsController {
         return new WebArticleDetailResponse(article.getId(), article.getTitle(), article.getSlug(), article
                 .getSummary(), article.getContent(), article.getCoverImageFileId(), coverUrl, category != null ? category
                         .getId() : null, category != null ? category.getName() : "", category != null ? category.getSlug()
-                                : "", article.getPublishTime(), article.getCreateTime());
+                                : "", article.getPublishTime(), article.getCreateTime(), article.getStatus().getCode(), article
+                                        .getRejectReason(), article.getVersion());
     }
 
     private String buildFileUrl(@Nullable Long fileId) {

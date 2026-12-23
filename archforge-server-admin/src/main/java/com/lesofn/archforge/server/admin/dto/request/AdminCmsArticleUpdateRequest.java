@@ -19,6 +19,10 @@ public class AdminCmsArticleUpdateRequest {
     @NotNull(message = "文章ID不能为空")
     private Long id;
 
+    /** The version the editor loaded; a different stored version means someone else saved first. */
+    @NotNull(message = "版本号不能为空")
+    private Long version;
+
     @NotNull(message = "分类ID不能为空")
     private Long categoryId;
 

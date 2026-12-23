@@ -45,11 +45,13 @@ function renderEnum(name, spec) {
   const lines = [];
   const entries = values.map((v) => `  ${v.name}: ${JSON.stringify(v.value)},`).join("\n");
   const labels = values.map((v) => `  ${v.value}: ${JSON.stringify(v.label ?? v.name)},`).join("\n");
+  // an enum sent as its constant's name (TaskStatus) is keyed by string
+  const keyType = values.some((v) => typeof v.value === "string") ? "string" : "number";
   lines.push(`export const ${name} = {\n${entries}\n} as const;`);
   lines.push(
     `export type ${name} = (typeof ${name})[keyof typeof ${name}];`
   );
-  lines.push(`export const ${name}Label: Record<number, string> = {\n${labels}\n};`);
+  lines.push(`export const ${name}Label: Record<${keyType}, string> = {\n${labels}\n};`);
   return lines.join("\n\n");
 }
 

@@ -11,7 +11,7 @@ description: Use when a requirement needs a new business table or a new CRUD-sty
 |---|---|
 | List / create / edit / delete / import / export on a table, with permissions and data scope | **No code.** Write `project-definition/meta/<table_code>.yaml` (contract: `spec/schemas/meta/table.schema.json`), plus the table's Flyway migration. The meta-table runtime and the admin's generic data page serve it. |
 | The above **plus** behaviour: state transitions, validation across fields, calls to other modules, non-CRUD endpoints | **Generate the skeleton, then write the behaviour** (steps 2–5). |
-| No table of its own (pure orchestration, an integration) | Hand-write a module in the same shape — copy `archforge-module-task` (ADR-0016). |
+| No table of its own (pure orchestration, an integration) | Hand-write a module in the same shape — copy `archforge-module-task` (ADR-0016, ADR-0019). |
 
 ## 2. Define
 
@@ -45,7 +45,18 @@ any step you missed — run `./gradlew verify -PexcludeTags=slow` and read them.
 
 ## 5. Write the behaviour
 
-- State and invariants: methods on the entity in `api/domain/` (see `Task.start()` / `complete()`).
+- State and invariants: methods on the entity in `api/domain/` (see `Task.start()` / `complete()`); the state
+  field has no setter.
+- Data scope in `archforge-module-task` governs reads and commands on existing rows; assigning a task to a user
+  outside the caller's scope is allowed. If assignment grants ownership in your module, validate the target owner
+  against `DataScopeContextHolder.get()` on create and reassign.
+- What `archforge-module-task` shows, and where — copy the pattern, not the names:
+  list filter `internal/dao/TaskQuery` + `QueryHelp`; data scope `@DataPermission` + `DataScopeSpecification` in
+  `TaskService` (reads and commands); operation log `@Log` and double-submit guard `@RepeatSubmit` in
+  `TaskController`; stale-editor check via `version` in `TaskService.updateTask`; user names through
+  `common.auth.UserDirectory`, never the user module's services.
+- Capabilities only some modules need (scheduled job, idempotency token, cache, read replica) are shown by the cms
+  example, not by task — do not copy them into a module that does not need them.
 - Orchestration and queries: `internal/service/<Entity>Service.java`.
 - A new endpoint: `internal/web/<Entity>Controller.java`, with its own `@SaCheckPermission` and a `sys_menu` row in
   a **new** migration under `db/migration/<table-code>/`.

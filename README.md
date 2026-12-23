@@ -108,7 +108,9 @@ set -a; source .env; set +a         # Linux/macOS
 ./gradlew :archforge-server-admin:bootRun
 ```
 
-Default admin login is `admin / admin123` (captcha is on in `dev`). C-end API:
+Default admin login is `admin / admin123` (captcha is on in `dev`). With `dev` demo data enabled,
+`demo.lead`, `demo.dev` and `demo.market` copy the admin password once at startup — changing `admin`'s
+password later does not change theirs; set `ARCH_FORGE_DEMO_DATA=false` on shared hosts. C-end API:
 
 ```bash
 ./gradlew :archforge-server-web:bootRun

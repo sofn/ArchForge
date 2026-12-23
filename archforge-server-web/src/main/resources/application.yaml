@@ -69,5 +69,10 @@ sa-token:
 arch-forge:
   mock-auth:
     enabled: false
+  cache:
+    composite:
+      # Both servers share the Redis keys and the eviction topic. The default (the application name) would give
+      # each server its own, and a publish on the admin server would never reach the web server's local cache.
+      key-prefix: archforge
   idempotent:
     base-path: /web/idempotent

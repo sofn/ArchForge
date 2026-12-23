@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 public enum CmsArticleStatus {
     DRAFT(0, "草稿"),
     PUBLISHED(1, "已发布"),
-    OFFLINE(2, "已下线");
+    OFFLINE(2, "已下线"),
+    REJECTED(3, "已退回");
 
     private final int code;
     private final String label;

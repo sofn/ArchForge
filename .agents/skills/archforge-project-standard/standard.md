@@ -312,9 +312,10 @@ Page<SysUser> page = sysUserService.findAll(spec, pageable);
 |---|---|
 | `EQUAL` | `= value` |
 | `NOT_EQUAL` | `<> value` |
-| `GREATER_THAN` | `>= value` (inclusive) |
-| `LESS_THAN` | `<= value` (inclusive) |
-| `LESS_THAN_NQ` | `< value` (strict) |
+| `GREATER_THAN_OR_EQUAL` | `>= value` |
+| `LESS_THAN_OR_EQUAL` | `<= value` |
+| `GREATER_THAN` | `> value` |
+| `LESS_THAN` | `< value` |
 | `INNER_LIKE` | `LIKE '%value%'` |
 | `LEFT_LIKE` | `LIKE '%value'` |
 | `RIGHT_LIKE` | `LIKE 'value%'` |
@@ -424,7 +425,9 @@ spring:
 ```
 
 - One `EntityManagerFactory` is bound to the routing datasource (`common.persistence.JpaConfig`); there is no `GroupDataSourceProxy` and no per-module EMF.
-- Use `@DS("group_name")` for explicit datasource routing when needed.
+- Use `@DS("slave")` on a controller method to read from the replica — only for reads that tolerate replication
+  lag (see `WebCmsController.getArticles`). `strict` is `false`, so it falls back to the primary when no `slave`
+  is configured.
 
 ### 4.5 Logging
 

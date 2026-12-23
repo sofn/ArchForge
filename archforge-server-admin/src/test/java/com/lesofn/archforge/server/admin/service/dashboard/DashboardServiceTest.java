@@ -1,13 +1,19 @@
 package com.lesofn.archforge.server.admin.service.dashboard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.lesofn.archforge.cms.api.enums.CmsArticleStatus;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
 import com.lesofn.archforge.cms.testing.ArticleTestBuilder;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
+import com.lesofn.archforge.task.api.service.TaskStats;
 import com.lesofn.archforge.user.api.service.SysUserService;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -28,6 +34,11 @@ class DashboardServiceTest {
     @Mock
     private MetaDefinitionRegistry metaDefinitionRegistry;
 
+    @Mock
+    private TaskStats taskStats;
+    @Mock
+    private ReviewPermissionChecker reviewPermissionChecker;
+
     @InjectMocks
     private DashboardService service;
 
@@ -36,34 +47,35 @@ class DashboardServiceTest {
         when(userService.countNotDeleted()).thenReturn(11L);
         when(articleService.countNotDeleted()).thenReturn(22L);
         when(metaDefinitionRegistry.count()).thenReturn(33L);
+        when(taskStats.countNotDeleted()).thenReturn(44L);
 
         DashboardMetricsResponse metrics = service.metrics();
 
         assertEquals(11L, metrics.userCount());
         assertEquals(22L, metrics.articleCount());
         assertEquals(33L, metrics.metaTableCount());
-        assertEquals(0L, metrics.taskCount());
+        assertEquals(44L, metrics.taskCount());
     }
 
     @Test
-    void trendsDefaultsToSevenDaysAndRepeatsCurrentTotals() {
-        when(userService.countNotDeleted()).thenReturn(5L);
-        when(articleService.countNotDeleted()).thenReturn(6L);
+    void trendsDefaultToSevenDaysAndReportTheTotalAtTheEndOfEachDay() {
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        LocalDateTime endOfToday = today.plusDays(1).atStartOfDay();
+        when(userService.countCreatedBefore(any())).thenAnswer(call -> endOfToday.equals(call.getArgument(0)) ? 5L : 3L);
+        when(articleService.countCreatedBefore(any())).thenAnswer(call -> endOfToday.equals(call.getArgument(0)) ? 6L
+                : 0L);
 
         List<DashboardTrendPoint> points = service.trends(0);
 
         assertEquals(7, points.size());
-        points.forEach(point -> {
-            assertEquals(5L, point.users());
-            assertEquals(6L, point.articles());
-        });
+        assertEquals(new DashboardTrendPoint(today.minusDays(1).toString(), 3L, 0L), points.get(5));
+        assertEquals(new DashboardTrendPoint(today.toString(), 5L, 6L), points.get(6));
     }
 
     @Test
-    void trendsHonorsPositiveWindow() {
-        List<DashboardTrendPoint> points = service.trends(3);
-
-        assertEquals(3, points.size());
+    void trendsHonorAPositiveWindowUpToAMonth() {
+        assertEquals(3, service.trends(3).size());
+        assertEquals(31, service.trends(100_000).size());
     }
 
     @Test
@@ -83,16 +95,22 @@ class DashboardServiceTest {
     }
 
     @Test
-    void todoListsAllCountersWithLinks() {
-        when(userService.countNotDeleted()).thenReturn(1L);
-        when(articleService.countNotDeleted()).thenReturn(2L);
-        when(metaDefinitionRegistry.count()).thenReturn(3L);
+    void todoIsWhatWaitsForThisUser() {
+        when(reviewPermissionChecker.canReviewArticles()).thenReturn(true);
+        when(articleService.countByStatus(CmsArticleStatus.DRAFT)).thenReturn(2L);
+        when(taskStats.countOpenOwnedBy(9L)).thenReturn(4L);
 
-        List<DashboardTodo> todos = service.todo();
+        List<DashboardTodo> todos = service.todo(9L);
 
-        assertEquals(3, todos.size());
-        assertEquals("/welcome", todos.get(0).href());
-        assertEquals("/cms/article/index", todos.get(1).href());
-        assertEquals("/metatable", todos.get(2).href());
+        assertEquals(List.of(new DashboardTodo("待审核文章", 2L, "/cms/article/index"),
+                new DashboardTodo("我未完成的任务", 4L, "/example/task/index")), todos);
+    }
+
+    @Test
+    void todoHidesTheReviewItemWithoutPublishPermission() {
+        when(reviewPermissionChecker.canReviewArticles()).thenReturn(false);
+        when(taskStats.countOpenOwnedBy(9L)).thenReturn(4L);
+
+        assertEquals(List.of(new DashboardTodo("我未完成的任务", 4L, "/example/task/index")), service.todo(9L));
     }
 }
