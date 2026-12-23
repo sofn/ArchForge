@@ -1,18 +1,14 @@
 package com.lesofn.archforge.task.internal.dao;
 
 import com.lesofn.archforge.task.api.domain.Task;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import com.lesofn.archforge.task.api.domain.TaskStatus;
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
 
 public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificationExecutor<Task> {
 
-    @Modifying
-    @Query("delete from Task task where task.uid=?1")
-    void deleteByUid(Long id);
+    long countByDeletedFalse();
 
-    Page<Task> findByUid(long uid, Pageable request);
+    long countByUidAndStatusInAndDeletedFalse(long uid, Collection<TaskStatus> statuses);
 }

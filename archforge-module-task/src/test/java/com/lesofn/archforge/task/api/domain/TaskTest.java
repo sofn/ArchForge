@@ -24,10 +24,12 @@ class TaskTest {
 
     @Test
     void aNewTaskIsOpenAndNotDeleted() {
-        Task task = Task.create("write tests", "module-task had none", 7L);
+        Task task = Task.create("write tests", "module-task had none", 7L, 101L);
 
         assertEquals(TaskStatus.CREATED, task.getStatus());
         assertEquals(7L, task.getUid());
+        assertEquals(101L, task.getDeptId());
+        assertEquals(0L, task.getVersion());
         assertFalse(task.getDeleted());
         assertFalse(task.isDone());
         assertEquals("待处理", task.getStatus().getLabel());
@@ -35,7 +37,7 @@ class TaskTest {
 
     @Test
     void aTaskCanBeStartedAndCompleted() {
-        Task task = Task.create("t", null, 1L);
+        Task task = Task.create("t", null, 1L, 101L);
 
         task.start();
         task.complete();
@@ -46,7 +48,7 @@ class TaskTest {
 
     @Test
     void skippingAStateIsRejected() {
-        Task task = Task.create("t", null, 1L);
+        Task task = Task.create("t", null, 1L, 101L);
 
         assertError(TaskErrorCode.TASK_STATUS_TRANSITION_INVALID, task::complete);
         assertEquals(TaskStatus.CREATED, task.getStatus());
@@ -54,11 +56,11 @@ class TaskTest {
 
     @Test
     void aDoneTaskCannotBeEditedReassignedDeletedOrReopened() {
-        Task task = Task.create("t", null, 1L);
+        Task task = Task.create("t", null, 1L, 101L);
         task.cancel();
 
         assertError(TaskErrorCode.TASK_ALREADY_DONE, () -> task.updateInfo("x", null));
-        assertError(TaskErrorCode.TASK_ALREADY_DONE, () -> task.reassign(2L));
+        assertError(TaskErrorCode.TASK_ALREADY_DONE, () -> task.reassign(2L, 102L));
         assertError(TaskErrorCode.TASK_ALREADY_DONE, task::softDelete);
         assertError(TaskErrorCode.TASK_STATUS_TRANSITION_INVALID, task::start);
         assertEquals("t", task.getTitle());
@@ -67,16 +69,17 @@ class TaskTest {
 
     @Test
     void anOpenTaskCanBeEditedReassignedAndDeleted() {
-        Task task = Task.create("t", null, 1L);
+        Task task = Task.create("t", null, 1L, 101L);
         task.start();
 
         task.updateInfo("renamed", "details");
-        task.reassign(2L);
+        task.reassign(2L, 102L);
         task.softDelete();
 
         assertEquals("renamed", task.getTitle());
         assertEquals("details", task.getDescription());
         assertEquals(2L, task.getUid());
+        assertEquals(102L, task.getDeptId());
         assertTrue(task.getDeleted());
     }
 

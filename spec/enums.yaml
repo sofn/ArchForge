@@ -73,6 +73,25 @@ enums:
         value: 2
         label: 已下线
 
+  TaskStatus:
+    source: archforge-module-task
+    class: com.lesofn.archforge.task.api.domain.TaskStatus
+    field: task.status
+    # Stored and sent as the constant's name.
+    values:
+      - name: CREATED
+        value: CREATED
+        label: 待处理
+      - name: IN_PROGRESS
+        value: IN_PROGRESS
+        label: 进行中
+      - name: COMPLETED
+        value: COMPLETED
+        label: 已完成
+      - name: CANCELLED
+        value: CANCELLED
+        label: 已取消
+
   NoticeTypeEnum:
     source: archforge-common-base
     class: com.lesofn.archforge.common.enums.common.NoticeTypeEnum

@@ -11,14 +11,16 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import lombok.Setter;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
-/** Authors: sofn Version: 1.0 Created at 2015-10-12 00:12. */
+/** A task and its lifecycle. State changes only through the methods below — there is no status setter. */
 @Setter
 @Getter
 @ToString
@@ -37,28 +39,37 @@ public class Task extends BaseEntity<Task> {
 
     private @Nullable String description;
 
+    /** The owner. */
+    @Setter(AccessLevel.NONE)
     @Column(name = "uid", nullable = false)
     private long uid;
 
+    /** The owner's department when the task was assigned; what department data scope filters on. */
+    @Setter(AccessLevel.NONE)
+    @Column(name = "dept_id")
+    private @Nullable Long deptId;
+
+    @Setter(AccessLevel.NONE)
     @Enumerated(EnumType.STRING)
     private TaskStatus status = TaskStatus.CREATED;
 
-    public Task(String title, @Nullable String description, long uid) {
-        this.title = title;
-        this.description = description;
-        this.uid = uid;
-    }
+    @Setter(AccessLevel.NONE)
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
-    public static Task create(String title, @Nullable String description, long uid) {
-        Task task = new Task(title, description, uid);
+    public static Task create(String title, @Nullable String description, long uid, @Nullable Long deptId) {
+        Task task = new Task();
+        task.title = title;
+        task.description = description;
+        task.uid = uid;
+        task.deptId = deptId;
         task.setDeleted(false);
         return task;
     }
 
     public void updateInfo(String title, @Nullable String description) {
-        if (this.status == TaskStatus.COMPLETED || this.status == TaskStatus.CANCELLED) {
-            throw new TaskException(TaskErrorCode.TASK_ALREADY_DONE);
-        }
+        requireOpen();
         this.title = title;
         this.description = description;
     }
@@ -75,21 +86,24 @@ public class Task extends BaseEntity<Task> {
         transition(TaskStatus.CANCELLED);
     }
 
-    public void reassign(long newUid) {
-        if (this.status == TaskStatus.COMPLETED || this.status == TaskStatus.CANCELLED) {
-            throw new TaskException(TaskErrorCode.TASK_ALREADY_DONE);
-        }
+    public void reassign(long newUid, @Nullable Long newDeptId) {
+        requireOpen();
         this.uid = newUid;
+        this.deptId = newDeptId;
     }
 
     public void softDelete() {
-        if (this.status == TaskStatus.COMPLETED || this.status == TaskStatus.CANCELLED) {
-            throw new TaskException(TaskErrorCode.TASK_ALREADY_DONE);
-        }
+        requireOpen();
         setDeleted(true);
     }
 
     public boolean isDone() { return this.status == TaskStatus.COMPLETED || this.status == TaskStatus.CANCELLED; }
+
+    private void requireOpen() {
+        if (isDone()) {
+            throw new TaskException(TaskErrorCode.TASK_ALREADY_DONE);
+        }
+    }
 
     private void transition(TaskStatus target) {
         if (!this.status.canTransitionTo(target)) {
