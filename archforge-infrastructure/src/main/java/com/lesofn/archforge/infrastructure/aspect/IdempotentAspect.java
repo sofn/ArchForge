@@ -11,6 +11,8 @@ import com.lesofn.archforge.infrastructure.frame.context.ScopedValueContext;
 import com.lesofn.archforge.infrastructure.security.SecurityErrorCode;
 import com.lesofn.archforge.infrastructure.security.SecurityException;
 import com.lesofn.archforge.infrastructure.security.idempotent.IdempotentProperties;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -174,7 +176,13 @@ public class IdempotentAspect {
         if (args == null || args.length == 0) {
             return "noargs";
         }
-        String joined = Arrays.deepToString(args);
+        // the request context and the servlet objects are new on every request: hashing them would make every
+        // request unique and no call would ever count as a repeat
+        Object[] business = Arrays.stream(args)
+                .filter(arg -> !(arg instanceof RequestContext || arg instanceof ServletRequest ||
+                        arg instanceof ServletResponse))
+                .toArray();
+        String joined = Arrays.deepToString(business);
         return Hashing.sha256().hashString(joined, StandardCharsets.UTF_8).toString();
     }
 }
