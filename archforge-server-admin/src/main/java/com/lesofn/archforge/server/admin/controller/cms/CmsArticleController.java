@@ -15,6 +15,7 @@ import com.lesofn.archforge.server.admin.convertor.AdminCmsConvertor;
 import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleCreateRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleListRequest;
+import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticlePublishRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleRejectRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleScheduleRequest;
 import com.lesofn.archforge.server.admin.dto.request.AdminCmsArticleUpdateRequest;
@@ -107,8 +108,8 @@ public class CmsArticleController {
     @Log(module = "CMS文章管理", summary = "发布文章")
     @SaCheckPermission(value = "cms:article:publish", type = StpAdminUtil.TYPE)
     @PostMapping("/{id}/publish")
-    public Boolean publish(@PathVariable Long id) {
-        articleService.publish(id);
+    public Boolean publish(@PathVariable Long id, @RequestBody @Valid AdminCmsArticlePublishRequest request) {
+        articleService.publish(id, request.getVersion());
         return true;
     }
 

@@ -47,6 +47,9 @@ any step you missed — run `./gradlew verify -PexcludeTags=slow` and read them.
 
 - State and invariants: methods on the entity in `api/domain/` (see `Task.start()` / `complete()`); the state
   field has no setter.
+- Data scope in `archforge-module-task` governs reads and commands on existing rows; assigning a task to a user
+  outside the caller's scope is allowed. If assignment grants ownership in your module, validate the target owner
+  against `DataScopeContextHolder.get()` on create and reassign.
 - What `archforge-module-task` shows, and where — copy the pattern, not the names:
   list filter `internal/dao/TaskQuery` + `QueryHelp`; data scope `@DataPermission` + `DataScopeSpecification` in
   `TaskService` (reads and commands); operation log `@Log` and double-submit guard `@RepeatSubmit` in

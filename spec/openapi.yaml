@@ -65,6 +65,14 @@ components:
         title:
           type: "string"
       type: "object"
+    AdminCmsArticlePublishRequest:
+      properties:
+        version:
+          format: "int64"
+          type: "integer"
+      required:
+      - "version"
+      type: "object"
     AdminCmsArticleRejectRequest:
       properties:
         reason:
@@ -3305,6 +3313,12 @@ paths:
         schema:
           format: "int64"
           type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCmsArticlePublishRequest"
+        required: true
       responses:
         "200":
           content:
@@ -5750,33 +5764,12 @@ paths:
       summary: "Create article"
       tags:
       - "web-cms-controller"
-  /web/articles/{id}:
-    delete:
-      operationId: "deleteArticle"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "int64"
-          type: "integer"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                type: "boolean"
-          description: "OK"
-        "4XX":
-          $ref: "#/components/responses/Error"
-      summary: "Delete article"
-      tags:
-      - "web-cms-controller"
+  /web/articles/{slug}:
     get:
       operationId: "getArticle"
       parameters:
       - in: "path"
-        name: "id"
+        name: "slug"
         required: true
         schema:
           type: "string"
@@ -5790,33 +5783,6 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Get article"
-      tags:
-      - "web-cms-controller"
-    put:
-      operationId: "updateArticle"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "int64"
-          type: "integer"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebArticleUpdateRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                type: "boolean"
-          description: "OK"
-        "4XX":
-          $ref: "#/components/responses/Error"
-      summary: "Update article"
       tags:
       - "web-cms-controller"
   /web/categories:
@@ -6102,6 +6068,55 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "My articles"
+      tags:
+      - "web-cms-controller"
+  /web/user/articles/{id}:
+    delete:
+      operationId: "deleteArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Delete article"
+      tags:
+      - "web-cms-controller"
+    put:
+      operationId: "updateArticle"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebArticleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Update article"
       tags:
       - "web-cms-controller"
   /web/user/change-password:

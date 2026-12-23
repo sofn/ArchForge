@@ -15,7 +15,8 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 - **`PUT /admin/task/update` and `PUT /admin/cms/article/update` require `version`** (the value the editor loaded).
   A stale version answers `TASK_VERSION_CONFLICT` / `ARTICLE_VERSION_CONFLICT` instead of overwriting
-  ([ADR-0019](adr/0019-example-modules-task-reference-cms-tour.md)).
+  ([ADR-0019](adr/0019-example-modules-task-reference-cms-tour.md)). `POST /admin/cms/article/{id}/publish` also
+  requires `version`, so publishing a draft the author changed after review is rejected instead of leaking it.
 - **Task reads and commands run inside the caller's data scope.** A role with "only self" or a department scope no
   longer sees, starts or edits tasks outside it; an unknown `uid` is refused (`TASK_OWNER_NOT_FOUND`).
 - **`POST /web/articles` requires an idempotency token**: `GET /web/idempotent/token`, then send it as
@@ -26,6 +27,8 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   `cms-publish-due` is seeded running. A deployment that sets `ARCH_FORGE_SCHEDULER_ALLOWED_JOB_BEANS` itself must
   add `cmsScheduledPublishJob` to it, or pause that job — otherwise it fails once a minute.
 - **`DataScopeSpecification` moved** to `com.lesofn.archforge.infrastructure.security.datascope` and is generic.
+- **Existing tasks created with no owner (`uid = 0`) stay invisible to scoped roles** after the upgrade: task rows do
+  not record their creator, so the migration cannot repair them. Use "修改" as an all-data admin to assign a real owner.
 - **Both servers set `arch-forge.cache.composite.key-prefix: archforge`** and depend on the cache starter: the
   C-end reads a published article through the two-level cache and a write on either server evicts it on every
   node. Redis keys are `archforge:<cache>::<key>`; two deployments sharing one Redis must override the prefix.

@@ -2,8 +2,9 @@
 ALTER TABLE cms_article ADD COLUMN IF NOT EXISTS reject_reason VARCHAR(500);
 ALTER TABLE cms_article ADD COLUMN IF NOT EXISTS scheduled_publish_time TIMESTAMP;
 
--- The job that publishes due drafts, every minute. sys_scheduled_job belongs to the user module; skip when it is
--- not installed. The job runs only where its bean is allow-listed (arch-forge.scheduler.allowed-job-beans).
+-- The job that publishes due drafts, every five minutes (limits sys_job_log growth until log retention exists).
+-- sys_scheduled_job belongs to the user module; skip when it is not installed. The job runs only where its bean
+-- is allow-listed (arch-forge.scheduler.allowed-job-beans).
 DO $$
 BEGIN
     IF EXISTS (
@@ -15,7 +16,7 @@ BEGIN
              status, deleted, create_time, update_time)
         VALUES
             ('cms-publish-due', 'DEFAULT', 'CMS: publish drafts whose scheduled time has come',
-             'cmsScheduledPublishJob', 'publishDue', NULL, '0 * * * * *', 1, 0, 0, 0, NOW(), NOW())
+             'cmsScheduledPublishJob', 'publishDue', NULL, '0 */5 * * * *', 1, 0, 0, 0, NOW(), NOW())
         ON CONFLICT (job_name, job_group) DO NOTHING;
     END IF;
 END $$;

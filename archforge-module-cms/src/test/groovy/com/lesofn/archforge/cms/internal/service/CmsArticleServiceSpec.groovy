@@ -60,7 +60,7 @@ class CmsArticleServiceSpec extends Specification {
         articleRepository.save(_) >> { CmsArticle saved -> saved }
 
         when:
-        def published = service.publish(1L)
+        def published = service.publish(1L, article.version)
 
         then:
         published.status == CmsArticleStatus.PUBLISHED
@@ -72,10 +72,25 @@ class CmsArticleServiceSpec extends Specification {
         offline.status == CmsArticleStatus.OFFLINE
 
         when:
-        def republished = service.publish(1L)
+        def republished = service.publish(1L, offline.version)
 
         then:
         republished.status == CmsArticleStatus.PUBLISHED
+    }
+
+    def "publishing a stale version is a conflict and leaves the article unchanged"() {
+        given:
+        def article = anArticle().withId(1L).withCategoryId(2L).withSlug("s").build()
+        articleRepository.findByIdAndDeletedFalse(1L) >> Optional.of(article)
+
+        when:
+        service.publish(1L, article.version + 1L)
+
+        then:
+        def e = thrown(CmsException)
+        e.errorInfo.code == CmsErrorCode.ARTICLE_VERSION_CONFLICT.code
+        article.status == CmsArticleStatus.DRAFT
+        0 * articleRepository.save(_)
     }
 
     def "update preserves existing status and sanitizes content"() {
@@ -206,6 +221,24 @@ class CmsArticleServiceSpec extends Specification {
         then:
         def e = thrown(CmsException)
         e.errorInfo.code == CmsErrorCode.ARTICLE_NOT_FOUND.code
+    }
+
+    def "an author revision cancels a scheduled publish so the changed text is not published unreviewed"() {
+        given:
+        def mine = anArticle().withId(5L).withAuthorId(7L).withCategoryId(2L).withSlug("kept")
+                .scheduledAt(LocalDateTime.now().plusDays(1)).build()
+        articleRepository.findByIdAndDeletedFalse(5L) >> Optional.of(mine)
+        categoryRepository.findByIdAndDeletedFalse(2L) >> Optional.of(new CmsCategory())
+        articleRepository.findBySlugAndDeletedFalse("kept") >> Optional.of(mine)
+        articleRepository.saveAndFlush(_) >> { CmsArticle saved -> saved }
+
+        when:
+        def revised = service.reviseByAuthor(7L, new CmsArticle(id: 5L, categoryId: 2L,
+                title: "changed", slug: "hijack", content: "c"), 0L)
+
+        then:
+        revised.scheduledPublishTime == null
+        revised.status == CmsArticleStatus.DRAFT
     }
 
     def "an author cannot change or delete an article once it is published"() {

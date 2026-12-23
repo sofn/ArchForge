@@ -117,6 +117,8 @@ public class FlywayConfig {
                         .load()
                         .migrate();
                 log.info("Flyway: 演示数据完成");
+                log.warn("Flyway: demo accounts active (demo.lead, demo.dev, demo.market) with the initial admin " +
+                        "password; set arch-forge.flyway.demo-data=false on shared hosts");
             }
         }
 

@@ -50,7 +50,7 @@ public interface CmsArticleService {
 
     void delete(Long id);
 
-    CmsArticle publish(Long id);
+    CmsArticle publish(Long id, long expectedVersion);
 
     CmsArticle offline(Long id);
 

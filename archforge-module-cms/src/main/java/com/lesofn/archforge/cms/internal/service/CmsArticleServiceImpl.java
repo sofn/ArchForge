@@ -153,16 +153,18 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle reviseByAuthor(Long authorId, CmsArticle article, long expectedVersion) {
         CmsArticle existing = editableBy(authorId, article.getId());
+        if (existing.getScheduledPublishTime() != null) {
+            // what the reviewer scheduled is not what the author is saving now: it must be reviewed again
+            existing.schedule(null);
+        }
         article.setSlug(existing.getSlug());
         return applyUpdate(existing, article, expectedVersion);
     }
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public void deleteByAuthor(Long authorId, Long id) {
         CmsArticle article = editableBy(authorId, id);
         article.setDeleted(true);
@@ -218,10 +220,12 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
-    public CmsArticle publish(Long id) {
+    public CmsArticle publish(Long id, long expectedVersion) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
+        if (article.getVersion() != expectedVersion) {
+            throw new CmsException(CmsErrorCode.ARTICLE_VERSION_CONFLICT);
+        }
         return articleRepository.save(article.publish());
     }
 
@@ -236,7 +240,6 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle reject(Long id, String reason) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -245,7 +248,6 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle schedule(Long id, @Nullable LocalDateTime publishAt) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -254,7 +256,6 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public int publishDue(LocalDateTime now) {
         List<CmsArticle> due = articleRepository.findByStatusAndScheduledPublishTimeLessThanEqualAndDeletedFalse(
                 CmsArticleStatus.DRAFT, now);

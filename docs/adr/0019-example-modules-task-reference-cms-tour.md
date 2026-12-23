@@ -34,7 +34,9 @@ the helpers lived in the user module and in `server-admin`.
 ## Consequences
 
 - Copying task now copies the data scope, the version check and the log. A module that must not have them removes
-  them on purpose.
+  them on purpose. Data scope governs which existing rows a caller may read or change (including create/reassign of
+  an owner outside scope is deliberately allowed in task; a module where assignment implies ownership must validate
+  the target owner itself).
 - A new platform annotation needs an example (or a written reason) in the same change.
 - `SysUserService` is no longer the way for a business module to read users; `UserDirectory` is.
 - Demo rows exist only where `arch-forge.flyway.demo-data=true` (the `dev` profile); `db/demo` is outside

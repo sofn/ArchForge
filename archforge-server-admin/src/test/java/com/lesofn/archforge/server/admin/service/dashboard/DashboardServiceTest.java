@@ -36,6 +36,8 @@ class DashboardServiceTest {
 
     @Mock
     private TaskStats taskStats;
+    @Mock
+    private ReviewPermissionChecker reviewPermissionChecker;
 
     @InjectMocks
     private DashboardService service;
@@ -94,6 +96,7 @@ class DashboardServiceTest {
 
     @Test
     void todoIsWhatWaitsForThisUser() {
+        when(reviewPermissionChecker.canReviewArticles()).thenReturn(true);
         when(articleService.countByStatus(CmsArticleStatus.DRAFT)).thenReturn(2L);
         when(taskStats.countOpenOwnedBy(9L)).thenReturn(4L);
 
@@ -101,5 +104,13 @@ class DashboardServiceTest {
 
         assertEquals(List.of(new DashboardTodo("待审核文章", 2L, "/cms/article/index"),
                 new DashboardTodo("我未完成的任务", 4L, "/example/task/index")), todos);
+    }
+
+    @Test
+    void todoHidesTheReviewItemWithoutPublishPermission() {
+        when(reviewPermissionChecker.canReviewArticles()).thenReturn(false);
+        when(taskStats.countOpenOwnedBy(9L)).thenReturn(4L);
+
+        assertEquals(List.of(new DashboardTodo("我未完成的任务", 4L, "/example/task/index")), service.todo(9L));
     }
 }

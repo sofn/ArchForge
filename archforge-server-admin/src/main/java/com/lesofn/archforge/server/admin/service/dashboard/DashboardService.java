@@ -24,6 +24,7 @@ public class DashboardService {
     private final CmsArticleService articleService;
     private final MetaDefinitionRegistry metaDefinitionRegistry;
     private final TaskStats taskStats;
+    private final ReviewPermissionChecker reviewPermissionChecker;
 
     public DashboardMetricsResponse metrics() {
         return new DashboardMetricsResponse(userService.countNotDeleted(), articleService
@@ -57,8 +58,11 @@ public class DashboardService {
 
     /** What is waiting for this user: drafts to review, and their own unfinished tasks. */
     public List<DashboardTodo> todo(long currentUid) {
-        return List.of(
-                new DashboardTodo("待审核文章", articleService.countByStatus(CmsArticleStatus.DRAFT), "/cms/article/index"),
-                new DashboardTodo("我未完成的任务", taskStats.countOpenOwnedBy(currentUid), "/example/task/index"));
+        List<DashboardTodo> todos = new ArrayList<>();
+        if (reviewPermissionChecker.canReviewArticles()) {
+            todos.add(new DashboardTodo("待审核文章", articleService.countByStatus(CmsArticleStatus.DRAFT), "/cms/article/index"));
+        }
+        todos.add(new DashboardTodo("我未完成的任务", taskStats.countOpenOwnedBy(currentUid), "/example/task/index"));
+        return todos;
     }
 }

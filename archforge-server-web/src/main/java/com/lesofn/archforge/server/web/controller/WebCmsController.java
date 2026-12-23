@@ -93,8 +93,8 @@ public class WebCmsController {
         return new WebPageResponse<>(list, page.getTotalElements(), page.getSize(), currentPage);
     }
 
-    @GetMapping("/articles/{id}")
-    public WebArticleDetailResponse getArticle(@PathVariable("id") String slug) {
+    @GetMapping("/articles/{slug}")
+    public WebArticleDetailResponse getArticle(@PathVariable String slug) {
         Optional<CmsArticle> articleOpt = articleService.findPublishedBySlug(slug);
         if (articleOpt.isEmpty()) {
             Long currentUserId = LoginContext.getWebUserId();
@@ -138,7 +138,7 @@ public class WebCmsController {
     }
 
     @RateLimit(key = "web-cms-article-update", time = 60, maxCount = 20, limitType = RateLimit.LimitType.USER)
-    @PutMapping("/articles/{id}")
+    @PutMapping("/user/articles/{id}")
     public Boolean updateArticle(@PathVariable Long id, @RequestBody @Valid WebArticleUpdateRequest request) {
         Long authorId = Objects.requireNonNull(LoginContext.getWebUserId());
         CmsCategory category = categoryService.findById(request.getCategoryId())
@@ -159,7 +159,7 @@ public class WebCmsController {
         return true;
     }
 
-    @DeleteMapping("/articles/{id}")
+    @DeleteMapping("/user/articles/{id}")
     public Boolean deleteArticle(@PathVariable Long id) {
         articleService.deleteByAuthor(Objects.requireNonNull(LoginContext.getWebUserId()), id);
         return true;
