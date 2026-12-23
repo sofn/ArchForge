@@ -12,6 +12,7 @@ import com.lesofn.archforge.user.api.service.SysUserService;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -372,6 +373,11 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     public long countNotDeleted() {
         return userRepository.countByDeletedFalse();
+    }
+
+    @Override
+    public long countCreatedBefore(LocalDateTime instant) {
+        return userRepository.countByDeletedFalseAndCreateTimeLessThan(instant);
     }
 
     @Override

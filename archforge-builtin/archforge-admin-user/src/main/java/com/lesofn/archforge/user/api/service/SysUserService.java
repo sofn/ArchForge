@@ -2,6 +2,7 @@ package com.lesofn.archforge.user.api.service;
 
 import com.lesofn.archforge.user.api.domain.SysUser;
 import com.lesofn.archforge.user.api.domain.query.SysUserQuery;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -63,6 +64,9 @@ public interface SysUserService {
 
     /** Users that are not soft-deleted (admin dashboard). */
     long countNotDeleted();
+
+    /** Users that are not soft-deleted and were created before {@code instant} (admin dashboard trend). */
+    long countCreatedBefore(LocalDateTime instant);
 
     /** Users that are not soft-deleted and have the given status (C-end dashboard). */
     long countNotDeletedWithStatus(Integer status);

@@ -2,6 +2,7 @@ package com.lesofn.archforge.server.admin.controller.dashboard;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.server.admin.service.dashboard.DashboardActivity;
 import com.lesofn.archforge.server.admin.service.dashboard.DashboardMetricsResponse;
@@ -51,6 +52,6 @@ public class DashboardController {
     @SaCheckPermission(value = "dashboard:view", type = StpAdminUtil.TYPE)
     @GetMapping("/todo")
     public List<DashboardTodo> todo() {
-        return dashboardService.todo();
+        return dashboardService.todo(LoginContext.getAdminUserId());
     }
 }
