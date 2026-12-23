@@ -73,6 +73,8 @@ arch-forge:
     expose-details: true
   flyway:
     enabled: true
+    # demo accounts, articles and tasks for a first look (db/demo); local development only
+    demo-data: ${ARCH_FORGE_DEMO_DATA:true}
   designer:
     # 设计期端点（meta-table schema/codegen）在本地开发开启；prod/staging 不配置即关闭
     enabled: true

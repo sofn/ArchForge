@@ -47,4 +47,11 @@ public class FlywayProperties {
      * repository).
      */
     private List<String> ignoreMigrationPatterns = List.of();
+
+    /**
+     * Also run <code>classpath:db/demo</code> (history table <code>flyway_schema_history_demo</code>) after every
+     * module: demo accounts, articles and tasks for a first look. Local development only — never set it in staging or
+     * production.
+     */
+    private boolean demoData = false;
 }
