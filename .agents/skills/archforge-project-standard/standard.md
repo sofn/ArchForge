@@ -312,9 +312,10 @@ Page<SysUser> page = sysUserService.findAll(spec, pageable);
 |---|---|
 | `EQUAL` | `= value` |
 | `NOT_EQUAL` | `<> value` |
-| `GREATER_THAN` | `>= value` (inclusive) |
-| `LESS_THAN` | `<= value` (inclusive) |
-| `LESS_THAN_NQ` | `< value` (strict) |
+| `GREATER_THAN_OR_EQUAL` | `>= value` |
+| `LESS_THAN_OR_EQUAL` | `<= value` |
+| `GREATER_THAN` | `> value` |
+| `LESS_THAN` | `< value` |
 | `INNER_LIKE` | `LIKE '%value%'` |
 | `LEFT_LIKE` | `LIKE '%value'` |
 | `RIGHT_LIKE` | `LIKE 'value%'` |

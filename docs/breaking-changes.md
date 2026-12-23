@@ -11,6 +11,22 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   joined. **`@DataPermission` fails closed** (no resolvable user = no rows). Generated controllers check
   `<tableCode>:*` permissions — `docs/specs/security.md` (Dynamic SQL, Data scope).
 
+## Example modules (task, cms)
+
+- **`PUT /admin/task/update` and `PUT /admin/cms/article/update` require `version`** (the value the editor loaded).
+  A stale version answers `TASK_VERSION_CONFLICT` / `ARTICLE_VERSION_CONFLICT` instead of overwriting
+  ([ADR-0019](adr/0019-example-modules-task-reference-cms-tour.md)).
+- **Task reads and commands run inside the caller's data scope.** A role with "only self" or a department scope no
+  longer sees, starts or edits tasks outside it; an unknown `uid` is refused (`TASK_OWNER_NOT_FOUND`).
+- **`POST /web/articles` requires an idempotency token**: `GET /web/idempotent/token`, then send it as
+  `X-Idempotent-Token`. A proxy in front of `server-web` must forward that header (the ArchForgeWeb BFF does).
+- **`CmsArticle` and `Task` have no status setter.** Use `publish()` / `offline()` / `reject()` / `schedule()` and
+  `start()` / `complete()` / `cancel()`. `CmsArticleService.update` takes the expected version.
+- **`arch-forge.scheduler.allowed-job-beans` now defaults to `cmsScheduledPublishJob`** (was empty), and the job
+  `cms-publish-due` is seeded running. A deployment that sets `ARCH_FORGE_SCHEDULER_ALLOWED_JOB_BEANS` itself must
+  add `cmsScheduledPublishJob` to it, or pause that job — otherwise it fails once a minute.
+- **`DataScopeSpecification` moved** to `com.lesofn.archforge.infrastructure.security.datascope` and is generic.
+
 ## Code generation and tooling
 
 - **Generated modules use the ADR-0016 layout**: package `com.lesofn.archforge.<table>.api.*` / `.internal.*` (was
