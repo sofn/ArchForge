@@ -3,6 +3,7 @@ package com.lesofn.archforge.cms.internal.service;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.errors.CmsErrorCode;
 import com.lesofn.archforge.cms.api.errors.CmsException;
+import com.lesofn.archforge.cms.api.service.CmsArticleService;
 import com.lesofn.archforge.cms.api.service.CmsCategoryService;
 import com.lesofn.archforge.cms.internal.dao.CmsArticleRepository;
 import com.lesofn.archforge.cms.internal.dao.CmsCategoryRepository;
@@ -17,6 +18,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -87,6 +89,8 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
 
     @Override
     @Transactional
+    // an article is readable only while its category is visible
+    @CacheEvict(cacheNames = CmsArticleService.PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsCategory update(CmsCategory category) {
         CmsCategory existing = categoryRepository.findByIdAndDeletedFalse(category.getId())
                 .orElseThrow(() -> new CmsException(CmsErrorCode.CATEGORY_NOT_FOUND));
@@ -111,6 +115,8 @@ public class CmsCategoryServiceImpl implements CmsCategoryService {
 
     @Override
     @Transactional
+    // an article is readable only while its category is visible
+    @CacheEvict(cacheNames = CmsArticleService.PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public void delete(Long id) {
         CmsCategory category = categoryRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.CATEGORY_NOT_FOUND));

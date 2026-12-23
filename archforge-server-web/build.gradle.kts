@@ -97,6 +97,8 @@ dependencies {
     api(project(":archforge-common:archforge-common-jpa"))
     api(project(":archforge-infrastructure"))
     api(project(":archforge-module-cms"))
+    // L1 (Caffeine) + L2 (Redis) cache with cross-instance eviction; the cms example reads through it
+    implementation(project(":archforge-starters:archforge-cache-starter"))
     api(project(":archforge-builtin:archforge-admin-user"))
 
     api("org.springframework.boot:spring-boot-starter-web") {

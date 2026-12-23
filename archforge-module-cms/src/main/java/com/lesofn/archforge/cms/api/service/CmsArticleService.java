@@ -12,6 +12,12 @@ import java.util.Map;
 
 public interface CmsArticleService {
 
+    /**
+     * Published articles by slug, as the C-end reads them. Every write that can change what a slug shows evicts
+     * the whole cache on all nodes; a miss is not cached, so creating an article needs no eviction.
+     */
+    String PUBLISHED_ARTICLE_CACHE = "cms:article:published";
+
     Page<CmsArticle> pagePublished(Pageable pageable, @Nullable Long categoryId, @Nullable String keyword);
 
     Page<CmsArticle> pageAll(Pageable pageable, @Nullable Long categoryId, @Nullable String keyword,

@@ -39,6 +39,8 @@ the helpers lived in the user module and in `server-admin`.
 - `SysUserService` is no longer the way for a business module to read users; `UserDirectory` is.
 - Demo rows exist only where `arch-forge.flyway.demo-data=true` (the `dev` profile); `db/demo` is outside
   `db/migration` so module discovery can never run it in staging or production.
+- Both servers must share `arch-forge.cache.composite.key-prefix`, or an admin write never evicts the web
+  server's local cache.
 
 ## Alternatives considered
 

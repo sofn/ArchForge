@@ -19,6 +19,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -103,6 +105,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
     }
 
     @Override
+    @Cacheable(cacheNames = PUBLISHED_ARTICLE_CACHE, key = "#slug", unless = "#result == null")
     public Optional<CmsArticle> findPublishedBySlug(String slug) {
         return articleRepository.findBySlugAndStatusAndDeletedFalse(slug, CmsArticleStatus.PUBLISHED)
                 .filter(article -> categoryRepository.findByIdAndDeletedFalse(article.getCategoryId())
@@ -140,6 +143,8 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    // shortcut: evicts every entry, switch to per-slug eviction when the article count makes that matter
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle update(CmsArticle article, long expectedVersion) {
         CmsArticle existing = articleRepository.findByIdAndDeletedFalse(article.getId())
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -148,6 +153,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle reviseByAuthor(Long authorId, CmsArticle article, long expectedVersion) {
         CmsArticle existing = editableBy(authorId, article.getId());
         article.setSlug(existing.getSlug());
@@ -156,6 +162,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public void deleteByAuthor(Long authorId, Long id) {
         CmsArticle article = editableBy(authorId, id);
         article.setDeleted(true);
@@ -201,6 +208,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public void delete(Long id) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -210,6 +218,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle publish(Long id) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -218,6 +227,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle offline(Long id) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -226,6 +236,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle reject(Long id, String reason) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -234,6 +245,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public CmsArticle schedule(Long id, @Nullable LocalDateTime publishAt) {
         CmsArticle article = articleRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new CmsException(CmsErrorCode.ARTICLE_NOT_FOUND));
@@ -242,6 +254,7 @@ public class CmsArticleServiceImpl implements CmsArticleService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = PUBLISHED_ARTICLE_CACHE, allEntries = true)
     public int publishDue(LocalDateTime now) {
         List<CmsArticle> due = articleRepository.findByStatusAndScheduledPublishTimeLessThanEqualAndDeletedFalse(
                 CmsArticleStatus.DRAFT, now);

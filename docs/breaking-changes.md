@@ -26,6 +26,9 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   `cms-publish-due` is seeded running. A deployment that sets `ARCH_FORGE_SCHEDULER_ALLOWED_JOB_BEANS` itself must
   add `cmsScheduledPublishJob` to it, or pause that job — otherwise it fails once a minute.
 - **`DataScopeSpecification` moved** to `com.lesofn.archforge.infrastructure.security.datascope` and is generic.
+- **Both servers set `arch-forge.cache.composite.key-prefix: archforge`** and depend on the cache starter: the
+  C-end reads a published article through the two-level cache and a write on either server evicts it on every
+  node. Redis keys are `archforge:<cache>::<key>`; two deployments sharing one Redis must override the prefix.
 
 ## Code generation and tooling
 
