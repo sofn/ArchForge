@@ -7,8 +7,8 @@ import com.lesofn.archforge.goldenitem.api.dto.GoldenItemResponse;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemUpdateRequest;
 import com.lesofn.archforge.goldenitem.internal.service.GoldenItemService;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
-import com.lesofn.archforge.infrastructure.frame.context.RequestContext;
 import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
 import com.lesofn.archforge.meta.table.api.dto.ImportResponse;
 import com.lesofn.archforge.meta.table.api.enums.MetaDataFormat;
@@ -103,9 +103,9 @@ public class GoldenItemController {
     @SaCheckPermission(value = "golden_item:import", type = StpAdminUtil.TYPE)
     @DataPermission
     @PostMapping("/import")
-    public ImportResponse importData(RequestContext rc, @RequestParam(defaultValue = "CSV") String format,
-            @RequestPart("file") MultipartFile file) throws IOException {
-        return metaTableCrudService.importData(TABLE_CODE, MetaDataFormat.of(format), file.getInputStream(), rc
-                .getCurrentUid());
+    public ImportResponse importData(@RequestParam(defaultValue = "CSV") String format, @RequestPart("file") MultipartFile file)
+            throws IOException {
+        return metaTableCrudService.importData(TABLE_CODE, MetaDataFormat.of(format), file.getInputStream(), LoginContext
+                .getAdminUserId());
     }
 }

@@ -19,7 +19,7 @@
     "src/main/java/com/lesofn/archforge/goldenitem/internal/dao/package-info.java" : "68ff22580f130268ad78729afeea0bc2048cd9eaccb38727feae74117d387979",
     "src/main/java/com/lesofn/archforge/goldenitem/internal/service/GoldenItemService.java" : "a2dbd1d5cca18a0b11894f172b45f9b29d294500db93d686b1310828cb65214c",
     "src/main/java/com/lesofn/archforge/goldenitem/internal/service/package-info.java" : "eaa8a0ebd42a773785d250d56b4051ea329cdaad4f7a2195b49a54909537ef22",
-    "src/main/java/com/lesofn/archforge/goldenitem/internal/web/GoldenItemController.java" : "482e4d21ed45797329c853108776113a9b88768ffa0b816f47b69e832b68b618",
+    "src/main/java/com/lesofn/archforge/goldenitem/internal/web/GoldenItemController.java" : "f1a144f88751932c239063fefe1a8515614e1f6fd1854ffafbd20c4f3e59f805",
     "src/main/java/com/lesofn/archforge/goldenitem/internal/web/package-info.java" : "5643ba25af9080606dc2de98ba65556fb14d24fcf871c9f2d55c61bd20b4bf82",
     "src/main/java/com/lesofn/archforge/goldenitem/package-info.java" : "e1053f456943d7112c9ec7f27119e75ecada26a186509c50cb60f2ee4a752e4b",
     "src/main/resources/db/migration/golden-item/V1__golden_item_table.sql" : "68841c320cbcdaf27fbef45450824aa73b62d0d6170e4a7efbc3b4a67e99b179",
