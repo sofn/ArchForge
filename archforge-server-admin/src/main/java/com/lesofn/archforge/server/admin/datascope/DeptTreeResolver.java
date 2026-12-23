@@ -1,5 +1,7 @@
 package com.lesofn.archforge.server.admin.datascope;
 
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
+import com.lesofn.archforge.infrastructure.security.datascope.DeptTreeProvider;
 import com.lesofn.archforge.user.api.domain.SysDept;
 import com.lesofn.archforge.user.api.service.SysDeptService;
 import java.util.ArrayDeque;
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-public class DeptTreeResolver {
+public class DeptTreeResolver implements DeptTreeProvider {
 
     private final SysDeptService deptService;
 
@@ -30,6 +32,7 @@ public class DeptTreeResolver {
      * @param rootDeptId 根部门 id，null 时返回空集
      * @return 根部门 + 全部子孙部门 id
      */
+    @Override
     public Set<Long> resolveTree(@Nullable Long rootDeptId) {
         if (rootDeptId == null) {
             return Set.of();

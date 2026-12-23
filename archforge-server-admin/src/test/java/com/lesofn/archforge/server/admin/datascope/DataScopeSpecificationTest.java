@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
 import com.lesofn.archforge.common.auth.DataScopeEnum;
 import com.lesofn.archforge.user.api.domain.SysDept;
 import com.lesofn.archforge.user.api.domain.SysUser;
@@ -19,6 +20,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +75,7 @@ class DataScopeSpecificationTest {
 
     @BeforeEach
     void setUp() {
-        dataScopeSpecification = new DataScopeSpecification(new DeptTreeResolver(deptService));
+        dataScopeSpecification = new DataScopeSpecification(Optional.of(new DeptTreeResolver(deptService)));
         when(root.get("deptId")).thenReturn(deptPath);
         when(root.get("id")).thenReturn(userPath);
     }
