@@ -22,7 +22,7 @@ echo "=== Building backend image: archforge:fulljre ==="
 docker build -f docker/fulljre/Dockerfile -t archforge:fulljre .
 
 echo "=== Building frontend image: archforge-frontend:latest ==="
-docker build -f "${REPO_ROOT}/docker/Dockerfile.frontend" -t archforge-frontend:latest "${FRONTEND_DIR}"
+docker build -f "${FRONTEND_DIR}/Dockerfile" -t archforge-frontend:latest "${FRONTEND_DIR}"
 
 cd "${REPO_ROOT}/docker"
 
