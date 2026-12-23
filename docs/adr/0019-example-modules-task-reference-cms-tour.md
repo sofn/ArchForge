@@ -40,7 +40,8 @@ the helpers lived in the user module and in `server-admin`.
 - Demo rows exist only where `arch-forge.flyway.demo-data=true` (the `dev` profile); `db/demo` is outside
   `db/migration` so module discovery can never run it in staging or production.
 - Both servers must share `arch-forge.cache.composite.key-prefix`, or an admin write never evicts the web
-  server's local cache.
+  server's local cache. Replica reads are for the public lists only: a read an author must see at once (their own
+  articles, a detail with its version) stays on the primary.
 
 ## Alternatives considered
 

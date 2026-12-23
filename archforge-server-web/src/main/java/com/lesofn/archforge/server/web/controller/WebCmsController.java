@@ -1,5 +1,6 @@
 package com.lesofn.archforge.server.web.controller;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.lesofn.archforge.cms.api.domain.CmsArticle;
 import com.lesofn.archforge.cms.api.domain.CmsCategory;
 import com.lesofn.archforge.cms.api.service.CmsArticleService;
@@ -61,6 +62,11 @@ public class WebCmsController {
     @Value("${arch-forge.cms.web-auto-publish:false}")
     private boolean webAutoPublish;
 
+    /**
+     * The two public lists read from the replica when one is configured ({@code slave}); without one they fall back
+     * to the primary. The detail does not: an author who just saved must read back the new content and version.
+     */
+    @DS("slave")
     @GetMapping("/categories")
     public List<WebCategoryResponse> getCategories() {
         List<CmsCategory> categories = categoryService.listVisible();
@@ -71,6 +77,7 @@ public class WebCmsController {
                 .collect(Collectors.toList());
     }
 
+    @DS("slave")
     @GetMapping("/articles")
     public WebPageResponse<WebArticleSummaryResponse> getArticles(
             @RequestParam(required = false) @Nullable Long categoryId,

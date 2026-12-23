@@ -53,7 +53,8 @@ spring:
   datasource:
     dynamic:
       primary: master
-      strict: true
+      # false: @DS("slave") falls back to the primary when no slave is configured (so does a misspelt name)
+      strict: false
   mvc:
     problemdetails:
       enabled: true

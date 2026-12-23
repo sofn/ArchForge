@@ -425,7 +425,9 @@ spring:
 ```
 
 - One `EntityManagerFactory` is bound to the routing datasource (`common.persistence.JpaConfig`); there is no `GroupDataSourceProxy` and no per-module EMF.
-- Use `@DS("group_name")` for explicit datasource routing when needed.
+- Use `@DS("slave")` on a controller method to read from the replica — only for reads that tolerate replication
+  lag (see `WebCmsController.getArticles`). `strict` is `false`, so it falls back to the primary when no `slave`
+  is configured.
 
 ### 4.5 Logging
 
