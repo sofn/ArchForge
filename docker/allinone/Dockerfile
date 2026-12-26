@@ -34,6 +34,8 @@ COPY context/web/ /srv/web/
 
 COPY s6-rc.d/ /etc/s6-overlay/s6-rc.d/
 COPY nginx.conf /etc/nginx/conf.d/allinone.conf
+# a configuration nginx refuses must fail the build, not crash-loop in the running container
+RUN nginx -t
 
 EXPOSE 80 8088
 
