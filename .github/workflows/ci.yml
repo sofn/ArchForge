@@ -1,11 +1,11 @@
 name: CI
 
-# Trunk-based like the other three repositories (see CONTRIBUTING.md): pull requests to main, and main itself.
+# Validate main and the ordered roadmap pull requests stacked on feature branches.
 on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "feature/roadmap-*" ]
 
 permissions:
   contents: read
