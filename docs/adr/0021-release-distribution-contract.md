@@ -13,6 +13,8 @@ Publish the existing 11 Java-module release set and its BOM to Maven Central, wi
 
 Use a single Gradle version for artifacts, CLI and image labels. Build and start the five product images on native amd64 and arm64 runners before publication. Prepare releases without credentials; an explicit owner publication uses the protected release environment and fails when its credentials are missing.
 
+Build input-selected client revisions inside their existing Dockerfile build stages and export only the compiled client assets. Do not run their package scripts directly on the workflow runner or pass runner credentials, cache tokens or its Docker socket into the build. Checkouts do not persist Git credentials. This isolates client build code from the default-branch Actions cache and publishing credentials while retaining native image builds and startup verification.
+
 ## Consequences
 
 Central namespace verification and signing credentials are owner prerequisites. Source-only designer/meta/db tools remain source-only. A successful local publication validates the dependency closure, not anonymous public availability. No release, tag, registry push or production deployment is performed by preparing this PR.
