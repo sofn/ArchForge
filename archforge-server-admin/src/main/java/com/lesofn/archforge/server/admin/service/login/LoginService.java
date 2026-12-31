@@ -92,16 +92,17 @@ public class LoginService {
             return tokenService.withUserLock(loginUser.getUserId(), () -> {
                 // Re-read credentials under the shared lock: a reset may have completed after the first lookup.
                 SystemLoginUser currentUser = adminLoginUserFactory.load(loginCommand.getUsername());
+                loginAttemptService.checkNotLocked(currentUser.getUsername());
                 if (!passwordEncoder.matches(decryptedPassword, currentUser.getPassword())) {
                     loginAttemptService.recordFailure(loginCommand.getUsername());
                     throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
                 }
-                loginAttemptService.clearAttempts(loginCommand.getUsername());
                 if (totpService.requiresChallenge(currentUser.getUserId())) {
                     return new LoginResult(null, currentUser, null, totpService.createChallenge(currentUser.getUserId()));
                 }
                 String token = tokenService.createTokenAndPutUserInCache(currentUser);
                 String refreshToken = tokenService.createRefreshToken(currentUser);
+                loginAttemptService.clearAttempts(currentUser.getUsername());
                 recordLoginLog(currentUser, 1, "登录成功");
                 return new LoginResult(token, currentUser, refreshToken);
             });
@@ -128,6 +129,7 @@ public class LoginService {
             SystemLoginUser user = adminLoginUserFactory.loadByUserId(userId);
             String token = tokenService.createTokenAndPutUserInCache(user);
             String refresh = tokenService.createRefreshToken(user);
+            loginAttemptService.clearAttempts(user.getUsername());
             recordLoginLog(user, 1, "登录成功");
             return new LoginResult(token, user, refresh);
         });

@@ -142,6 +142,7 @@ class LoginServiceTest {
         assertEquals("challenge", result.getChallengeId());
         assertNull(result.getToken());
         assertNull(result.getRefreshToken());
+        verify(loginAttemptService, org.mockito.Mockito.never()).clearAttempts(any());
         verify(tokenService, org.mockito.Mockito.never()).createTokenAndPutUserInCache(any());
         verify(tokenService, org.mockito.Mockito.never()).createRefreshToken(any());
     }

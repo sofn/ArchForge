@@ -85,6 +85,8 @@ public interface AdminUserService {
      */
     Boolean resetPassword(UserPasswordRequest request);
 
+    Boolean resetTotp(Long userId);
+
     Boolean changeOwnPassword(UserChangePasswordRequest request);
 
     /**

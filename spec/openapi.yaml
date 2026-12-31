@@ -6021,6 +6021,28 @@ paths:
       summary: "更新用户"
       tags:
       - "用户管理"
+  /admin/user/{userId}/reset-totp:
+    post:
+      operationId: "resetUserTotp"
+      parameters:
+      - in: "path"
+        name: "userId"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "管理员重置用户双重验证"
+      tags:
+      - "用户管理"
   /web/articles:
     get:
       operationId: "getArticles"

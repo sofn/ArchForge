@@ -195,7 +195,10 @@ public class WebAuthController {
         user.setUsername(username);
         user.setNickname(nickname);
         user.setEmail(request.getEmail());
-        user.prepareForCreate(passwordEncoderPort.encode(request.getPassword()));
+        String encodedPassword = passwordEncoderPort.encode(request.getPassword());
+        user.prepareForCreate(encodedPassword);
+        // Self-registration establishes the password chosen by its owner, unlike an administrator-created account.
+        user.changePassword(encodedPassword);
         return user;
     }
 

@@ -6,7 +6,9 @@ version="${1:-}"
 prefix="${2:-$HOME/.local}"
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 java_version="$("$java_bin" -version 2>&1 | sed -nE 's/.*version "([0-9]+).*/\1/p' | head -1)"
-[[ "$java_version" = 25 ]] || { echo "ArchForge CLI requires JDK 25" >&2; exit 1; }
+if [[ ! "$java_version" =~ ^[0-9]+$ ]] || (( java_version < 25 )); then
+  echo "ArchForge CLI requires JDK 25+" >&2; exit 1
+fi
 base_url="${ARCHFORGE_DOWNLOAD_BASE_URL:-https://github.com/sofn/ArchForge/releases/download/v$version}"
 asset="archforge-cli-$version.jar"
 download_tmp="$(mktemp -d)"
@@ -31,7 +33,9 @@ set -euo pipefail
 prefix="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 java_version="$("$java_bin" -version 2>&1 | sed -nE 's/.*version "([0-9]+).*/\1/p' | head -1)"
-[[ "$java_version" = 25 ]] || { echo "ArchForge CLI requires JDK 25" >&2; exit 1; }
+if [[ ! "$java_version" =~ ^[0-9]+$ ]] || (( java_version < 25 )); then
+  echo "ArchForge CLI requires JDK 25+" >&2; exit 1
+fi
 LAUNCHER
 cat >> "$launcher_tmp" <<LAUNCHER
 exec "\$java_bin" --enable-preview -jar "\$prefix/lib/archforge/$asset" "\$@"

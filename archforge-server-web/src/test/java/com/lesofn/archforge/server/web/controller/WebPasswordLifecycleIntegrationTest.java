@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +29,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-                "arch-forge.login.password-expiry-days=1", "arch-forge.security.trusted-proxies=127.0.0.1,::1"
+                "arch-forge.login.password-expiry-days=1", "arch-forge.security.trusted-proxies=127.0.0.1,::1",
+                "arch-forge.mock-auth.enabled=false",
+                "spring.threads.virtual.enabled=false", "server.tomcat.threads.max=1", "server.tomcat.threads.min-spare=1"
         })
 class WebPasswordLifecycleIntegrationTest extends AbstractWebIntegrationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -63,6 +66,7 @@ class WebPasswordLifecycleIntegrationTest extends AbstractWebIntegrationTest {
         String access = login.path("accessToken").asString();
         assertEquals(10609, send(HttpMethod.GET, "/web/categories", access, Map.of()).path("code").asInt());
         assertEquals(0, send(HttpMethod.GET, "/web/categories", null, Map.of()).path("code").asInt());
+        assertAnonymousPrivateRequestsAreRefused();
         JsonNode profile = send(HttpMethod.GET, "/web/user/profile", access, Map.of());
         assertEquals(0, profile.path("code").asInt(), profile.toString());
         assertTrue(profile.path("data").path("passwordChangeRequired").asBoolean());
@@ -84,11 +88,36 @@ class WebPasswordLifecycleIntegrationTest extends AbstractWebIntegrationTest {
                 Map.of("oldPassword", "Old-Passw0rd", "newPassword", "New-Passw0rd", "confirmPassword", "New-Passw0rd"));
         assertEquals(0, changed.path("code").asInt(), changed.toString());
         assertEquals(401, send(HttpMethod.GET, "/web/user/profile", access, Map.of()).path("code").asInt());
+        assertAnonymousPrivateRequestsAreRefused();
         JsonNode personal = send(HttpMethod.POST, "/web/login", null,
                 Map.of("username", user.getUsername(), "password", "New-Passw0rd")).path("data");
         assertFalse(personal.path("passwordChangeRequired").asBoolean());
         assertEquals(0, send(HttpMethod.PUT, "/web/user/profile", personal.path("accessToken").asString(),
                 Map.of("nickname", "personal nickname", "avatar", "")).path("code").asInt());
+    }
+
+    @Test
+    void disabledSessionCannotLeakIdentityToTheNextAnonymousRequestOnTheOnlyWorker() {
+        String password = "Fixture-" + UUID.randomUUID() + "Aa1";
+        SysUser user = new SysUser().setUsername("disabled." + UUID.randomUUID()).setNickname("unchanged");
+        user.prepareForCreate(encoder.encode(password));
+        user.changePassword(java.util.Objects.requireNonNull(user.getPassword()));
+        users.create(user);
+        String access = send(HttpMethod.POST, "/web/login", null,
+                Map.of("username", user.getUsername(), "password", password)).path("data").path("accessToken").asString();
+        user.disable();
+        users.update(user);
+        assertFalse(send(HttpMethod.GET, "/web/user/profile", access, Map.of()).path("code").asInt() == 0);
+        assertAnonymousPrivateRequestsAreRefused();
+        assertEquals(0, send(HttpMethod.GET, "/web/categories", null, Map.of()).path("code").asInt());
+        assertEquals("unchanged", users.findById(user.getUserId()).orElseThrow().getNickname());
+    }
+
+    private void assertAnonymousPrivateRequestsAreRefused() {
+        assertEquals(401, send(HttpMethod.GET, "/web/user/profile", null, Map.of()).path("code").asInt());
+        assertEquals(401, send(HttpMethod.GET, "/web/user/articles", null, Map.of()).path("code").asInt());
+        assertEquals(401, send(HttpMethod.PUT, "/web/user/profile", null,
+                Map.of("nickname", "changed-by-nobody", "avatar", "")).path("code").asInt());
     }
 
     private JsonNode send(HttpMethod method, String path, @Nullable String token, Map<String, ?> body) {

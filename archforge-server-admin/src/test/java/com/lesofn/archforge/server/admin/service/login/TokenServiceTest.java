@@ -134,9 +134,11 @@ class TokenServiceTest {
         org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
                 () -> tokenService.rotateRefreshToken("refresh"));
         when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("old-state");
+        when(values.get(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("old-state");
         org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
                 () -> tokenService.rotateRefreshToken("refresh"));
         when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
+        when(values.get(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
         SystemLoginUser restricted = new SystemLoginUser(1L, false, "admin", null, RoleInfo.EMPTY_ROLE, 1L);
         restricted.setPasswordChangeRequired(true);
         when(adminLoginUserFactory.loadByUserId(1L)).thenReturn(restricted);
@@ -148,6 +150,26 @@ class TokenServiceTest {
                 error.getErrorInfo().getCode());
         verify(sets, org.mockito.Mockito.never()).add(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers
                 .anyString());
+        verify(values, org.mockito.Mockito.never()).getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh");
+        verify(values, org.mockito.Mockito.never()).getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX +
+                "refresh");
+    }
+
+    @Test
+    void eligibleRefreshStillRotatesOnlyOnceAfterThePrechecks() {
+        SystemLoginUser user = new SystemLoginUser(1L, false, "admin", null, RoleInfo.EMPTY_ROLE, 1L);
+        when(values.get(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1").thenReturn(null);
+        when(values.get(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1").thenReturn(
+                null);
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
+        when(adminLoginUserFactory.loadByUserId(1L)).thenReturn(user);
+        TokenService.TokenPair tokens = tokenService.rotateRefreshToken("refresh");
+        assertNotNull(tokens.accessToken());
+        assertNotNull(tokens.refreshToken());
+        org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
+                () -> tokenService.rotateRefreshToken("refresh"));
+        verify(values).getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh");
     }
 
     @Test

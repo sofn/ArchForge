@@ -8,11 +8,14 @@ Maven Central is the public consumption target. Before publishing, the owner mus
 
 A release preparation run builds the local Maven repository and checks its coordinate closure, boots a generated `archforge new` project with a generated module in a clean Gradle directory, packages the standalone CLI with SHA256 checksums, and builds and smokes all five images on native amd64 and arm64 runners. Public publication is a separate, explicit owner action after all preparation checks succeed.
 
-The installer and CLI need JDK 25. The standalone jar supports `new` and `module new` outside a clone. `meta`, code generation and database commands still need an ArchForge source checkout; do not advertise them as independent platform binaries.
+The installer and CLI require JDK 25 or later. The standalone jar supports `new` and `module new` outside a clone. `meta`, code generation and database commands still need an ArchForge source checkout; do not advertise them as independent platform binaries.
 
 Before the owner publishes:
 
-1. Merge the complete approved changes and review `CHANGELOG.md` and upgrade instructions.
+1. Complete one coordinated merge batch: ArchForgeAdmin#6 then#7, ArchForgeWeb#24 then#25, and ArchForge#30. Confirm
+   every repository's default-branch checks against the completed backend contract before deploying/adopting the new
+   backend. This keeps forced-change sessions paired with their password-change UI. Include Demo#1/#2 gateway/seed
+   changes before updating the public demo. Review `CHANGELOG.md` and upgrade instructions.
 2. Run every Gradle gate and the real product/scaffold startup smokes.
 3. Confirm Central namespace, token, PGP signing identity and protected release environment.
 4. Check both architecture-specific image startups and the exact client commit labels.
@@ -22,7 +25,8 @@ Before the owner publishes:
 No dry-run, local file repository or cross-compilation is evidence of public availability or native ARM startup.
 
 Run the **Release preparation** workflow manually with the reviewed Admin/Web
-refs and `publish=false`. The workflow resolves each client ref once, checks the
+refs already merged into their main branches and `publish=false`. The workflow resolves each client ref once,
+requires that exact commit to be an ancestor of fetched main, checks the
 complete Maven set, standalone installer and clean scaffold, then builds and
 starts the five products on native amd64 and arm64 runners. It uploads prepared
 assets and startup reports without registry or Central credentials. PR CI also

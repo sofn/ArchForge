@@ -9,13 +9,17 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
 import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import com.lesofn.archforge.infrastructure.auth.service.LoginAttemptService;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.server.admin.dto.TotpRecoveryCodesResponse;
@@ -54,6 +58,7 @@ class TotpServiceTest {
     private final UserSessionRevoker revoker = mock(UserSessionRevoker.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final Clock clock = mock(Clock.class);
+    private final LoginAttemptService loginAttempts = mock(LoginAttemptService.class);
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.ofEpochSecond(59));
     private final Map<String, String> cache = new HashMap<>();
     private final SysUser user = new SysUser().setUserId(7L).setUsername("fixture").setStatus(1).setPassword("encoded");
@@ -65,7 +70,7 @@ class TotpServiceTest {
         ArchForgeProperties properties = new ArchForgeProperties();
         properties.getTotp().setEnabled(true);
         service = new TotpService(users, store, redis, coordinator, revoker, encoder, properties, mock(
-                Environment.class), clock);
+                Environment.class), clock, loginAttempts);
         when(clock.instant()).thenAnswer(call -> now.get());
         when(users.findById(7L)).thenReturn(Optional.of(user));
         when(store.find(7L)).thenReturn(Optional.of(new TotpSecretStore.State("encrypted", "v1", -1)));
@@ -124,6 +129,29 @@ class TotpServiceTest {
         now.set(java.util.Objects.requireNonNull(now.get()).plusSeconds(300));
         assertThrows(AdminAuthException.class, () -> service.verifyChallenge(expired, "287082", null, uid -> "issued"));
         assertFalse(cache.containsKey(TotpService.CHALLENGE_PREFIX + expired));
+    }
+
+    @Test
+    void failuresAcrossFreshChallengesCountAgainstTheSameAccount() {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String challenge = service.createChallenge(7L);
+            assertThrows(AdminAuthException.class,
+                    () -> service.verifyChallenge(challenge, "000000", null, uid -> "issued"));
+        }
+        verify(loginAttempts, times(3)).recordFailure("fixture");
+        verify(loginAttempts, never()).clearAttempts(anyString());
+    }
+
+    @Test
+    void lockedAccountCannotVerifyAnOutstandingChallengeOrCreateAnother() {
+        String challenge = service.createChallenge(7L);
+        doThrow(new AdminAuthException(AdminAuthErrorCode.E_LOGIN_ACCOUNT_LOCKED, 1))
+                .when(loginAttempts).checkNotLocked("fixture");
+        AdminAuthException refused = assertThrows(AdminAuthException.class,
+                () -> service.verifyChallenge(challenge, "287082", null, uid -> "issued"));
+        assertEquals(AdminAuthErrorCode.E_LOGIN_ACCOUNT_LOCKED.getCode(), refused.getErrorInfo().getCode());
+        assertThrows(AdminAuthException.class, () -> service.createChallenge(7L));
+        verify(store, never()).claimStep(anyLong(), anyString(), anyLong());
     }
 
     @Test

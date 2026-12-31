@@ -40,6 +40,15 @@ class PasswordLifecycleIntegrationTest extends AbstractAccountSecurityIntegratio
         assertEquals(0, identity.path("code").asInt(), identity.toString());
         assertTrue(identity.path("data").path("passwordChangeRequired").asBoolean());
         assertEquals(10135, get("/admin/auth/getRouters", access).path("code").asInt());
+        String securityStamp = java.util.Objects.requireNonNull(redis.opsForValue().get(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX +
+                        refresh));
+        assertEquals(10135, post("/admin/auth/refresh-token", null, Map.of("refreshToken", refresh)).path("code").asInt());
+        assertEquals(String.valueOf(user.getUserId()), redis.opsForValue().get(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refresh));
+        assertEquals(securityStamp, redis.opsForValue().get(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX +
+                        refresh));
         assertEquals(10135, post("/admin/auth/refresh-token", null, Map.of("refreshToken", refresh)).path("code").asInt());
         SysUser beforeUnchanged = users.findById(user.getUserId()).orElseThrow();
         JsonNode unchanged = post("/admin/user/change-password", access,
@@ -55,12 +64,21 @@ class PasswordLifecycleIntegrationTest extends AbstractAccountSecurityIntegratio
                 Map.of("oldPassword", OLD_PASSWORD, "newPassword", NEW_PASSWORD, "confirmPassword", NEW_PASSWORD));
         assertEquals(0, changed.path("code").asInt(), changed.toString());
         assertNull(StpAdminUtil.STP_LOGIC.getLoginIdByToken(access));
+        assertNull(redis.opsForValue().get(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refresh));
+        assertNull(redis.opsForValue().get(
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX +
+                        refresh));
         assertFalse(users.findById(user.getUserId()).orElseThrow().isPasswordChangeRequired());
         JsonNode personalLogin = login(user, NEW_PASSWORD);
         assertEquals(0, personalLogin.path("code").asInt(), personalLogin.toString());
         assertFalse(personalLogin.path("data").path("passwordChangeRequired").asBoolean());
         String personalAccess = personalLogin.path("data").path("accessToken").asString();
         assertEquals(0, post("/admin/user", personalAccess, Map.of("currentPage", 1, "pageSize", 5)).path("code").asInt());
+        String personalRefresh = personalLogin.path("data").path("refreshToken").asString();
+        assertEquals(0, post("/admin/auth/refresh-token", null, Map.of("refreshToken", personalRefresh)).path("code").asInt());
+        assertEquals(10110, post("/admin/auth/refresh-token", null, Map.of("refreshToken", personalRefresh)).path("code")
+                .asInt());
     }
 
     @Test

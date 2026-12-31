@@ -23,6 +23,19 @@ public class WebAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        boolean authorized = false;
+        try {
+            authorized = authorize(request, response);
+            return authorized;
+        } finally {
+            // Spring does not call afterCompletion when this interceptor refuses or throws from preHandle.
+            if (!authorized) {
+                LoginContext.clearWebUser();
+            }
+        }
+    }
+
+    private boolean authorize(HttpServletRequest request, HttpServletResponse response) throws Exception {
         if (LoginContext.hasWebUserOverride()) {
             enforceLifecycle(request);
             return true;

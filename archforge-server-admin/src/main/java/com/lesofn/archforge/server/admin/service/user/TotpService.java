@@ -4,6 +4,7 @@ import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
 import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
 import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import com.lesofn.archforge.infrastructure.auth.service.LoginAttemptService;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.server.admin.dto.TotpSetupResponse;
@@ -57,6 +58,7 @@ public class TotpService {
     private final ArchForgeProperties properties;
     private final Environment environment;
     private final Clock clock;
+    private final LoginAttemptService loginAttemptService;
 
     public TotpStatusResponse status(Long userId) {
         boolean available = properties.getTotp().isEnabled();
@@ -80,6 +82,7 @@ public class TotpService {
         requireEnabled();
         return coordinator.withUserLock(userId, () -> {
             SysUser user = currentUser(userId);
+            loginAttemptService.checkNotLocked(user.getUsername());
             TotpSecretStore.State state = state(userId);
             String id = id();
             Challenge challenge = new Challenge(userId, fingerprint(user), state.securityVersion(), 0, clock.instant()
@@ -95,6 +98,7 @@ public class TotpService {
         return coordinator.withUserLock(initial.userId(), () -> {
             Challenge challenge = challenge(id);
             SysUser user = currentUser(challenge.userId());
+            loginAttemptService.checkNotLocked(user.getUsername());
             TotpSecretStore.State state = state(challenge.userId());
             if (!fingerprint(user).equals(challenge.fingerprint()) || !state.securityVersion().equals(challenge.version())) {
                 redis.delete(CHALLENGE_PREFIX + id);
@@ -103,6 +107,7 @@ public class TotpService {
             try {
                 verifyFactor(challenge.userId(), state, code, recoveryCode);
             } catch (AdminAuthException invalid) {
+                loginAttemptService.recordFailure(user.getUsername());
                 int attempts = challenge.attempts() + 1;
                 if (attempts >= 5) {
                     redis.delete(CHALLENGE_PREFIX + id);
@@ -172,6 +177,15 @@ public class TotpService {
         coordinator.withUserLock(userId, () -> {
             reauthenticate(currentUser(userId), password);
             verifyFactor(userId, state(userId), code, recoveryCode);
+            store.disable(userId);
+            revoker.revokeAll(userId);
+            return true;
+        });
+    }
+
+    /** Administrator recovery uses the user-management permission and target scope before entering this method. */
+    public void resetForAdmin(Long userId) {
+        coordinator.withUserLock(userId, () -> {
             store.disable(userId);
             revoker.revokeAll(userId);
             return true;

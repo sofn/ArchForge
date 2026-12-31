@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       admin_ref:
-        description: Reviewed ArchForgeAdmin commit or ref
+        description: ArchForgeAdmin commit or ref already merged into main
         required: true
         default: main
       web_ref:
-        description: Reviewed ArchForgeWeb commit or ref
+        description: ArchForgeWeb commit or ref already merged into main
         required: true
         default: main
       publish:
@@ -37,12 +37,18 @@ jobs:
           ref: ${{ inputs.admin_ref }}
           path: ArchForgeAdmin
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/checkout@v7
         with:
           repository: sofn/ArchForgeWeb
           ref: ${{ inputs.web_ref }}
           path: ArchForgeWeb
           persist-credentials: false
+          fetch-depth: 0
+      - name: Require client commits already merged into main
+        run: |
+          git -C ArchForgeAdmin merge-base --is-ancestor HEAD origin/main
+          git -C ArchForgeWeb merge-base --is-ancestor HEAD origin/main
       - id: sources
         run: |
           VERSION="$(sed -n 's/^archforgeVersion=//p' ArchForge/gradle.properties)"

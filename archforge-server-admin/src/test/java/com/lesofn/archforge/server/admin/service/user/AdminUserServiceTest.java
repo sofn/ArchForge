@@ -67,7 +67,6 @@ class AdminUserServiceTest {
     @SuppressWarnings("UnusedVariable") // injected into AdminUserServiceImpl by Mockito @InjectMocks
     private RedisUtil redisUtil;
     @Mock
-    @SuppressWarnings("UnusedVariable") // injected into AdminUserServiceImpl by Mockito @InjectMocks
     private DataScopeSpecification dataScopeSpecification;
     @Mock
     private UserSessionRevoker userSessionRevoker;
@@ -75,6 +74,8 @@ class AdminUserServiceTest {
     private LoginService loginService;
     @Mock
     private SessionTokenCoordinator coordinator;
+    @Mock
+    private TotpService totpService;
 
     @InjectMocks
     private AdminUserServiceImpl service;
@@ -85,6 +86,35 @@ class AdminUserServiceTest {
             Supplier<?> action = invocation.getArgument(1);
             return action.get();
         });
+    }
+
+    @Test
+    void administratorRecoveryDelegatesOnlyForAVisibleOrdinaryUser() {
+        SysUser target = new SysUser().setUserId(7L).setIsAdmin(false);
+        when(dataScopeSpecification.<SysUser> apply(any(), any())).thenAnswer(call -> call.getArgument(0));
+        when(sysUserService.findAll(any(), any())).thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(target)));
+        assertTrue(service.resetTotp(7L));
+        verify(totpService).resetForAdmin(7L);
+    }
+
+    @Test
+    void administratorRecoveryRefusesAnInvisibleTarget() {
+        when(dataScopeSpecification.<SysUser> apply(any(), any())).thenAnswer(call -> call.getArgument(0));
+        when(sysUserService.findAll(any(), any())).thenReturn(org.springframework.data.domain.Page.empty());
+        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.resetTotp(7L));
+        verify(totpService, never()).resetForAdmin(any());
+    }
+
+    @Test
+    void aDelegatedRoleCannotResetAPlatformAdministrator() {
+        SysUser target = new SysUser().setUserId(7L).setIsAdmin(true);
+        when(dataScopeSpecification.<SysUser> apply(any(), any())).thenAnswer(call -> call.getArgument(0));
+        when(sysUserService.findAll(any(), any())).thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(target)));
+        try (MockedStatic<LoginContext> context = mockStatic(LoginContext.class)) {
+            context.when(LoginContext::isAdmin).thenReturn(false);
+            assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.resetTotp(7L));
+        }
+        verify(totpService, never()).resetForAdmin(any());
     }
 
     // ===================== createUser =====================

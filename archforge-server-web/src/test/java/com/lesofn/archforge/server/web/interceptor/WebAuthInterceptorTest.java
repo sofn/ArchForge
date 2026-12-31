@@ -16,6 +16,8 @@ import com.lesofn.archforge.infrastructure.auth.stp.StpWebUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -132,6 +134,38 @@ class WebAuthInterceptorTest {
                     new MockHttpServletResponse(), new Object()));
             assertTrue(interceptor.preHandle(new MockHttpServletRequest("POST", "/web/logout"),
                     new MockHttpServletResponse(), new Object()));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "restricted", "disabled", "missing"
+    })
+    void refusedIdentityCannotAuthorizeTheFollowingAnonymousRequestOnTheSameThread(String condition) throws Exception {
+        com.lesofn.archforge.user.api.domain.SysUser user = new com.lesofn.archforge.user.api.domain.SysUser()
+                .setUserId(42L).setStatus(condition.equals("disabled") ? 0 : 1)
+                .setPasswordChangeRequired(condition.equals("restricted"));
+        when(users.findById(42L)).thenReturn(condition.equals("missing") ? java.util.Optional.empty()
+                : java.util.Optional.of(user));
+        try (MockedStatic<StpWebUtil> stp = mockStatic(StpWebUtil.class)) {
+            stp.when(StpWebUtil::isLogin).thenReturn(true);
+            stp.when(StpWebUtil::getLoginIdAsLong).thenReturn(42L);
+            stp.when(StpWebUtil::getSession).thenReturn(mock(SaSession.class));
+            assertThrows(com.lesofn.archforge.server.web.errors.WebAuthException.class,
+                    () -> interceptor.preHandle(new MockHttpServletRequest("GET", "/web/user/articles"),
+                            new MockHttpServletResponse(), new Object()));
+            assertFalse(LoginContext.hasWebUserOverride());
+            stp.when(StpWebUtil::isLogin).thenReturn(false);
+            for (String method : java.util.List.of("GET", "PUT")) {
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                assertFalse(interceptor.preHandle(new MockHttpServletRequest(method, "/web/user/profile"),
+                        response, new Object()));
+                assertEquals(401, response.getStatus());
+            }
+            assertTrue(interceptor.preHandle(new MockHttpServletRequest("GET", "/web/articles"),
+                    new MockHttpServletResponse(), new Object()));
+            assertNull(LoginContext.getWebUserId());
+            assertNull(LoginContext.getWebUsername());
         }
     }
 }

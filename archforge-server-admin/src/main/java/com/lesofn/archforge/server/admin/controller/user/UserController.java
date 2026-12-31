@@ -23,6 +23,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -97,6 +98,16 @@ public class UserController {
     @PostMapping("/reset-password")
     public Boolean resetUserPassword(@RequestBody @Valid UserPasswordRequest request) {
         return userService.resetPassword(request);
+    }
+
+    @Log
+    @Operation(summary = "管理员重置用户双重验证")
+    @SaCheckPermission(value = "system:user:resetPwd", type = StpAdminUtil.TYPE)
+    @com.lesofn.archforge.infrastructure.annotation.RateLimit(key = "admin-reset-totp", time = 60, maxCount = 5,
+            limitType = com.lesofn.archforge.infrastructure.annotation.RateLimit.LimitType.USER)
+    @PostMapping("/{userId}/reset-totp")
+    public Boolean resetUserTotp(@PathVariable Long userId) {
+        return userService.resetTotp(userId);
     }
 
     @Log
