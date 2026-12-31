@@ -80,6 +80,11 @@ def finish(change, run_id, human_diff=None):
         raise ValueError("The first gate must be recorded, even if it failed")
     if (folder / "result.json").exists():
         raise ValueError("A completed result is immutable")
+    workdir = state["_workdir"]
+    dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=workdir, text=True)
+    if dirty.strip():
+        raise ValueError("Commit the benchmark implementation in its local checkout before finishing; dirty source is not reproducible")
+    state["result_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=workdir, text=True).strip()
     state["final_gate"] = state.get("final_gate", state["first_gate"])
     state["finished_at"] = datetime.now(timezone.utc).isoformat()
     state["elapsed_seconds"] = round(time.monotonic() - state.pop("_started_monotonic"), 6)

@@ -34,6 +34,7 @@ class BenchmarkTest(unittest.TestCase):
             result = benchmark.finish(archive.name, run["run_id"])
             self.assertEqual(7, result["first_gate"]["exit_code"])
             self.assertEqual(0, result["final_gate"]["exit_code"])
+            self.assertEqual(run["source_commit"], result["result_commit"])
             self.assertIsNone(result["human_modified_lines"])
             self.assertIsNone(result["agent"]["model"])
             self.assertGreater(result["elapsed_seconds"], 0)
@@ -41,6 +42,29 @@ class BenchmarkTest(unittest.TestCase):
             self.assertEqual(result, recorded)
             with self.assertRaises(ValueError):
                 benchmark.finish(archive.name, run["run_id"])
+
+    def test_result_commit_identifies_the_measured_implementation_and_dirty_source_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(benchmark, "ARCHIVES", Path(folder)):
+            archive = Path(folder) / "2026-12-31-fixture"
+            archive.mkdir()
+            (archive / "spec.md").write_text("Approved test fixture")
+            checkout = Path(folder) / "checkout"
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            commit = ["git", "-C", str(checkout), "-c", "user.name=fixture", "-c",
+                      "user.email=fixture@example.invalid", "commit"]
+            subprocess.run(commit + ["--allow-empty", "-qm", "baseline"], check=True)
+            run = benchmark.start(archive.name, "meta-evolution", checkout, "test-agent")
+            (checkout / "implementation.txt").write_text("actual candidate")
+            self.assertEqual(0, benchmark.gate(archive.name, run["run_id"], "first", [sys.executable, "-c", "pass"]))
+            with self.assertRaisesRegex(ValueError, "Commit the benchmark implementation"):
+                benchmark.finish(archive.name, run["run_id"])
+            subprocess.run(["git", "-C", str(checkout), "add", "implementation.txt"], check=True)
+            subprocess.run(commit + ["-qm", "candidate"], check=True)
+            result = benchmark.finish(archive.name, run["run_id"])
+            self.assertNotEqual(result["source_commit"], result["result_commit"])
+            self.assertEqual("actual candidate", subprocess.check_output(
+                ["git", "show", result["result_commit"] + ":implementation.txt"], cwd=checkout, text=True))
+            self.assertEqual(0, result["first_gate"]["exit_code"])
 
     def test_human_patch_counts_only_actual_added_and_removed_lines(self):
         self.assertEqual(2, benchmark.patch_lines("--- a/test\n+++ b/test\n@@ -1 +1 @@\n-old\n+new\n context\n"))

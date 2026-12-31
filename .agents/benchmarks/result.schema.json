@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Measured ArchForge agent benchmark result",
   "type": "object",
-  "required": ["run_id", "task_id", "started_at", "finished_at", "elapsed_seconds", "source_commit", "agent", "environment", "first_gate", "final_gate", "human_modified_lines"],
+  "required": ["run_id", "task_id", "started_at", "finished_at", "elapsed_seconds", "source_commit", "result_commit", "agent", "environment", "first_gate", "final_gate", "human_modified_lines"],
   "properties": {
     "run_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
     "task_id": {"enum": ["business-module", "meta-evolution", "contract-to-page"]},
@@ -10,6 +10,7 @@
     "finished_at": {"type": "string", "format": "date-time"},
     "elapsed_seconds": {"type": "number", "minimum": 0},
     "source_commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "result_commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
     "agent": {"type": "object", "required": ["name", "model"], "properties": {"name": {"type": "string"}, "model": {"type": ["string", "null"]}}},
     "environment": {"type": "object", "required": ["platform", "python", "java"]},
     "first_gate": {"$ref": "#/$defs/gate"},
