@@ -35,7 +35,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermissionService;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -69,14 +70,14 @@ public class MetaTableController {
     private final SysUserService sysUserService;
 
     @Operation(summary = "获取已启用的元表格列表")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(value = MetaTablePermission.Action.LIST, catalog = true)
     @DataPermission
     @PostMapping
     public AdminPageResponse<MetaTableResponse> list(@RequestBody MetaTableListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0 ? request.getCurrentPage() : 1;
         int pageSize = request.getPageSize() != null && request.getPageSize() > 0 ? request.getPageSize() : 10;
         pageSize = Math.min(pageSize, Math.max(archForgeProperties.getMetaTable().getMaxPageSize(), 1));
-        Page<MetaTable> page = definitions.listEnabled(request.getKeyword(),
+        Page<MetaTable> page = MetaTablePermissionService.listReadable(definitions, request.getKeyword(),
                 PageRequest.of(currentPage - 1, pageSize, Sort.by("tableCode")));
         Map<Long, String> userNames = buildUserNameMap(page.getContent());
         List<MetaTableResponse> tables = page.getContent().stream().map(table -> {
@@ -89,7 +90,7 @@ public class MetaTableController {
     }
 
     @Operation(summary = "获取已启用元表格的只读定义")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.LIST)
     @DataPermission
     @GetMapping("/{tableCode}")
     public MetaTableResponse detail(@PathVariable String tableCode) {
@@ -117,7 +118,7 @@ public class MetaTableController {
     }
 
     @Operation(summary = "获取元表格数据")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.LIST)
     @DataPermission
     @PostMapping("/{tableCode}/data")
     public AdminPageResponse<Map<String, Object>> listData(
@@ -138,7 +139,7 @@ public class MetaTableController {
 
     @Log
     @Operation(summary = "新增元表格数据")
-    @SaCheckPermission(value = "meta-table:add", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.ADD)
     @DataPermission
     @PostMapping("/{tableCode}/data/create")
     public Long createData(@PathVariable String tableCode, @RequestBody Map<String, Object> row) {
@@ -147,7 +148,7 @@ public class MetaTableController {
 
     @Log
     @Operation(summary = "修改元表格数据")
-    @SaCheckPermission(value = "meta-table:edit", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.EDIT)
     @DataPermission
     @PutMapping("/{tableCode}/data/{dataId}")
     public Boolean updateData(
@@ -159,7 +160,7 @@ public class MetaTableController {
 
     @Log
     @Operation(summary = "删除元表格数据")
-    @SaCheckPermission(value = "meta-table:remove", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.REMOVE)
     @DataPermission
     @PostMapping("/{tableCode}/data/{dataId}/delete")
     public Boolean deleteData(@PathVariable String tableCode, @PathVariable Long dataId) {
@@ -167,7 +168,7 @@ public class MetaTableController {
     }
 
     @Operation(summary = "导出元表格数据")
-    @SaCheckPermission(value = "meta-table:export", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.EXPORT)
     @DataPermission
     @GetMapping("/{tableCode}/export")
     public void export(
@@ -195,7 +196,7 @@ public class MetaTableController {
 
     @Log
     @Operation(summary = "导入元表格数据")
-    @SaCheckPermission(value = "meta-table:add", type = StpAdminUtil.TYPE)
+    @MetaTablePermission(MetaTablePermission.Action.IMPORT)
     @DataPermission
     @PostMapping("/{tableCode}/import")
     public ImportResponse importData(

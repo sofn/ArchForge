@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckRole;
+import com.lesofn.archforge.server.admin.controller.metatable.MetaTableController;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -47,6 +49,15 @@ class AdminPermissionCoverageTest {
                 String name = controller.getSimpleName() + "#" + method.getName();
                 if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class) || WITHOUT_PERMISSION.contains(
                         name)) {
+                    continue;
+                }
+                if (controller == MetaTableController.class) {
+                    // Dynamic runtime permissions are checked by the Admin target-table aspect, not global designer grants.
+                    MetaTablePermission runtime = method.getAnnotation(MetaTablePermission.class);
+                    SaCheckLogin login = controller.getAnnotation(SaCheckLogin.class);
+                    if (runtime == null || login == null || !StpAdminUtil.TYPE.equals(login.type())) {
+                        unguarded.add(name);
+                    }
                     continue;
                 }
                 SaCheckPermission permission = AnnotatedElementUtils.findMergedAnnotation(method, SaCheckPermission.class);

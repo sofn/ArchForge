@@ -19,6 +19,12 @@ import com.lesofn.archforge.meta.table.api.service.MetaTableMigrationExporter;
 import com.lesofn.archforge.meta.table.api.service.MetaTableMigrationService;
 import com.lesofn.archforge.server.admin.config.CodeGenWorkspaceResolver;
 import com.lesofn.archforge.server.admin.dto.request.MetaTableCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableListRequest;
+import com.lesofn.archforge.server.admin.dto.MetaTableResponse;
+import com.lesofn.archforge.server.admin.dto.AdminPageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import com.lesofn.archforge.server.admin.dto.request.MetaTableGenerateRequest;
 import com.lesofn.archforge.server.admin.dto.request.MetaTableImportRequest;
 import com.lesofn.archforge.server.admin.dto.request.MetaTableUpdateRequest;
@@ -67,6 +73,26 @@ public class MetaTableDesignerController {
     private final MetaTableMigrationService metaTableMigrationService;
     private final MetaTableImportService metaTableImportService;
     private final MetaTableMigrationExporter metaTableMigrationExporter;
+
+    @Operation(summary = "获取设计期元表格列表（含已停用定义）")
+    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @PostMapping("/designer/list")
+    public AdminPageResponse<MetaTableResponse> listDefinitions(@RequestBody MetaTableListRequest request) {
+        int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0 ? request.getCurrentPage() : 1;
+        int pageSize = request.getPageSize() != null && request.getPageSize() > 0 ? Math.min(request.getPageSize(), 200) : 10;
+        Page<MetaTable> page = metaTableAdminService.list(request.getKeyword(),
+                PageRequest.of(currentPage - 1, pageSize, Sort.by("tableCode")));
+        return AdminPageResponse.of(page.getContent().stream().map(MetaTableResponse::of).toList(), page.getTotalElements(),
+                pageSize, currentPage);
+    }
+
+    @Operation(summary = "获取设计期元表格定义（含已停用定义）")
+    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @GetMapping("/{tableCode}/definition")
+    public MetaTableResponse definition(@PathVariable String tableCode) {
+        MetaTable table = metaTableAdminService.findByCode(tableCode);
+        return MetaTableResponse.of(table, metaTableAdminService.findColumns(java.util.Objects.requireNonNull(table.getId())));
+    }
 
     @Log
     @Operation(summary = "创建元表格")
