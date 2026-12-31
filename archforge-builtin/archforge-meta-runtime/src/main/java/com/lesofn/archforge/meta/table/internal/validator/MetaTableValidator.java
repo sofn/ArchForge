@@ -136,6 +136,18 @@ public class MetaTableValidator {
 
     /** 校验数据行值：未知键与隐藏字段拒绝，系统审计键和关联显示别名静默忽略。 */
     public void validateValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
+        validateInputKeys(row, columns);
+        validateFieldValues(row, columns, insert);
+    }
+
+    /** Validates caller keys before checking the effective row, which may contain trusted owner defaults. */
+    public void validateInsertWithDefaults(Map<String, Object> input, Map<String, Object> effectiveRow,
+            List<MetaColumn> columns) {
+        validateInputKeys(input, columns);
+        validateFieldValues(effectiveRow, columns, true);
+    }
+
+    private void validateInputKeys(Map<String, Object> row, List<MetaColumn> columns) {
         Set<String> knownCodes = columns.stream().map(MetaColumn::getColumnCode).collect(Collectors.toSet());
         for (String key : row.keySet()) {
             if (IGNORED_SYSTEM_KEYS.contains(key)) {
@@ -153,6 +165,9 @@ public class MetaTableValidator {
                 throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "字段 " + key + " 已隐藏，不允许写入");
             }
         }
+    }
+
+    private void validateFieldValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
         for (MetaColumn column : columns) {
             if (column.isHiddenColumn()) {
                 continue;

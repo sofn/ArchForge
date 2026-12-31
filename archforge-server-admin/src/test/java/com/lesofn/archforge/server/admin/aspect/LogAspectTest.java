@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import com.lesofn.archforge.infrastructure.annotation.Log;
+import com.lesofn.archforge.server.admin.controller.metatable.MetaTableDesignerController;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableImportRequest;
 import java.lang.reflect.Method;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.Test;
@@ -71,5 +74,39 @@ class LogAspectTest {
                 });
 
         assertTrue(summary.length() <= 250, String.valueOf(summary.length()));
+    }
+
+    @Test
+    void createAuditIncludesOnlyTheDtoTableCode() throws Exception {
+        Method method = MetaTableDesignerController.class.getDeclaredMethod("create", MetaTableCreateRequest.class);
+        MethodSignature signature = mock(MethodSignature.class);
+        org.mockito.Mockito.when(signature.getMethod()).thenReturn(method);
+        MetaTableCreateRequest request = new MetaTableCreateRequest();
+        request.setTableCode("audit_create");
+        request.setTableName("private display name");
+
+        String summary = LogAspect.resolveSummary(method.getAnnotation(Log.class), signature, new Object[] {
+                request
+        });
+
+        assertTrue(summary.contains("audit_create"), summary);
+        assertFalse(summary.contains("private display name"), summary);
+    }
+
+    @Test
+    void importAuditIncludesOnlyThePhysicalTableName() throws Exception {
+        Method method = MetaTableDesignerController.class.getDeclaredMethod("importTable", MetaTableImportRequest.class);
+        MethodSignature signature = mock(MethodSignature.class);
+        org.mockito.Mockito.when(signature.getMethod()).thenReturn(method);
+        MetaTableImportRequest request = new MetaTableImportRequest();
+        request.setTableName("audit_import");
+        request.setDisplayName("private display name");
+
+        String summary = LogAspect.resolveSummary(method.getAnnotation(Log.class), signature, new Object[] {
+                request
+        });
+
+        assertTrue(summary.contains("audit_import"), summary);
+        assertFalse(summary.contains("private display name"), summary);
     }
 }

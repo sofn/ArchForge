@@ -345,7 +345,7 @@ public class MetaCommand implements Callable<Integer> {
         String flag = "-Dspring.devtools.restart.enabled=false";
         env.put("JAVA_TOOL_OPTIONS", existingJavaToolOptions == null || existingJavaToolOptions.isBlank()
                 ? flag
-                : flag + " " + existingJavaToolOptions);
+                : existingJavaToolOptions + " " + flag);
         return env;
     }
 }

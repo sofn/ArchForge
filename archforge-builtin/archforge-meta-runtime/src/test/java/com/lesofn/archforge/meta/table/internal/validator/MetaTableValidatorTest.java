@@ -582,4 +582,28 @@ class MetaTableValidatorTest {
         org.junit.jupiter.api.Assertions.assertTrue(disabled.getErrorInfo().getMsg().contains("未启用"));
     }
 
+    @Test
+    void hiddenOwnerDefaultIsTrustedWhileCallerWritesAndMissingRequiredValuesAreRejected() {
+        MetaColumn name = new MetaColumn();
+        name.setColumnCode("name");
+        name.setColumnName("名称");
+        name.setDataType(MetaColumnType.STRING);
+        name.setRequired(true);
+        MetaColumn owner = new MetaColumn();
+        owner.setColumnCode("owner_id");
+        owner.setDataType(MetaColumnType.INTEGER);
+        owner.setOwnerColumn(true);
+        owner.setHidden(true);
+        owner.setRequired(true);
+        List<MetaColumn> columns = List.of(name, owner);
+        Map<String, Object> effective = Map.of("name", "valid", "owner_id", 42L);
+
+        assertDoesNotThrow(() -> validator.validateInsertWithDefaults(Map.of("name", "valid"), effective, columns));
+        MetaTableException hidden = assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(effective, effective, columns));
+        org.junit.jupiter.api.Assertions.assertTrue(hidden.getErrorInfo().getMsg().contains("已隐藏"));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), Map.of("owner_id", 42L), columns));
+    }
+
 }

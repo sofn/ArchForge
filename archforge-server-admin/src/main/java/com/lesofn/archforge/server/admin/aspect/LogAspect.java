@@ -6,6 +6,8 @@ import com.lesofn.archforge.infrastructure.annotation.Log;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.frame.context.ScopedValueContext;
 import com.lesofn.archforge.server.admin.event.LogEvent;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableImportRequest;
 import com.lesofn.archforge.user.api.domain.SysOperLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -95,8 +97,16 @@ public class LogAspect {
         if (annotation != null && annotation.includeTarget() && args != null) {
             java.util.List<String> targets = new java.util.ArrayList<>();
             for (Object arg : args) {
-                if ((arg instanceof String text && !text.isBlank()) || arg instanceof Long || arg instanceof Integer) {
-                    targets.add(String.valueOf(arg));
+                String target = switch (arg) {
+                    case String text -> text;
+                    case Long number -> number.toString();
+                    case Integer number -> number.toString();
+                    case MetaTableCreateRequest request -> request.getTableCode();
+                    case MetaTableImportRequest request -> request.getTableName();
+                    case null, default -> null;
+                };
+                if (target != null && !target.isBlank()) {
+                    targets.add(target);
                     if (targets.size() >= 4) {
                         break;
                     }

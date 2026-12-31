@@ -157,7 +157,7 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void referenceDisplayAndWriteEnforceTargetDataScopeAndSoftDelete() {
+    void referenceDisplayAndWriteEnforceTargetDataScopeAndSoftDelete() throws Exception {
         MetaTable cust = new MetaTable();
         cust.setTableCode("rv_cust");
         cust.setTableName("客户");
@@ -182,7 +182,8 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
         refCol.setNullable(true);
         createTable("rv_ord", List.of(refCol));
 
-        String token = loginUser("rv_ref_self", 5, List.of("rv_ord:list", "rv_ord:add", "rv_ord:import", "rv_cust:list"));
+        String token = loginUser("rv_ref_self", 5, List.of("rv_ord:list", "rv_ord:add", "rv_ord:import", "rv_ord:export",
+                "rv_cust:list"));
         Long viewerUid = jdbc.queryForObject("SELECT user_id FROM sys_user WHERE username = 'rv_ref_self'", Long.class);
         long ownCust = Objects.requireNonNull(jdbc.queryForObject(
                 "INSERT INTO meta_rv_cust(name, owner_id, deleted) VALUES ('甲公司', ?, 0) RETURNING id", Long.class, viewerUid));
@@ -209,19 +210,24 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
             }
         }
         assertEquals(1, displayFound, orders.toString());
+        assertExcelReferenceDisplays(token, true);
 
         jdbc.update("UPDATE sys_meta_table_column SET is_hidden = 1 WHERE table_id = ? AND column_code = 'name'", cust.getId());
         assertReferenceDisplaysMasked(post("/admin/meta-table/rv_ord/data", token, Map.of("pageSize", 20)), 2);
+        assertExcelReferenceDisplays(token, false);
         jdbc.update("UPDATE sys_meta_table_column SET is_hidden = 0 WHERE table_id = ? AND column_code = 'name'", cust.getId());
         jdbc.update("UPDATE sys_meta_table SET status = 0 WHERE id = ?", cust.getId());
         assertReferenceDisplaysMasked(post("/admin/meta-table/rv_ord/data", token, Map.of("pageSize", 20)), 2);
+        assertExcelReferenceDisplays(token, false);
         assertBusinessError(post("/admin/meta-table/rv_ord/data/create", token, Map.of("cust_id", ownCust)));
         jdbc.update("UPDATE sys_meta_table SET status = 1, deleted = 1 WHERE id = ?", cust.getId());
         assertReferenceDisplaysMasked(post("/admin/meta-table/rv_ord/data", token, Map.of("pageSize", 20)), 2);
+        assertExcelReferenceDisplays(token, false);
         assertBusinessError(post("/admin/meta-table/rv_ord/data/create", token, Map.of("cust_id", ownCust)));
         jdbc.update("UPDATE sys_meta_table SET deleted = 0 WHERE id = ?", cust.getId());
 
         jdbc.update("UPDATE meta_rv_cust SET deleted = 1 WHERE id = ?", ownCust);
+        assertExcelReferenceDisplays(token, false);
         JsonNode afterDelete = JSON.readTree(post("/admin/meta-table/rv_ord/data", token, Map.of("pageSize", 20)).body())
                 .path("data").path("list");
         for (JsonNode row : afterDelete) {
@@ -447,6 +453,79 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
         for (JsonNode row : rows) {
             assertTrue(row.path("cust_id_display").isNull() || row.path("cust_id_display").isMissingNode(), row.toString());
         }
+    }
+
+    @Test
+    void onlySelfInsertDefaultsRequiredVisibleAndHiddenOwnersAndRejectsExplicitHiddenWrites() {
+        String token = loginUser("rv_owner_self", 5, List.of("rv_owner_visible:add", "rv_owner_visible:list",
+                "rv_owner_hidden:add", "rv_owner_hidden:list"));
+        Long uid = jdbc.queryForObject("SELECT user_id FROM sys_user WHERE username = 'rv_owner_self'", Long.class);
+        for (boolean hidden : new boolean[] {
+                false, true
+        }) {
+            String code = hidden ? "rv_owner_hidden" : "rv_owner_visible";
+            MetaColumn owner = new MetaColumn();
+            owner.setColumnCode("owner_id");
+            owner.setColumnName("负责人");
+            owner.setDataType(MetaColumnType.INTEGER);
+            owner.setOwnerColumn(true);
+            owner.setRequired(true);
+            owner.setNullable(false);
+            owner.setHidden(hidden);
+            MetaColumn name = stringCol("name", 64);
+            name.setRequired(true);
+            createTable(code, List.of(name, owner));
+
+            Long id = assertCreated(post("/admin/meta-table/" + code + "/data/create", token, Map.of("name", "mine")));
+            assertEquals(uid, jdbc.queryForObject("SELECT owner_id FROM meta_" + code + " WHERE id = ?", Long.class, id));
+            jdbc.update("INSERT INTO meta_" + code + "(name, owner_id, deleted) VALUES ('other', 999999, 0)");
+            Answer list = post("/admin/meta-table/" + code + "/data", token, Map.of("pageSize", 20));
+            assertSuccess(list);
+            JsonNode rows = JSON.readTree(list.body()).path("data").path("list");
+            assertEquals(1, rows.size(), list.body());
+            assertEquals("mine", rows.get(0).path("name").asString());
+            if (hidden) {
+                assertFalse(rows.get(0).has("owner_id"), list.body());
+                Answer explicit = post("/admin/meta-table/" + code + "/data/create", token,
+                        Map.of("name", "blocked", "owner_id", Objects.requireNonNull(uid)));
+                assertBusinessError(explicit);
+                assertTrue(messageOf(explicit).contains("已隐藏"), explicit.body());
+            }
+        }
+    }
+
+    private void assertExcelReferenceDisplays(String token, boolean ownVisible) throws Exception {
+        byte[] bytes = Objects.requireNonNull(client().get().uri("/admin/meta-table/rv_ord/export?format=EXCEL")
+                .header("Authorization", "Bearer " + token).retrieve().body(byte[].class));
+        javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        StringBuilder text = new StringBuilder();
+        int rowCount = 0;
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("meta-xlsx-test-", ".xlsx");
+        try {
+            java.nio.file.Files.write(file, bytes);
+            // Read the central directory: fastexcel writes streaming Zip64 local headers.
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile())) {
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    java.util.zip.ZipEntry entry = entries.nextElement();
+                    if (!entry.isDirectory() && entry.getName().endsWith(".xml")) {
+                        try (java.io.InputStream in = zip.getInputStream(entry)) {
+                            org.w3c.dom.Document document = factory.newDocumentBuilder().parse(in);
+                            text.append(document.getDocumentElement().getTextContent()).append('\n');
+                            rowCount += document.getElementsByTagNameNS(
+                                    "http://schemas.openxmlformats.org/spreadsheetml/2006/main", "row").getLength();
+                        }
+                    }
+                }
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+        assertEquals(3, rowCount, "header and both source rows must remain in the XLSX export");
+        assertEquals(ownVisible, text.toString().contains("甲公司"), text.toString());
+        assertFalse(text.toString().contains("乙公司"), text.toString());
     }
 
     private static String messageOf(Answer answer) {

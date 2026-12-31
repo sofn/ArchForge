@@ -67,7 +67,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         List<MetaColumn> columns = definition.columns();
         requireWritable(table);
         Map<String, Object> effectiveRow = defaultOwnerValue(columns, row, currentUid);
-        validator.validateValues(effectiveRow, columns, true);
+        validator.validateInsertWithDefaults(row, effectiveRow, columns);
         dataScopeFilter.checkRowInScope(columns, effectiveRow);
         try {
             return inserter.insert(table, columns, effectiveRow, currentUid);
