@@ -164,6 +164,7 @@ The runtime catalog returns only enabled tables readable by the caller, and defi
 Developer management pages use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`
 with `meta-table:list` and `arch-forge.designer.enabled=true`; these reads include disabled definitions for re-enabling.
 The production runtime paths stay `/admin/meta-table` and `/admin/meta-table/{tableCode}` and remain enabled-only.
+Runtime metadata IDs are unset; clients use tableCode and columnCode. The existing nullable response schema is retained.
 
 ## Bounded CLI writes and generator fingerprints (0.1.0)
 

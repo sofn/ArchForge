@@ -1,6 +1,7 @@
 package com.lesofn.archforge.server.admin.metatable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lesofn.archforge.common.persistence.testsupport.AbstractIntegrationTest;
@@ -71,7 +72,13 @@ class MetaTablePermissionsIntegrationTest extends AbstractIntegrationTest {
         JsonNode page = JSON.readTree(catalog.body()).path("data");
         assertEquals(1, page.path("total").asInt(), catalog.body());
         assertEquals(ALLOWED, page.path("list").get(0).path("tableCode").asString(), catalog.body());
-        assertSuccess(get("/admin/meta-table/" + ALLOWED, viewer));
+        assertFalse(page.path("list").get(0).hasNonNull("id"), catalog.body());
+        Answer definition = get("/admin/meta-table/" + ALLOWED, viewer);
+        assertSuccess(definition);
+        JsonNode runtime = JSON.readTree(definition.body()).path("data");
+        assertFalse(runtime.hasNonNull("id"), definition.body());
+        assertFalse(runtime.path("columns").get(0).hasNonNull("id"), definition.body());
+        assertFalse(runtime.path("columns").get(0).hasNonNull("tableId"), definition.body());
 
         Answer created = post("/admin/meta-table/" + ALLOWED + "/data/create", viewer, Map.of("name", "created"));
         assertSuccess(created);

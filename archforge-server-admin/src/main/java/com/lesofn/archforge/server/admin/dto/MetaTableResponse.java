@@ -6,6 +6,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Data;
+import org.springframework.beans.BeanUtils;
 
 /**
  * 元表格响应 DTO
@@ -60,4 +61,24 @@ public class MetaTableResponse {
         response.setColumns(columns);
         return response;
     }
+
+    /** Runtime identity uses table/column codes, with no environment-specific definition IDs. */
+    public static MetaTableResponse runtimeOf(MetaTable table) {
+        MetaTableResponse response = of(table);
+        response.setId(null);
+        return response;
+    }
+
+    public static MetaTableResponse runtimeOf(MetaTable table, List<MetaColumn> columns) {
+        MetaTableResponse response = runtimeOf(table);
+        response.setColumns(columns.stream().map(column -> {
+            MetaColumn view = new MetaColumn();
+            BeanUtils.copyProperties(column, view);
+            view.setId(null);
+            view.setTableId(null);
+            return view;
+        }).toList());
+        return response;
+    }
+
 }

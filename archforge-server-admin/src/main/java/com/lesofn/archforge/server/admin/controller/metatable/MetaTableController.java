@@ -81,7 +81,7 @@ public class MetaTableController {
                 PageRequest.of(currentPage - 1, pageSize, Sort.by("tableCode")));
         Map<Long, String> userNames = buildUserNameMap(page.getContent());
         List<MetaTableResponse> tables = page.getContent().stream().map(table -> {
-            MetaTableResponse response = MetaTableResponse.of(table);
+            MetaTableResponse response = MetaTableResponse.runtimeOf(table);
             response.setCreatorName(userNames.getOrDefault(table.getCreatorId(), ""));
             response.setUpdaterName(userNames.getOrDefault(table.getUpdaterId(), ""));
             return response;
@@ -97,7 +97,7 @@ public class MetaTableController {
         MetaDefinitionRegistry.TableSnapshot snapshot = definitions.find(tableCode)
                 .filter(found -> found.table().isEnabled())
                 .orElseThrow(() -> new MetaTableException(MetaTableErrorCode.META_TABLE_NOT_EXISTS));
-        return MetaTableResponse.of(snapshot.table(), snapshot.columns());
+        return MetaTableResponse.runtimeOf(snapshot.table(), snapshot.columns());
     }
 
     private Map<Long, String> buildUserNameMap(List<MetaTable> tables) {

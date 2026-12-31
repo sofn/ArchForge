@@ -46,7 +46,8 @@ Permission strings come from `sys_menu.permission` and must match Admin `v-perms
 - Designer handlers retain static `@SaCheckPermission("meta-table:…")` and the designer switch. Management reads
   use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`, with `meta-table:list`;
   they include disabled definitions so an authorized designer can re-enable a table. Production runtime reads
-  never need a designer service or expose disabled definitions.
+  never need a designer service or expose disabled definitions. Runtime definition responses address tables/columns
+  by code and leave metadata table/column IDs unset; column views are copied so pinned definitions stay intact.
 - Do not pre-open login-free paths for endpoints that do not exist (`/admin/auth/register` was one); the list is
   `AdminSaTokenConfig.PUBLIC_PATHS` and `AdminPublicPathConsistencyTest` checks it against the controller.
 
