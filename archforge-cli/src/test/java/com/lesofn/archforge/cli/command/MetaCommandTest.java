@@ -44,4 +44,16 @@ class MetaCommandTest {
 
         assertThrows(IllegalArgumentException.class, () -> MetaCommand.generateArgs(options));
     }
+
+    @Test
+    void generationDefaultsToPreviewAndNeedsExplicitApply() {
+        MetaCommand.Generate options = new MetaCommand.Generate();
+        options.table = "order_note";
+        assertTrue(MetaCommand.generateArgs(options).contains("--dry-run"));
+        options.apply = true;
+        assertEquals(List.of("--table", "order_note"), MetaCommand.generateArgs(options));
+        options.dryRun = true;
+        assertThrows(IllegalArgumentException.class, () -> MetaCommand.generateArgs(options));
+    }
+
 }

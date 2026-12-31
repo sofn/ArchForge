@@ -45,7 +45,7 @@ class McpServerModeTest {
     }
 
     @Test
-    void nothingThatChangesTheEnvironmentIsExposed() {
+    void environmentLifecycleCommandsRemainHumanRun() {
         List<String> names = McpServerMode.TOOLS.stream().map(McpServerMode.Tool::name).toList();
         for (String mutating : List.of("up", "down", "db_backup", "db_recovery", "db_restore", "skill_install")) {
             assertFalse(names.contains(mutating), mutating + " must stay a human-run CLI command");
@@ -133,4 +133,48 @@ class McpServerModeTest {
         assertEquals(List.of(), invocations);
         assertTrue(rejected.path("result").path("isError").asBoolean());
     }
+
+    @Test
+    void generationPreviewsByDefaultAndWritesOnlyWithABooleanApply() {
+        callTool("codegen_generate", "{\"table\":\"order_note\"}", answering(0, "preview"));
+        callTool("codegen_generate", "{\"table\":\"order_note\",\"apply\":\"true\"}", answering(0, "preview"));
+        callTool("codegen_generate", "{\"table\":\"order_note\",\"apply\":true,\"refresh\":true}", answering(0, "applied"));
+        assertEquals(List.of(
+                List.of("meta", "generate", "--table", "order_note", "--dry-run", "--json"),
+                List.of("meta", "generate", "--table", "order_note", "--dry-run", "--json"),
+                List.of("meta", "generate", "--table", "order_note", "--refresh", "--apply", "--json")), invocations);
+        assertTrue(callTool("codegen_generate", "{\"table\":\"../escape\",\"apply\":true}", answering(0, "unused"))
+                .path("result").path("isError").asBoolean());
+        assertEquals(3, invocations.size());
+    }
+
+    @Test
+    void migrationRequiresAnExplicitTargetAndApplyDefaultsToPreview() {
+        assertTrue(callTool("migration_apply", "{}", answering(0, "unused")).path("result").path("isError").asBoolean());
+        assertTrue(callTool("migration_apply", "{\"target\":\"module; shell\"}", answering(0, "unused"))
+                .path("result").path("isError").asBoolean());
+        assertEquals(List.of(), invocations);
+        callTool("migration_apply", "{\"target\":\"all\"}", answering(0, "preview"));
+        JsonNode failed = callTool("migration_apply", "{\"target\":\"all\",\"apply\":true}", answering(7, "migration failed"));
+        assertEquals(List.of(List.of("db", "migrate", "--target", "all", "--json"),
+                List.of("db", "migrate", "--target", "all", "--json", "--apply")), invocations);
+        assertTrue(failed.path("result").path("isError").asBoolean());
+        assertEquals("migration failed", failed.path("result").path("content").get(0).path("text").asString());
+    }
+
+    @Test
+    void childProcessStartFailureIsReturnedAsAToolError() {
+        JsonNode result = callTool("migration_apply", "{\"target\":\"all\",\"apply\":true}", args -> {
+            throw new IllegalStateException("process unavailable");
+        });
+        assertTrue(result.path("result").path("isError").asBoolean());
+        assertTrue(result.path("result").path("content").get(0).path("text").asString().contains("process unavailable"));
+    }
+
+    private static JsonNode callTool(String name, String arguments, McpServerMode.CliInvoker invoker) {
+        return parse(McpServerMode.handleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" + name +
+                        "\",\"arguments\":" + arguments + "}}", invoker));
+    }
+
 }

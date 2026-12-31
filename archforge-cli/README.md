@@ -36,8 +36,8 @@ Global flags: `--verbose` echoes every external command; `-h/--help` and
 ./archforge meta import         # YAML → DB (dry-run diff; --apply writes + validates)
 ./archforge meta check          # file ↔ DB drift gate (exit 1 on drift / orphan tables)
                                 # (one-shot runs pin arch-forge.meta.source=db)
-./archforge meta generate --table <code> [--dry-run] [--refresh] [--json]
-                                # definition YAML → archforge-module-<code> (offline: no DB, no server)
+./archforge meta generate --table <code> [--apply] [--refresh] [--json]
+                                # definition YAML → module file plan; --apply writes (offline: no DB, no server)
 ```
 
 ### All-in-one image (`archforge:allinone`)
@@ -57,7 +57,8 @@ builds from ArchForgeWeb's own Dockerfile and is tagged `archforge-web-ui:<profi
 
 ```bash
 ./archforge db init              # postgres up + password sync + flyway migrate
-./archforge db migrate           # apply pending Flyway migrations (alias: update)
+./archforge db migrate --target all # offline module/file preview (DB applied/pending state unknown)
+./archforge db migrate --target all --apply # execute module-aware aggregate (alias: update)
 ./archforge db backup            # pg_dump → backup/db/archforge_<ts>.sql
 ./archforge db restore <file>    # restore dump into the app db (asks YES, -y skips)
 ./archforge db shell             # interactive psql
@@ -107,9 +108,18 @@ Run `install` again after `.agents/` changes. (`skills update` and `skills list`
 
 ### MCP tools
 
-`./archforge mcp` (registered for agents in `.mcp.json`) exposes the read-only and verification commands:
+`./archforge mcp` (registered for agents in `.mcp.json`) exposes read, verification and bounded preview/apply tools:
 `project_info`, `skill_list`, `doctor`, `status`, `verify` (`dockerLess: boolean`), `meta_check`,
-`codegen_plan` (`table: string`).
+`codegen_plan` (`table: string`), `codegen_generate` (`table: string`, `apply?: boolean`, `refresh?: boolean`),
+`migration_apply` (`target: "all"`, `apply?: boolean`). Both new tools preview by default; only a literal boolean
+`apply: true` writes. Generation uses the existing manifest and preserves manual edits, deleted generated files
+and applied migration files. Migration preview reads local files without opening a database and does not claim
+which migrations are pending. Explicit application runs `:archforge-server-admin:flywayMigrateAll` (__root first,
+then modules with separate history tables), and failures return `isError: true`.
+
+These metadata/codegen/database tools require the ArchForge source repository. The independent CLI's public
+source-free commands are `new` and `module new`; installing the CLI jar does not install the designer or Gradle
+migration wiring. CLI `meta generate` and `db migrate` now also preview by default; add `--apply` to execute.
 Commands that change the environment — `up`, `down`, `db restore`, `skills install` — are deliberately not exposed.
 
 ## Notes
