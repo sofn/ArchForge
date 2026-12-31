@@ -1,9 +1,15 @@
 package com.lesofn.archforge.server.admin.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
+import com.lesofn.archforge.server.admin.controller.metatable.MetaTableController;
+import com.lesofn.archforge.server.admin.dto.request.MetaDataListRequest;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,14 +66,41 @@ class AdminHandlerPermissionCoverageTest {
                         method, SaCheckLogin.class)) {
                     unguarded.add(key + " lacks the required login check");
                 }
-                if (!classGuarded && !AnnotatedElementUtils.hasAnnotation(method, SaCheckPermission.class) && !EXEMPT
-                        .containsKey(key)) {
+                if (!classGuarded && !AnnotatedElementUtils.hasAnnotation(method, SaCheckPermission.class) &&
+                        !usesRuntimePermission(controller, method) && !EXEMPT.containsKey(key)) {
                     unguarded.add(key);
                 }
             }
         }
 
         assertEquals(List.of(), new ArrayList<>(unguarded), "admin handlers without @SaCheckPermission");
+    }
+
+    @Test
+    void runtimeRecognitionRequiresTheExactControllerMarkerAndAdminLogin() throws ReflectiveOperationException {
+        Method guarded = MetaTableController.class.getDeclaredMethod("listData", String.class, MetaDataListRequest.class);
+        assertTrue(usesRuntimePermission(MetaTableController.class, guarded));
+        Method missingMarker = MetaTableController.class.getDeclaredMethod("resolveUserName", Long.class);
+        assertFalse(usesRuntimePermission(MetaTableController.class, missingMarker));
+        Method unrelated = UnrelatedController.class.getDeclaredMethod("handler");
+        assertFalse(usesRuntimePermission(UnrelatedController.class, unrelated));
+        assertFalse(usesRuntimePermission(MetaTableController.class, unrelated));
+    }
+
+    private static boolean usesRuntimePermission(Class<?> controller, Method method) {
+        if (controller != MetaTableController.class || method.getDeclaringClass() != controller ||
+                !AnnotatedElementUtils.hasAnnotation(method, MetaTablePermission.class)) {
+            return false;
+        }
+        SaCheckLogin login = AnnotatedElementUtils.findMergedAnnotation(controller, SaCheckLogin.class);
+        return login != null && StpAdminUtil.TYPE.equals(login.type());
+    }
+
+    @SaCheckLogin(type = StpAdminUtil.TYPE)
+    static class UnrelatedController {
+        @MetaTablePermission(MetaTablePermission.Action.LIST)
+        public void handler() {
+        }
     }
 
     private static List<Class<?>> controllers() throws ClassNotFoundException {
