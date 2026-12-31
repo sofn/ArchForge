@@ -13,6 +13,7 @@ FROM node:22-bookworm-slim AS node
 
 FROM azul/zulu-openjdk:25
 ARG S6_OVERLAY_VERSION=3.2.0.2
+ARG TARGETARCH
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx curl xz-utils ca-certificates \
@@ -21,10 +22,15 @@ RUN apt-get update \
 # Node runtime for the web BFF server (glibc build — alpine musl won't run here).
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
+# Fetch through BuildKit's artifact downloader (as the existing image did),
+# rather than depending on network/proxy configuration inside a RUN container.
 ADD https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz /tmp/
 ADD https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz /tmp/
-RUN tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz \
-    && tar -C / -Jxpf /tmp/s6-overlay-x86_64.tar.xz \
+ADD https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-aarch64.tar.xz /tmp/
+RUN case "$TARGETARCH" in amd64) s6_arch=x86_64 ;; arm64) s6_arch=aarch64 ;; \
+        *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; esac \
+    && tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz \
+    && tar -C / -Jxpf "/tmp/s6-overlay-${s6_arch}.tar.xz" \
     && rm /tmp/s6-overlay-*.tar.xz
 
 COPY context/server-admin.jar /app/server-admin.jar

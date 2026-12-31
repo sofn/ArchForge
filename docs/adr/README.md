@@ -51,6 +51,7 @@ test additions.
 | 0018 | [Web client: React SPA behind its own Node BFF](0018-web-client-spa-behind-node-bff.md) | accepted |
 | 0019 | [Example modules: task is the copyable reference, cms is the capability tour](0019-example-modules-task-reference-cms-tour.md) | accepted |
 | 0020 | [Product delivery and secret gates](0020-product-delivery-and-secret-gates.md) | accepted |
+| 0021 | [Release distribution contract](0021-release-distribution-contract.md) | accepted |
 | 0022 | [Shared pagination and bounded agent tooling](0022-shared-pagination-and-agent-tooling.md) | accepted |
 | 0023 | [Account safety boundaries and capability scope](0023-capability-scope-and-account-safety.md) | accepted |
 | 0024 | [Client contract references during review](0024-client-contract-review-refs.md) | accepted |

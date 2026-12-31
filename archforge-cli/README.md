@@ -1,5 +1,13 @@
 # archforge-cli
 
+The standalone release jar supports `new` and `module new` outside a source
+checkout, with JDK 25. After a release is published, download its `install.sh`
+and run `bash install.sh 0.1.0` (optional second argument: installation prefix).
+The installer verifies the release SHA256 before replacing an installation.
+Add `~/.local/bin` to PATH. Release preparation does not mean these public
+downloads already exist. `meta`, code generation, database, build and workspace
+commands still need the ArchForge source workspace and its sibling clients.
+
 Developer CLI for the ArchForge workspace. Launch with `./archforge` (bash)
 or `archforge.bat` (Windows) at the repo root — the wrapper rebuilds
 `archforge-cli.jar` automatically when sources changed and checks JDK ≥ 25.
@@ -27,6 +35,7 @@ Global flags: `--verbose` echoes every external command; `-h/--help` and
                                 # every gate via ./gradlew verify --continue; prints what failed,
                                 # full output in build/verify.log; exit code = Gradle's
 ./archforge build [-p tag]      # bootBuildImage backend + docker build frontends
+./archforge build --platform linux/arm64 # target platform for every image build
 ./archforge build --allinone    # single-image build → archforge:allinone
 ./archforge new <project>       # scaffold a Spring Boot 4 app on the published BOM
                                 # (Gradle wrapper + archforge/ + spec/ + AI rules)

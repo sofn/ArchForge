@@ -159,6 +159,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Build and dependencies
 
+- **New scaffolds resolve platform artifacts from Maven Central by default**, with no `mavenLocal()`.
+  Before the first 0.1.0 publication, prepare the source release set using `./gradlew stageRelease` and pass
+  `-ParchforgeRepository=file:///absolute/path/to/build/release-repository` to the generated project's Gradle
+  build. Existing projects may keep their explicit local repository during the transition. The source version
+  is now `0.1.0`; no tag or public publication is implied. See [ADR-0021](adr/0021-release-distribution-contract.md).
 - **Repositories are internal** (`<module>.internal.dao`) — other modules use `api` service methods;
   ArchUnit ARCH-015 / ARCH-102 enforce it ([ADR-0010](adr/0010-repositories-are-internal.md)).
   `MetaTableMigrationService` / `MetaTableMigrationExporter` are interfaces now (impls in `internal.service`).

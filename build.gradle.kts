@@ -502,3 +502,11 @@ tasks.register("verify") {
         )
     }
 }
+
+// Stage exactly the public platform set; application and designer jars stay source components.
+tasks.register("stageRelease") {
+    group = "publishing"
+    description = "Publish the 12 platform coordinates to a local Maven staging repository"
+    dependsOn(subprojects.filter { it.name in releaseModules || it.name == "archforge-dependencies" }
+        .map { "${it.path}:publishAllPublicationsToStagingRepository" })
+}
