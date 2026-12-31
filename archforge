@@ -6,7 +6,7 @@ JAR="${ROOT}/archforge-cli/build/libs/archforge-cli.jar"
 JAVA_BIN=""
 
 java_major() {
-  "$1" -version 2>&1 | head -n1 | sed -nE 's/.*version "([0-9]+).*/\1/p'
+  "$1" -version 2>&1 | sed -nE 's/^(openjdk|java) version "([0-9]+).*/\2/p' | head -n1
 }
 
 # ArchForge needs JDK 25+. Look at JAVA_HOME, then PATH, then (macOS) the JDK 25 that java_home knows about: a
