@@ -47,7 +47,7 @@ public class LogAspect {
         SysOperLog operLog = new SysOperLog();
         operLog.setUsername(getCurrentUsername());
         operLog.setModule(resolveModule(logAnnotation, signature));
-        operLog.setSummary(resolveSummary(logAnnotation, signature));
+        operLog.setSummary(resolveSummary(logAnnotation, signature, point.getArgs()));
         operLog.setIp(ip);
         operLog.setAddress(IpRegionUtil.getBriefLocationByIp(ip));
         operLog.setSystemName(userAgent.operatingSystem());
@@ -84,14 +84,29 @@ public class LogAspect {
         return "";
     }
 
-    private String resolveSummary(Log annotation, MethodSignature signature) {
+    static String resolveSummary(Log annotation, MethodSignature signature, Object[] args) {
+        String summary;
         if (annotation != null && !annotation.summary().isBlank()) {
-            return annotation.summary();
+            summary = annotation.summary();
+        } else {
+            Operation operation = signature.getMethod().getAnnotation(Operation.class);
+            summary = operation != null ? operation.summary() : "";
         }
-        Operation operation = signature.getMethod().getAnnotation(Operation.class);
-        if (operation != null) {
-            return operation.summary();
+        if (annotation != null && annotation.includeTarget() && args != null) {
+            java.util.List<String> targets = new java.util.ArrayList<>();
+            for (Object arg : args) {
+                if ((arg instanceof String text && !text.isBlank()) || arg instanceof Long || arg instanceof Integer) {
+                    targets.add(String.valueOf(arg));
+                    if (targets.size() >= 4) {
+                        break;
+                    }
+                }
+            }
+            if (!targets.isEmpty()) {
+                summary = summary + " [" + String.join(", ", targets) + "]";
+            }
         }
-        return "";
+        // sys_oper_log.summary is VARCHAR(256)
+        return summary.length() > 250 ? summary.substring(0, 250) : summary;
     }
 }

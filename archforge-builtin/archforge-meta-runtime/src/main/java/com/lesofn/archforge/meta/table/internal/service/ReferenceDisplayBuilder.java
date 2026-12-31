@@ -30,6 +30,9 @@ public final class ReferenceDisplayBuilder {
         List<String> result = new ArrayList<>();
         result.add(quoteAlias(mainAlias, "id"));
         for (MetaColumn column : columns) {
+            if (column.isHiddenColumn()) {
+                continue;
+            }
             result.add(quoteAlias(mainAlias, column.getColumnCode()));
             if (isReference(column)) {
                 String displayExpr = buildDisplayExpression(column, mainAlias);
@@ -45,19 +48,31 @@ public final class ReferenceDisplayBuilder {
     }
 
     /**
-     * 构建 LEFT JOIN 子句。
+     * 构建 LEFT JOIN 子句（仅关联未删除目标行；隐藏字段不 JOIN）。
      */
     public static List<String> buildJoins(List<MetaColumn> columns, String mainAlias) {
+        return buildJoins(columns, mainAlias, column -> "");
+    }
+
+    /**
+     * Builds LEFT JOINs constrained to {@code deleted = 0} and the caller-supplied per-column data-scope
+     * predicate (empty string or {@code " AND ..."} fragment on the reference alias). Out-of-scope or
+     * soft-deleted targets keep the main row via LEFT JOIN but yield a null display value.
+     */
+    public static List<String> buildJoins(List<MetaColumn> columns, String mainAlias,
+            java.util.function.Function<MetaColumn, String> refScopeClause) {
         List<String> joins = new ArrayList<>();
         for (MetaColumn column : columns) {
-            if (!joinable(column)) {
+            if (column.isHiddenColumn() || !joinable(column)) {
                 continue;
             }
             String refAlias = refAlias(column.getColumnCode());
             String refTable = SqlIdentifier.quote(column.getReferenceTable());
             String refColumn = SqlIdentifier.quote(column.getReferenceColumn());
             String mainColumn = quoteAlias(mainAlias, column.getColumnCode());
-            joins.add("LEFT JOIN " + refTable + " " + refAlias + " ON " + refAlias + "." + refColumn + " = " + mainColumn);
+            String scope = refScopeClause.apply(column);
+            joins.add("LEFT JOIN " + refTable + " " + refAlias + " ON " + refAlias + "." + refColumn + " = " + mainColumn +
+                    " AND " + refAlias + ".deleted = 0" + (scope == null ? "" : scope));
         }
         return joins;
     }
@@ -89,6 +104,20 @@ public final class ReferenceDisplayBuilder {
 
     public static String refAlias(String columnCode) {
         return "ref_" + columnCode;
+    }
+
+    /** A target's hidden value must not be disclosed indirectly through another table's display expression. */
+    public static boolean referencesHiddenColumn(MetaColumn column, List<MetaColumn> targetColumns) {
+        String expression = column.getDisplayExpression();
+        if (expression == null || expression.isBlank()) {
+            return false;
+        }
+        try {
+            Set<String> referenced = DisplayExpression.referencedColumns(expression);
+            return targetColumns.stream().anyMatch(c -> c.isHiddenColumn() && referenced.contains(c.getColumnCode()));
+        } catch (MetaTableException e) {
+            return true;
+        }
     }
 
     private static boolean isReference(MetaColumn column) {

@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.postgresql.util.PGobject;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -59,6 +61,7 @@ class MetaTableDataExporterTest {
         properties = new MetaTableTransferProperties();
         MetaDataScopeFilter dataScopeFilter = mock(MetaDataScopeFilter.class);
         when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class))).thenReturn("");
+        when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class), anyString())).thenReturn("");
         exporter = new MetaTableDataExporter(jdbcTemplate, registry, new MetaTableValidator(), properties, dataScopeFilter);
         when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), nameColumns())));
         when(jdbcTemplate.queryForObject(contains("COUNT(*)"), any(SqlParameterSource.class), eq(Long.class)))
@@ -145,11 +148,94 @@ class MetaTableDataExporterTest {
         assertTrue(String.valueOf(e.getMessage()).contains("过滤条件"));
     }
 
+    @Test
+    void negativeDecimalIsNotPrefixedAndFormulaStillSanitized() {
+        when(jdbcTemplate.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(row(1L, "-12.50"), row(2L, "-formula")), List.of());
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.CSV, out);
+
+        String csv = out.toString(StandardCharsets.UTF_8);
+        assertTrue(csv.contains("-12.50"), csv);
+        assertTrue(!csv.contains("'-12.50"), csv);
+        assertTrue(csv.contains("'-formula"), csv);
+    }
+
+    @Test
+    void exportWithFiltersAppliesFilterToCountAndRows() {
+        MetaColumn searchable = nameColumns().get(1);
+        searchable.setSearchable(true);
+        when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), List.of(searchable))));
+        when(jdbcTemplate.queryForList(anyString(), any(SqlParameterSource.class)))
+                .thenReturn(List.of(row(1L, "a")), List.of());
+        Map<String, Object> filters = Map.of("name", "a");
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.CSV, filters, out);
+
+        ArgumentCaptor<String> countSql = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate).queryForList(sqlCaptor.capture(), any(SqlParameterSource.class));
+        assertTrue(countSql.getValue().contains("filter_0"), countSql.getValue());
+        assertTrue(sqlCaptor.getValue().contains("filter_0"), sqlCaptor.getValue());
+    }
+
+    @Test
+    void hiddenColumnIsExcludedFromCsvAndJsonExports() throws Exception {
+        MetaColumn hidden = new MetaColumn();
+        hidden.setColumnCode("secret");
+        hidden.setColumnName("内部备注");
+        hidden.setDataType(MetaColumnType.STRING);
+        hidden.setListVisible(true);
+        hidden.setHidden(true);
+        MetaColumn normal = nameColumns().get(1);
+        when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), List.of(normal, hidden))));
+        Map<String, Object> rowMap = new LinkedHashMap<>(row(1L, "visible"));
+        rowMap.put("secret", "classified");
+        when(jdbcTemplate.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of(rowMap), List.of());
+
+        ByteArrayOutputStream csvOut = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.CSV, csvOut);
+        assertFalse(csvOut.toString(StandardCharsets.UTF_8).contains("classified"));
+        assertFalse(csvOut.toString(StandardCharsets.UTF_8).contains("内部备注"));
+
+        ByteArrayOutputStream jsonOut = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.JSON, jsonOut);
+        assertFalse(jsonOut.toString(StandardCharsets.UTF_8).contains("classified"));
+        assertFalse(jsonOut.toString(StandardCharsets.UTF_8).contains("secret"));
+    }
+
+    @Test
+    void jsonExportEmitsJsonbAsStructuredValue() throws Exception {
+        PGobject json = new PGobject();
+        json.setType("jsonb");
+        json.setValue("{\"k\": 1}");
+        Map<String, Object> rowMap = new LinkedHashMap<>(row(1L, "x"));
+        rowMap.put("extra", json);
+        MetaColumn extra = new MetaColumn();
+        extra.setColumnCode("extra");
+        extra.setColumnName("扩展");
+        extra.setDataType(MetaColumnType.JSON);
+        extra.setListVisible(true);
+        when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), List.of(extra))));
+        when(jdbcTemplate.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of(rowMap), List.of());
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.JSON, out);
+
+        JsonNode root = objectMapper.readTree(out.toByteArray());
+        assertTrue(root.get(0).get("extra").isObject(), root.toString());
+        assertEquals(1, root.get(0).get("extra").get("k").asInt());
+    }
+
     private MetaTable stubTable() {
         MetaTable table = new MetaTable();
         table.setTableCode("t1");
         table.setTableName("导出表");
         table.setTablePrefix("meta_");
+        table.setStatus(1);
         return table;
     }
 

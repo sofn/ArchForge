@@ -75,7 +75,7 @@ public class MetaTableDesignerController {
     private final MetaTableMigrationExporter metaTableMigrationExporter;
 
     @Operation(summary = "获取设计期元表格列表（含已停用定义）")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PostMapping("/designer/list")
     public AdminPageResponse<MetaTableResponse> listDefinitions(@RequestBody MetaTableListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0 ? request.getCurrentPage() : 1;
@@ -87,16 +87,16 @@ public class MetaTableDesignerController {
     }
 
     @Operation(summary = "获取设计期元表格定义（含已停用定义）")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/{tableCode}/definition")
     public MetaTableResponse definition(@PathVariable String tableCode) {
         MetaTable table = metaTableAdminService.findByCode(tableCode);
         return MetaTableResponse.of(table, metaTableAdminService.findColumns(java.util.Objects.requireNonNull(table.getId())));
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "创建元表格")
-    @SaCheckPermission(value = "meta-table:add", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PostMapping("/create")
     public Long create(@RequestBody @Valid MetaTableCreateRequest request) {
         MetaTable table = request.toTable();
@@ -108,9 +108,9 @@ public class MetaTableDesignerController {
         return metaTableAdminService.create(table, columns);
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "更新元表格（结构变更，columns 必填；仅改元信息用 PATCH）")
-    @SaCheckPermission(value = "meta-table:edit", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PutMapping("/{tableCode}")
     public Boolean update(@PathVariable String tableCode, @RequestBody @Valid MetaTableUpdateRequest request) {
         MetaTable table = request.toTable();
@@ -119,13 +119,14 @@ public class MetaTableDesignerController {
         if (columns == null || columns.isEmpty()) {
             throw new MetaTableException(MetaTableErrorCode.META_TABLE_COLUMNS_REQUIRED);
         }
-        metaTableAdminService.update(idOf(tableCode), table, columns, LoginContext.getAdminUserId());
+        metaTableAdminService.update(idOf(tableCode), table, columns, LoginContext.getAdminUserId(),
+                Boolean.TRUE.equals(request.getForce()));
         return true;
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "更新元表格元信息（仅名称/描述/状态，不动表结构）")
-    @SaCheckPermission(value = "meta-table:edit", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PatchMapping("/{tableCode}")
     public Boolean updateMeta(@PathVariable String tableCode, @RequestBody @Valid MetaTableUpdateRequest request) {
         MetaTable table = request.toTable();
@@ -135,7 +136,7 @@ public class MetaTableDesignerController {
     }
 
     @Operation(summary = "预览 Schema 变更（diff + 违规行数 + DDL，不执行）")
-    @SaCheckPermission(value = "meta-table:edit", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PostMapping("/{tableCode}/schema-preview")
     public SchemaPreview schemaPreview(@PathVariable String tableCode,
             @RequestBody @Valid MetaTableUpdateRequest request) {
@@ -143,22 +144,22 @@ public class MetaTableDesignerController {
     }
 
     @Operation(summary = "列出可导入的物理表")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/importable-tables")
     public List<ImportableTableInfo> importableTables() {
         return metaTableImportService.listImportable();
     }
 
     @Operation(summary = "预览物理表导入映射")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/import-preview")
     public TableImportPreview importPreview(@RequestParam String tableName) {
         return metaTableImportService.preview(tableName);
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "导入已有物理表")
-    @SaCheckPermission(value = "meta-table:add", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PostMapping("/import")
     public Long importTable(@RequestBody @Valid MetaTableImportRequest request) {
         return metaTableImportService.importTable(
@@ -166,16 +167,16 @@ public class MetaTableDesignerController {
                 LoginContext.getAdminUserId());
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "复制元表格")
-    @SaCheckPermission(value = "meta-table:add", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @PostMapping("/{tableCode}/copy")
     public String copy(@PathVariable String tableCode) {
         // tableCode is the public identity (ADR-0008); the database id differs per environment
         return metaTableAdminService.findById(metaTableAdminService.copy(idOf(tableCode))).getTableCode();
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "生成元表格代码")
     @SaCheckPermission(value = "meta-table:generate", type = StpAdminUtil.TYPE)
     @com.lesofn.archforge.infrastructure.annotation.RateLimit(key = "meta-table-generate", time = 60, maxCount = 5,
@@ -219,15 +220,15 @@ public class MetaTableDesignerController {
     }
 
     @Operation(summary = "检查删除元表格")
-    @SaCheckPermission(value = "meta-table:remove", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/{tableCode}/delete-check")
     public Long deleteCheck(@PathVariable String tableCode) {
         return metaTableAdminService.checkDelete(idOf(tableCode));
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "删除元表格")
-    @SaCheckPermission(value = "meta-table:remove", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @DeleteMapping("/{tableCode}")
     public Boolean delete(@PathVariable String tableCode, @RequestParam(defaultValue = "false") Boolean force) {
         metaTableAdminService.delete(idOf(tableCode), Boolean.TRUE.equals(force));
@@ -235,15 +236,15 @@ public class MetaTableDesignerController {
     }
 
     @Operation(summary = "获取元表格 Schema 迁移历史")
-    @SaCheckPermission(value = "meta-table:list", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/{tableCode}/migrations")
     public List<MetaTableMigration> migrations(@PathVariable String tableCode) {
         return metaTableMigrationService.listByTableId(idOf(tableCode));
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "导出元表格 Schema 迁移为 Flyway SQL")
-    @SaCheckPermission(value = "meta-table:edit", type = StpAdminUtil.TYPE)
+    @SaCheckPermission(value = "meta-table:design", type = StpAdminUtil.TYPE)
     @GetMapping("/{tableCode}/export-migration")
     public String exportMigration(@PathVariable String tableCode) throws IOException {
         Path projectRoot = codeGenWorkspaceResolver.resolve();

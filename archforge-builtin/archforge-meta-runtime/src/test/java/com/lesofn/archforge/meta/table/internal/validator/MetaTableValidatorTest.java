@@ -3,9 +3,18 @@ package com.lesofn.archforge.meta.table.internal.validator;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.meta.table.api.datascope.MetaDataScope;
+import com.lesofn.archforge.meta.table.api.datascope.MetaDataScopeProvider;
+import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import com.lesofn.archforge.meta.table.internal.dao.MetaColumnRepository;
 import com.lesofn.archforge.meta.table.internal.dao.MetaTableRepository;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
@@ -472,4 +481,105 @@ class MetaTableValidatorTest {
         column.setUnique(unique);
         return column;
     }
+
+    @Test
+    void referenceColumnCodeLongerThan55IsRejected() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("src");
+        table.setTablePrefix("meta_");
+        String longCode = "a".repeat(56);
+        MetaColumn ref = new MetaColumn();
+        ref.setColumnCode(longCode);
+        ref.setColumnName("关联");
+        ref.setDataType(MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_target");
+        ref.setReferenceColumn("id");
+        ref.setDisplayExpression("ref.name");
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> validator.validate(table, List.of(ref)));
+        assertEquals(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID.getCode(), e.getErrorInfo().getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(e.getErrorInfo().getMsg().contains("55"));
+    }
+
+    @Test
+    void unknownBodyKeysAndHiddenFieldsAreRejectedWhileSystemKeysIgnored() {
+        MetaColumn name = new MetaColumn();
+        name.setColumnCode("name");
+        name.setColumnName("名称");
+        name.setDataType(MetaColumnType.STRING);
+        MetaColumn hidden = new MetaColumn();
+        hidden.setColumnCode("internal_note");
+        hidden.setColumnName("内部备注");
+        hidden.setDataType(MetaColumnType.STRING);
+        hidden.setHidden(true);
+
+        MetaTableException unknown = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("phnoe", "138"), List.of(name), false));
+        org.junit.jupiter.api.Assertions.assertTrue(unknown.getErrorInfo().getMsg().contains("phnoe"));
+        MetaTableException hiddenErr = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("internal_note", "x"), List.of(name, hidden), false));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenErr.getErrorInfo().getMsg().contains("internal_note"));
+        hidden.setColumnCode("name_display");
+        MetaTableException hiddenAlias = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("name_display", "x"), List.of(name, hidden), false));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenAlias.getErrorInfo().getMsg().contains("已隐藏"));
+        assertDoesNotThrow(() -> validator.validateValues(
+                Map.of("name", "ok", "id", 1, "creator_id", 2, "deleted", 0), List.of(name), false));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void referenceValueQueryAppliesTargetScopeAndDeletedFlag() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        validator.setJdbcTemplate(jdbc);
+        MetaDataScopeProvider scopeProvider = () -> new MetaDataScope(DataScopeEnum.ONLY_SELF, 42L, java.util.Set.of());
+        ObjectProvider<MetaDataScopeProvider> objectProvider = mock(ObjectProvider.class);
+        when(objectProvider.getIfAvailable()).thenReturn(scopeProvider);
+        validator.setDataScopeFilter(new MetaDataScopeFilter(objectProvider));
+
+        MetaTable target = new MetaTable();
+        target.setId(5L);
+        target.setTableCode("customer");
+        target.setTablePrefix("meta_");
+        target.setStatus(1);
+        when(metaTableRepository.findAllByDeletedFalse()).thenReturn(List.of(target));
+        MetaColumn ownerCol = new MetaColumn();
+        ownerCol.setColumnCode("owner_id");
+        ownerCol.setDataType(MetaColumnType.INTEGER);
+        ownerCol.setOwnerColumn(true);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(5L)).thenReturn(List.of(ownerCol));
+
+        MetaColumn ref = new MetaColumn();
+        ref.setColumnCode("customer_id");
+        ref.setColumnName("客户");
+        ref.setDataType(MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_customer");
+        ref.setReferenceColumn("id");
+
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), any(SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(1);
+        validator.validateReferenceValue(ref, 7L);
+
+        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<SqlParameterSource> params = org.mockito.ArgumentCaptor.forClass(SqlParameterSource.class);
+        org.mockito.Mockito.verify(jdbc).queryForObject(sql.capture(), params.capture(),
+                org.mockito.ArgumentMatchers.eq(Integer.class));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.getValue().contains("ref.deleted = 0"), sql.getValue());
+        org.junit.jupiter.api.Assertions.assertTrue(sql.getValue().contains("ref.\"owner_id\" = :refds_dsUid"), sql.getValue());
+        MapSqlParameterSource captured = (MapSqlParameterSource) params.getValue();
+        assertEquals(42L, captured.getValue("refds_dsUid"));
+
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), any(SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(0);
+        MetaTableException denied = assertThrows(MetaTableException.class,
+                () -> validator.validateReferenceValue(ref, 7L));
+        org.junit.jupiter.api.Assertions.assertTrue(denied.getErrorInfo().getMsg().contains("不在数据范围内"));
+
+        target.setStatus(0);
+        MetaTableException disabled = assertThrows(MetaTableException.class,
+                () -> validator.validateReferenceValue(ref, 7L));
+        org.junit.jupiter.api.Assertions.assertTrue(disabled.getErrorInfo().getMsg().contains("未启用"));
+    }
+
 }

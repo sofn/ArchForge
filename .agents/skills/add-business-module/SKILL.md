@@ -15,6 +15,23 @@ description: Use when a requirement needs a new business table or a new CRUD-sty
 
 ## 2. Define
 
+For prototypes and small internal tables served by the runtime, generate the physical schema offline:
+
+```bash
+./archforge meta ddl --table <table_code> --dir project-definition/meta
+```
+
+Review the complete CREATE TABLE and index SQL, then put it in the owning module's new Flyway migration.
+The command prints SQL and does not apply it. Physical tables remain owned by Flyway (ADR-0007); file mode aborts
+startup when a definition's physical table is missing. Runtime catalog/detail endpoints remain available with the
+designer disabled. Grant `<table_code>:list|add|edit|remove|import|export` through menus and role assignments;
+design management requires `meta-table:design`, and code generation requires `meta-table:generate`.
+
+Registering an existing business table makes it read-only by default. Use `writeEnabled: true` only when generic
+writes may intentionally bypass the owning module's business rules. Use `hidden: true` for fields whose values
+must be excluded from runtime lists/exports and rejected in writes, filters, and sorting. For long-lived tables
+with business rules, follow the generated-module path below.
+
 Write or update `project-definition/meta/<table_code>.yaml`. `tableCode` is lowercase with underscores; it becomes
 the module directory (`archforge-module-<table-code>`), the package (`com.lesofn.archforge.<tablecode>`), the HTTP
 path (`/admin/<table-code>`) and the permission prefix (`<table_code>:list|add|edit|remove|export|import`).

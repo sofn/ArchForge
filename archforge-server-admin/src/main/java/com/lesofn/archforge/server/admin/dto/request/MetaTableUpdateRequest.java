@@ -27,11 +27,15 @@ public class MetaTableUpdateRequest {
 
     private Boolean force;
 
+    /** For managed tables on PATCH: true allows generic runtime writes; false keeps them read-only. */
+    private Boolean writeEnabled;
+
     public MetaTable toTable() {
         MetaTable table = new MetaTable();
         table.setTableName(tableName);
         table.setDescription(description);
         table.setStatus(status);
+        table.setWriteEnabled(writeEnabled);
         return table;
     }
 

@@ -107,12 +107,15 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         if (table.getStatus() != null) {
             existing.setStatus(table.getStatus());
         }
+        if (table.getWriteEnabled() != null) {
+            existing.setWriteEnabled(table.getWriteEnabled());
+        }
         saveGuarded(existing);
     }
 
     @Override
     @Transactional
-    public void update(Long id, MetaTable table, List<MetaColumn> columns, Long operatorId) {
+    public void update(Long id, MetaTable table, List<MetaColumn> columns, Long operatorId, boolean force) {
         writeGuard.check();
         if (columns == null || columns.isEmpty()) {
             throw new MetaTableException(META_TABLE_COLUMNS_REQUIRED);
@@ -120,9 +123,10 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         MetaTable existing = findById(id);
         existing.setUpdaterId(operatorId);
 
+        List<MetaColumn> oldColumns = findColumns(id);
+        SchemaDiffEngine.resolveColumnIds(oldColumns, columns);
         validator.validate(existing, columns);
 
-        List<MetaColumn> oldColumns = findColumns(id);
         List<SchemaChange> changes = schemaDiffEngine.diff(existing, oldColumns, columns);
         if (changes.isEmpty()) {
             existing.setTableName(table.getTableName());
@@ -130,9 +134,16 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
             if (table.getStatus() != null) {
                 existing.setStatus(table.getStatus());
             }
+            if (table.getWriteEnabled() != null) {
+                existing.setWriteEnabled(table.getWriteEnabled());
+            }
             saveGuarded(existing);
             persistUpdatedColumns(id, oldColumns, columns, operatorId);
             return;
+        }
+        if (!force && changes.stream().anyMatch(c -> isDangerousType(c.getType()))) {
+            throw new MetaTableException(META_TABLE_EVOLUTION_INVALID, "包含删列、改名列或改字段类型等危险变更，未执行任何变更；请先调用 schema-preview 查看预览，" +
+                    "确认后在请求中设置 force=true 重试");
         }
 
         List<SchemaDdl> ddlStatements = alterTableDdlGenerator.generate(existing, changes);
@@ -152,6 +163,9 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         existing.setDescription(table.getDescription());
         if (table.getStatus() != null) {
             existing.setStatus(table.getStatus());
+        }
+        if (table.getWriteEnabled() != null) {
+            existing.setWriteEnabled(table.getWriteEnabled());
         }
         saveGuarded(existing);
 
@@ -221,6 +235,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         target.setRequired(source.getRequired());
         target.setSearchable(source.getSearchable());
         target.setListVisible(source.getListVisible());
+        target.setHidden(source.getHidden());
         target.setIndex(source.getIndex());
         target.setSort(source.getSort());
         target.setOptions(source.getOptions());
@@ -247,8 +262,9 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         if (columns == null || columns.isEmpty()) {
             return preview;
         }
-        validator.validate(existing, columns);
         List<MetaColumn> oldColumns = findColumns(id);
+        SchemaDiffEngine.resolveColumnIds(oldColumns, columns);
+        validator.validate(existing, columns);
         List<SchemaChange> changes = schemaDiffEngine.diff(existing, oldColumns, columns);
         List<SchemaDdl> ddlStatements = alterTableDdlGenerator.generate(existing, changes);
 
@@ -374,16 +390,18 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
     public void delete(Long id, boolean force) {
         writeGuard.check();
         MetaTable table = findById(id);
-        long dataCount = checkDelete(id);
-        if (dataCount > 0 && !force) {
-            throw new MetaTableException(META_TABLE_HAS_DATA, dataCount);
+        if (!table.isManagedTable()) {
+            long dataCount = checkDelete(id);
+            if (dataCount > 0 && !force) {
+                throw new MetaTableException(META_TABLE_HAS_DATA, dataCount);
+            }
+            // 存量登记行可能早于前缀校验：绝不 DROP 平台保留名的物理表
+            SqlIdentifier.validatePhysicalTableName(table.getTablePrefix(), table.getTableCode());
+            jdbcTemplate.getJdbcOperations().execute(ddlGenerator.generateDropTable(table.physicalTableName()));
         }
 
-        // 存量登记行可能早于前缀校验：绝不 DROP 平台保留名的物理表
-        SqlIdentifier.validatePhysicalTableName(table.getTablePrefix(), table.getTableCode());
-        jdbcTemplate.getJdbcOperations().execute(ddlGenerator.generateDropTable(table.physicalTableName()));
-
-        // 软删列与表（物理表已 DROP）：硬删会撞 sys_meta_table_migration 的外键
+        // 纳管表（tablePrefix 为空）只注销元数据，绝不触碰业务物理表；设计器表物理表已 DROP。
+        // 软删列与表避免撞 sys_meta_table_migration 的外键。
         List<MetaColumn> columns = metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(id);
         columns.forEach(c -> c.setDeleted(true));
         metaColumnRepository.saveAll(columns);
@@ -457,6 +475,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         copy.setRequired(source.getRequired());
         copy.setSearchable(source.getSearchable());
         copy.setListVisible(source.getListVisible());
+        copy.setHidden(source.getHidden());
         copy.setIndex(source.getIndex());
         copy.setIndexType(source.getIndexType());
         copy.setIndexGroup(source.getIndexGroup());

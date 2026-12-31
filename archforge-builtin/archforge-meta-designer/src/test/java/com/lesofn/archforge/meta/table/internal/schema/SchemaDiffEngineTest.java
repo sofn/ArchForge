@@ -17,6 +17,23 @@ class SchemaDiffEngineTest {
     private final SchemaDiffEngine engine = new SchemaDiffEngine(resolver);
 
     @Test
+    void idLessExistingColumnsMatchByCodeWithoutDropOrAdd() {
+        MetaColumn oldCol = column("title", MetaColumnType.STRING, 50);
+        oldCol.setId(101L);
+        MetaColumn detached = column("title", MetaColumnType.STRING, 50);
+        detached.setId(null);
+        detached.setColumnName("新标题");
+        MetaColumn added = column("extra", MetaColumnType.STRING, 50);
+        added.setId(null);
+
+        List<SchemaChange> changes = engine.diff(table(), List.of(oldCol), List.of(detached, added));
+
+        assertEquals(1, changes.size(), changes.toString());
+        assertEquals(SchemaChangeType.ADD_COLUMN, changes.get(0).getType());
+        assertEquals(Long.valueOf(101L), detached.getId());
+    }
+
+    @Test
     void shouldDetectAddedColumn() {
         MetaColumn oldCol = column("old", MetaColumnType.STRING, 50);
         MetaColumn newCol = column("new", MetaColumnType.STRING, 50);

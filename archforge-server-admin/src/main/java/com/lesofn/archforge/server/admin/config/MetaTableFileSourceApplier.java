@@ -51,6 +51,12 @@ public class MetaTableFileSourceApplier implements ApplicationRunner {
         Duration lockTimeout = environment.getProperty("arch-forge.meta.apply-lock-timeout", Duration.class,
                 Duration.ofSeconds(60));
         SyncReport report = definitionService.materialize(source, lockTimeout);
+        if (report.hasMissingPhysicalTables()) {
+            throw new IllegalStateException("arch-forge.meta.source=file startup aborted: physical table(s) missing for " +
+                    String.join(", ", report.missingPhysicalTables()) +
+                    ". Physical tables are owned by Flyway (ADR-0007) — apply the Flyway migration first " +
+                    "(generate reviewed CREATE TABLE SQL offline via 'archforge meta ddl').");
+        }
         for (String line : report.lines()) {
             if (line.startsWith("!")) {
                 log.warn("  meta file-source: {}", line);

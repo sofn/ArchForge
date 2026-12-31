@@ -37,3 +37,14 @@ tasks.register<JavaExec>("codegen") {
     // CodeGenCli takes the working directory as the project root unless --project-root is given
     workingDir = rootDir
 }
+
+// Offline Flyway DDL print (ADR-0007): definition YAML → reviewed CREATE TABLE + index SQL. No database, no Spring context.
+//   ./gradlew -q :archforge-builtin:archforge-meta-designer:metaDdl --args="--table customer"
+tasks.register<JavaExec>("metaDdl") {
+    group = "codegen"
+    description = "Print CREATE TABLE and index DDL for a meta-table definition YAML."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.lesofn.archforge.meta.table.internal.ddl.DdlCli")
+    jvmArgs("--enable-preview")
+    workingDir = rootDir
+}

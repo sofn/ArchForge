@@ -67,8 +67,13 @@ class MetaTablePermissionCoverageTest {
                 continue;
             }
             SaCheckPermission permission = method.getAnnotation(SaCheckPermission.class);
-            if (permission == null || !StpAdminUtil.TYPE.equals(permission.type()) || Arrays.stream(permission.value())
-                    .noneMatch(value -> value.startsWith("meta-table:"))) {
+            String expected = "generate".equals(method.getName()) ? "meta-table:generate" : "meta-table:design";
+            if (permission == null || !StpAdminUtil.TYPE.equals(permission.type()) ||
+                    !Arrays.equals(new String[] {
+                            expected
+                    }, permission.value()) || Arrays.stream(permission.value())
+                            .anyMatch(v -> Set.of("meta-table:list", "meta-table:add", "meta-table:edit",
+                                    "meta-table:remove").contains(v))) {
                 unguarded.add(method.getName());
             }
         }

@@ -3,6 +3,9 @@ package com.lesofn.archforge.meta.table.internal.util;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,6 +41,18 @@ public final class DisplayExpression {
      * @throws MetaTableException 表达式不在白名单文法内
      */
     public static String render(String expression, String refAlias) {
+        return render(expression, refAlias, column -> {
+        });
+    }
+
+    /** Returns only actual reference terms; text inside string literals is never a column reference. */
+    public static Set<String> referencedColumns(String expression) {
+        Set<String> columns = new HashSet<>();
+        render(expression, "ref", columns::add);
+        return Set.copyOf(columns);
+    }
+
+    private static String render(String expression, String refAlias, Consumer<String> columnConsumer) {
         if (expression == null || expression.isBlank()) {
             throw invalid("不能为空");
         }
@@ -51,7 +66,9 @@ public final class DisplayExpression {
         while (true) {
             int literalEnd = matchLiteralEnd(expression, pos);
             if (refTerm.region(pos, length).lookingAt()) {
-                sql.append(refAlias).append('.').append(SqlIdentifier.quote(refTerm.group(1).toLowerCase(Locale.ROOT)));
+                String column = refTerm.group(1).toLowerCase(Locale.ROOT);
+                columnConsumer.accept(column);
+                sql.append(refAlias).append('.').append(SqlIdentifier.quote(column));
                 if (refTerm.group(2) != null) {
                     sql.append("::").append(refTerm.group(2).toLowerCase(Locale.ROOT));
                 }

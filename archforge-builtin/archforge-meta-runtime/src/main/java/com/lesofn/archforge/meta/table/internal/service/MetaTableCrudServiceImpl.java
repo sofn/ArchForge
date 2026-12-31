@@ -27,14 +27,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PGobject;
@@ -65,10 +65,12 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         TableSnapshot definition = load(tableCode);
         MetaTable table = definition.table();
         List<MetaColumn> columns = definition.columns();
-        validator.validateValues(row, columns, true);
-        dataScopeFilter.checkRowInScope(columns, row);
+        requireWritable(table);
+        Map<String, Object> effectiveRow = defaultOwnerValue(columns, row, currentUid);
+        validator.validateValues(effectiveRow, columns, true);
+        dataScopeFilter.checkRowInScope(columns, effectiveRow);
         try {
-            return inserter.insert(table, columns, row, currentUid);
+            return inserter.insert(table, columns, effectiveRow, currentUid);
         } catch (DuplicateKeyException e) {
             throw UniqueViolations.toValidationError(e, table.physicalTableName(), columns);
         }
@@ -81,6 +83,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         TableSnapshot definition = load(tableCode);
         MetaTable table = definition.table();
         List<MetaColumn> columns = definition.columns();
+        requireWritable(table);
         validator.validateValues(row, columns, false);
         dataScopeFilter.checkUpdatedRow(columns, row);
 
@@ -115,6 +118,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         TableSnapshot definition = load(tableCode);
         MetaTable table = definition.table();
         List<MetaColumn> columns = definition.columns();
+        requireWritable(table);
         String physicalName = SqlIdentifier.quote(table.physicalTableName());
         MapSqlParameterSource params = new MapSqlParameterSource();
         params.addValue("id", dataId);
@@ -141,16 +145,19 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         String physicalName = SqlIdentifier.quote(table.physicalTableName());
         String mainAlias = "main";
         List<String> selectColumns = ReferenceDisplayBuilder.buildSelectColumns(columns, mainAlias);
-        List<String> joins = ReferenceDisplayBuilder.buildJoins(columns, mainAlias);
 
         MapSqlParameterSource params = new MapSqlParameterSource();
-        String whereClause = buildWhereClause(columns, query.filters(), params, mainAlias) + dataScopeFilter.buildClause(
-                columns, mainAlias, params);
+        MetaTableQueryFilters.FilterCondition filter = MetaTableQueryFilters.build(validator, columns, query.filters(),
+                mainAlias);
+        params.addValues(filter.params().getValues());
+        String scopeClause = dataScopeFilter.buildClause(columns, mainAlias, params);
+        List<String> joins = referenceJoins(columns, mainAlias, params);
 
         String fromClause = " FROM " + physicalName + " " + mainAlias + " " + String.join(" ", joins);
         long total = -1L;
         if (!query.skipCount()) {
-            String countSql = "SELECT COUNT(*)" + fromClause + " WHERE " + mainAlias + ".deleted = 0" + whereClause;
+            String countSql = "SELECT COUNT(*)" + fromClause + " WHERE " + mainAlias + ".deleted = 0" + filter.sql() +
+                    scopeClause;
             Long count = jdbcTemplate.queryForObject(countSql, params, Long.class);
             total = count == null ? 0L : count;
         }
@@ -163,7 +170,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
 
         String orderClause = buildOrderClause(columns, mainAlias, query.orderBy(), query.orderDir());
         String querySql = "SELECT " + String.join(", ", selectColumns) + fromClause + " WHERE " + mainAlias +
-                ".deleted = 0" + whereClause + " ORDER BY " + orderClause + " LIMIT :limit OFFSET :offset";
+                ".deleted = 0" + filter.sql() + scopeClause + " ORDER BY " + orderClause + " LIMIT :limit OFFSET :offset";
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(querySql, params);
         List<Map<String, Object>> converted = rows.stream().map(this::convertRow).toList();
@@ -180,7 +187,9 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         String column = orderBy == null || orderBy.isBlank() ? "id" : orderBy;
         Set<String> allowed = new HashSet<>(AUDIT_ORDER_COLUMNS);
         for (MetaColumn metaColumn : columns) {
-            allowed.add(metaColumn.getColumnCode());
+            if (!metaColumn.isHiddenColumn()) {
+                allowed.add(metaColumn.getColumnCode());
+            }
         }
         if (!allowed.contains(column)) {
             throw new MetaTableException(META_QUERY_PARAM_INVALID, "排序字段不允许: " + orderBy);
@@ -202,140 +211,82 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
     }
 
     @Override
-    public void export(String tableCode, MetaDataFormat format, OutputStream out) {
-        exporter.export(tableCode, format, out);
+    public void export(String tableCode, MetaDataFormat format, @Nullable Map<String, Object> filters, OutputStream out) {
+        exporter.export(tableCode, format, filters, out);
     }
 
     @Override
+    @Transactional
     public ImportResponse importData(String tableCode, MetaDataFormat format, InputStream in, Long currentUid) {
+        requireWritable(load(tableCode).table());
         return importer.importData(tableCode, format, in, currentUid);
     }
 
-    private String buildWhereClause(List<MetaColumn> columns, Map<String, Object> filters, MapSqlParameterSource params,
-            String mainAlias) {
-        if (filters == null || filters.isEmpty()) {
+    private List<String> referenceJoins(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params) {
+        return ReferenceDisplayBuilder.buildJoins(columns, mainAlias,
+                column -> referenceScopeClause(column, params));
+    }
+
+    private String referenceScopeClause(MetaColumn column, MapSqlParameterSource params) {
+        String refTable = column.getReferenceTable();
+        if (refTable == null || SqlIdentifier.isPlatformTableName(refTable)) {
             return "";
         }
-        Map<String, MetaColumn> columnMap = columns.stream()
-                .collect(Collectors.toMap(MetaColumn::getColumnCode, c -> c, (a, b) -> a));
-        StringBuilder sb = new StringBuilder();
-        int index = 0;
-        for (Map.Entry<String, Object> entry : filters.entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            if (value == null || isEmptyFilterValue(value)) {
-                continue;
+        return registry.findByPhysicalTable(refTable).map(target -> {
+            if (ReferenceDisplayBuilder.referencesHiddenColumn(column, target.columns())) {
+                return " AND 1 = 0";
             }
-            FilterPath filterPath = parseFilterKey(columnMap, key);
-            if (filterPath == null || !filterPath.column().isSearchableColumn()) {
-                continue;
+            return dataScopeFilter.buildClause(target.columns(), ReferenceDisplayBuilder.refAlias(column.getColumnCode()),
+                    params, "dsr_" + column.getColumnCode() + "_");
+        }).orElse(" AND 1 = 0");
+    }
+
+    private static void requireWritable(MetaTable table) {
+        if (table.isManagedTable() && !table.isWriteEnabledColumn()) {
+            throw new MetaTableException(MetaTableErrorCode.META_TABLE_READ_ONLY, "该表为纳管的已有业务表；确需通过元表格写入请先显式开启 writeEnabled=true（PATCH /admin/meta-table/{tableCode} " +
+                    "或定义 YAML writeEnabled: true）");
+        }
+    }
+
+    private static Map<String, Object> defaultOwnerValue(List<MetaColumn> columns, Map<String, Object> row,
+            @Nullable Long currentUid) {
+        if (currentUid == null) {
+            return row;
+        }
+        java.util.Optional<MetaColumn> owner = columns.stream()
+                .filter(MetaColumn::isOwnerColumn)
+                .min(Comparator.comparing(MetaColumn::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
+        if (owner.isEmpty() || row.get(owner.get().getColumnCode()) != null) {
+            return row;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>(row);
+        copy.put(owner.get().getColumnCode(), currentUid);
+        return copy;
+    }
+
+    private void appendUpdateColumns(
+            List<MetaColumn> columns,
+            Map<String, Object> row,
+            List<String> sets,
+            MapSqlParameterSource params) {
+        for (MetaColumn column : columns) {
+            if (!column.isHiddenColumn() && row.containsKey(column.getColumnCode())) {
+                Object value = row.get(column.getColumnCode());
+                String quoted = SqlIdentifier.quote(column.getColumnCode());
+                if (value == null) {
+                    sets.add(quoted + " = NULL");
+                } else {
+                    sets.add(quoted + " = :" + column.getColumnCode());
+                    params.addValue(column.getColumnCode(), validator.convertValue(column, value));
+                }
             }
-            MetaColumn column = filterPath.column();
-            // never derived from the key: a tab or quote in it would end the parameter name and continue as SQL
-            String paramName = "filter_" + index++;
-            String jsonPath = filterPath.jsonPath();
-            if (jsonPath != null) {
-                params.addValue(paramName, value.toString());
-                sb.append(" AND ")
-                        .append(buildJsonPathExpression(column, jsonPath, paramName, mainAlias));
-            } else if (isRangeSearch(column, value)) {
-                appendRangeCondition(sb, column, key, value, paramName, params, mainAlias);
-            } else if (isLikeSearch(column)) {
-                params.addValue(paramName, "%" + value + "%");
-                sb.append(" AND ").append(mainAlias).append(".").append(SqlIdentifier.quote(key)).append("::text LIKE :")
-                        .append(paramName);
-            } else {
-                params.addValue(paramName, validator.convertValue(column, value));
-                sb.append(" AND ").append(mainAlias).append(".").append(SqlIdentifier.quote(key)).append(" = :")
-                        .append(paramName);
-            }
-        }
-        return sb.toString();
-    }
-
-    private @Nullable FilterPath parseFilterKey(Map<String, MetaColumn> columnMap, String key) {
-        int dot = key.indexOf('.');
-        if (dot > 0) {
-            String columnCode = key.substring(0, dot);
-            MetaColumn column = columnMap.get(columnCode);
-            if (column != null) {
-                return new FilterPath(column, key.substring(dot + 1));
-            }
-        }
-        MetaColumn column = columnMap.get(key);
-        return column == null ? null : new FilterPath(column, null);
-    }
-
-    private boolean isLikeSearch(MetaColumn column) {
-        return "LIKE".equalsIgnoreCase(resolveSearchType(column));
-    }
-
-    private boolean isRangeSearch(MetaColumn column, Object value) {
-        if (!"RANGE".equalsIgnoreCase(resolveSearchType(column))) {
-            return false;
-        }
-        return (value instanceof Map<?, ?> map && (map.containsKey("start") || map.containsKey("end"))) ||
-                (value instanceof List<?> list && list.size() == 2);
-    }
-
-    private String resolveSearchType(MetaColumn column) {
-        if (column.getSearchType() != null && !column.getSearchType().isEmpty()) {
-            return column.getSearchType();
-        }
-        return switch (column.getDataType()) {
-            case STRING, TEXT, ENUM, JSON, GEO -> "LIKE";
-            default -> "EXACT";
-        };
-    }
-
-    private void appendRangeCondition(StringBuilder sb, MetaColumn column, String key, Object value, String paramName,
-            MapSqlParameterSource params, String mainAlias) {
-        Object start = null;
-        Object end = null;
-        if (value instanceof Map<?, ?> map) {
-            start = map.get("start");
-            end = map.get("end");
-        } else if (value instanceof List<?> list) {
-            start = list.get(0);
-            end = list.get(1);
-        }
-        String quoted = mainAlias + "." + SqlIdentifier.quote(key);
-        if (start != null && !isEmptyFilterValue(start)) {
-            params.addValue(paramName + "_start", validator.convertValue(column, start));
-            sb.append(" AND ").append(quoted).append(" >= :").append(paramName).append("_start");
-        }
-        if (end != null && !isEmptyFilterValue(end)) {
-            params.addValue(paramName + "_end", validator.convertValue(column, end));
-            sb.append(" AND ").append(quoted).append(" <= :").append(paramName).append("_end");
         }
     }
 
-    private boolean isEmptyFilterValue(Object value) {
-        if (value == null) {
-            return true;
-        }
-        if (value instanceof String string) {
-            return string.isEmpty();
-        }
-        if (value instanceof Collection<?> collection) {
-            return collection.isEmpty();
-        }
-        return false;
-    }
-
-    private String buildJsonPathExpression(MetaColumn column, String jsonPath, String paramName,
-            String mainAlias) {
-        String quoted = mainAlias + "." + SqlIdentifier.quote(column.getColumnCode());
-        String[] parts = jsonPath.split("\\.");
-        if (parts.length == 1) {
-            return quoted + " ->> '" + parts[0].replace("'", "''") + "' LIKE :" + paramName;
-        }
-        return quoted + " #>> ARRAY[" + java.util.Arrays.stream(parts)
-                .map(p -> "'" + p.replace("'", "''") + "'")
-                .collect(Collectors.joining(", ")) + "] LIKE :" + paramName;
-    }
-
-    private record FilterPath(MetaColumn column, @Nullable String jsonPath) {
+    private TableSnapshot load(String tableCode) {
+        return registry.find(tableCode)
+                .filter(s -> s.table().isEnabled())
+                .orElseThrow(() -> new MetaTableException(META_TABLE_NOT_EXISTS));
     }
 
     private Map<String, Object> convertRow(Map<String, Object> row) {
@@ -371,28 +322,5 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         } catch (SQLException e) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "读取数组字段失败");
         }
-    }
-
-    private void appendUpdateColumns(
-            List<MetaColumn> columns,
-            Map<String, Object> row,
-            List<String> sets,
-            MapSqlParameterSource params) {
-        for (MetaColumn column : columns) {
-            if (row.containsKey(column.getColumnCode())) {
-                Object value = row.get(column.getColumnCode());
-                String quoted = SqlIdentifier.quote(column.getColumnCode());
-                if (value == null) {
-                    sets.add(quoted + " = NULL");
-                } else {
-                    sets.add(quoted + " = :" + column.getColumnCode());
-                    params.addValue(column.getColumnCode(), validator.convertValue(column, value));
-                }
-            }
-        }
-    }
-
-    private TableSnapshot load(String tableCode) {
-        return registry.find(tableCode).orElseThrow(() -> new MetaTableException(META_TABLE_NOT_EXISTS));
     }
 }

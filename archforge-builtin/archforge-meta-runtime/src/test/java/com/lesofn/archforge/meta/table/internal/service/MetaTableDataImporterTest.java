@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -21,6 +20,8 @@ import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import com.lesofn.archforge.meta.table.internal.config.MetaTableTransferProperties;
+import com.lesofn.archforge.meta.table.internal.dao.MetaTableRepository;
+import com.lesofn.archforge.meta.table.internal.dao.MetaColumnRepository;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
 import java.io.ByteArrayInputStream;
@@ -42,13 +43,27 @@ class MetaTableDataImporterTest {
     private MetaDefinitionRegistry registry;
     private MetaTableTransferProperties properties;
     private MetaTableDataImporter importer;
+    private MetaTableValidator validator;
 
     @BeforeEach
     void setUp() {
         jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         registry = mock(MetaDefinitionRegistry.class);
         properties = new MetaTableTransferProperties();
-        importer = new MetaTableDataImporter(registry, jdbcTemplate, new MetaTableValidator(), properties, mock(
+        validator = new MetaTableValidator();
+        validator.setJdbcTemplate(jdbcTemplate);
+        MetaTableRepository tables = mock(MetaTableRepository.class);
+        MetaColumnRepository columns = mock(MetaColumnRepository.class);
+        MetaTable target = new MetaTable();
+        target.setId(5L);
+        target.setTableCode("target");
+        target.setTablePrefix("meta_");
+        target.setStatus(1);
+        when(tables.findAllByDeletedFalse()).thenReturn(List.of(target));
+        when(columns.findByTableIdAndDeletedFalseOrderBySortAsc(5L)).thenReturn(List.of());
+        validator.setMetaTableRepository(tables);
+        validator.setMetaColumnRepository(columns);
+        importer = new MetaTableDataImporter(registry, jdbcTemplate, validator, properties, mock(
                 MetaDataScopeFilter.class));
     }
 
@@ -121,7 +136,8 @@ class MetaTableDataImporterTest {
                         c,3
                         """));
 
-        assertTrue(String.valueOf(e.getMessage()).contains("已处理 2 行"));
+        assertTrue(String.valueOf(e.getMessage()).contains("未导入任何数据"));
+        verify(jdbcTemplate, times(0)).batchUpdate(anyString(), any(SqlParameterSource[].class));
     }
 
     @Test
@@ -145,7 +161,7 @@ class MetaTableDataImporterTest {
 
     @Test
     void duplicateReferenceValuesHitDatabaseOnlyOnce() {
-        when(jdbcTemplate.queryForObject(anyString(), anyMap(), eq(Integer.class)))
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class)))
                 .thenReturn(1);
 
         ImportResponse response = importCsv(refColumns(), """
@@ -155,7 +171,7 @@ class MetaTableDataImporterTest {
                 """);
 
         assertEquals(2, response.getSuccess());
-        verify(jdbcTemplate, times(1)).queryForObject(anyString(), anyMap(), eq(Integer.class));
+        verify(jdbcTemplate, times(1)).queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class));
 
         ArgumentCaptor<SqlParameterSource[]> batchCaptor = ArgumentCaptor.forClass(SqlParameterSource[].class);
         verify(jdbcTemplate).batchUpdate(anyString(), batchCaptor.capture());
@@ -164,7 +180,7 @@ class MetaTableDataImporterTest {
 
     @Test
     void missingReferenceFailsEveryDependentRow() {
-        when(jdbcTemplate.queryForObject(anyString(), anyMap(), eq(Integer.class)))
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class)))
                 .thenReturn(0);
 
         ImportResponse response = importCsv(refColumns(), """
@@ -175,14 +191,14 @@ class MetaTableDataImporterTest {
 
         assertEquals(0, response.getSuccess());
         assertEquals(2, response.getFailed());
-        assertTrue(response.getErrors().get(0).contains("引用的记录不存在: 7"));
+        assertTrue(response.getErrors().get(0).contains("不存在、已删除或不在数据范围内: 7"));
     }
 
     @Test
     void importNeverMutatesTheDefinitionColumns() {
         // Definitions can be a pinned snapshot shared by every request (MetaDefinitionRegistry).
         List<MetaColumn> columns = refColumns();
-        when(jdbcTemplate.queryForObject(anyString(), anyMap(), eq(Integer.class)))
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class)))
                 .thenReturn(1);
 
         importCsv(columns, """
@@ -232,6 +248,7 @@ class MetaTableDataImporterTest {
         MetaTable table = new MetaTable();
         table.setTableCode("t1");
         table.setTablePrefix("meta_");
+        table.setStatus(1);
         return table;
     }
 

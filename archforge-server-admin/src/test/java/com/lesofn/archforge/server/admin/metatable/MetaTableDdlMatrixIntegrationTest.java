@@ -375,7 +375,7 @@ class MetaTableDdlMatrixIntegrationTest extends AbstractIntegrationTest {
         List<MetaColumn> columns = new ArrayList<>(adminService.findColumns(java.util.Objects.requireNonNull(table.getId())));
         mutator.accept(columns);
         adminService.update(java.util.Objects.requireNonNull(table.getId()), adminService.findById(java.util.Objects
-                .requireNonNull(table.getId())), columns, 1L);
+                .requireNonNull(table.getId())), columns, 1L, true);
     }
 
     private MetaColumn column(String code, MetaColumnType type) {

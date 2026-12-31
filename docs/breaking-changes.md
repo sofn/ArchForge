@@ -4,6 +4,31 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **Designer operations require `meta-table:design`.** Grant this permission to roles that manage definitions,
+  inspect physical tables, or export migrations. Code generation retains `meta-table:generate`. Runtime row
+  permissions and the old global `meta-table:list/add/edit/remove` grants do not authorize designer operations.
+
+- **Deleting a managed table unregisters its definition and preserves the physical table and data.** Managed
+  tables (empty `tablePrefix`) are read-only through generic data APIs by default; explicitly set `writeEnabled: true`
+  only when bypassing the owning module's business rules is intended. Designer-created tables retain the row-count
+  guard before physical deletion. Schema updates match omitted column IDs by `columnCode`; destructive changes
+  require `force: true` after reviewing the schema preview.
+
+- **File mode requires physical tables at startup.** Generate reviewed SQL with `./archforge meta ddl`, place it
+  in a module's Flyway migration directory, and apply it before starting with `arch-forge.meta.source=file`.
+  Missing physical tables now abort startup. Disabled definitions are unavailable to runtime data APIs.
+
+- **Hidden fields are enforced by the server.** `hidden: true` removes values from lists and all exports and
+  rejects writes, filtering, and sorting on those fields. Unknown row/filter keys now fail validation. Reference
+  targets must be visible within the caller's data scope and not soft-deleted; REFERENCE codes are limited to
+  55 characters to leave room for the `_display` suffix.
+
+- **Data export defaults to CSV.** Pass `format=EXCEL` for the previous format. CSV uses raw enum values, boolean
+  values, and reference IDs for re-import; numeric negatives remain unchanged. The optional `filters` query
+  parameter accepts a JSON object with the same filters as the list endpoint. Failed export preparation returns
+  the standard error response before download headers are committed; failed import batches roll back together.
+  Unspecified string search modes use LIKE, with literal `%` and `_` escaped. Existing explicit search modes remain.
+
 - **Runtime definitions remain readable when the designer is disabled.** `POST /admin/meta-table` and
   `GET /admin/meta-table/{tableCode}` now return enabled, nondeleted runtime definitions through the registry.
   Definition writes still require `arch-forge.designer.enabled=true`. The dedicated designer read paths are

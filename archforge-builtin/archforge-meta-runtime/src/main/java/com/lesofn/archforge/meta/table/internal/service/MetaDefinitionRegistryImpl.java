@@ -32,12 +32,33 @@ public class MetaDefinitionRegistryImpl implements MetaDefinitionRegistry {
     private volatile @Nullable Map<String, TableSnapshot> pinned;
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<TableSnapshot> find(String tableCode) {
         Map<String, TableSnapshot> view = pinned;
         if (view != null) {
-            return Optional.ofNullable(view.get(tableCode));
+            return Optional.ofNullable(view.get(tableCode)).filter(s -> s.table().isEnabled());
         }
-        return tableRepository.findByTableCodeAndDeletedFalse(tableCode).map(this::snapshot);
+        return tableRepository.findByTableCodeAndDeletedFalse(tableCode)
+                .filter(MetaTable::isEnabled)
+                .map(this::snapshot);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<TableSnapshot> findByPhysicalTable(String physicalName) {
+        Map<String, TableSnapshot> view = pinned;
+        if (view != null) {
+            return view.values().stream()
+                    .filter(s -> s.table().isEnabled() && !Boolean.TRUE.equals(s.table().getDeleted()))
+                    .filter(s -> physicalName.equals(s.table().physicalTableName()))
+                    .sorted(Comparator.comparing(s -> s.table().getTableCode()))
+                    .findFirst();
+        }
+        return tableRepository.findAllByDeletedFalse().stream()
+                .filter(t -> t.isEnabled() && physicalName.equals(t.physicalTableName()))
+                .sorted(Comparator.comparing(MetaTable::getTableCode))
+                .findFirst()
+                .map(this::snapshot);
     }
 
     @Override

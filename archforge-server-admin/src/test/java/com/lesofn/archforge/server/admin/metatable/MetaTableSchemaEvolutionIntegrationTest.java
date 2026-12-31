@@ -154,7 +154,7 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
         columns.forEach(c -> c.setDataType(MetaColumnType.INTEGER));
 
         MetaTableException exception = assertThrows(MetaTableException.class,
-                () -> adminService.update(id, renameTo(adminService.findById(id)), columns, 1L));
+                () -> adminService.update(id, renameTo(adminService.findById(id)), columns, 1L, true));
 
         assertEquals(MetaTableErrorCode.META_TABLE_EVOLUTION_INVALID, errorCode(exception));
         assertEquals("text", columnDataType("meta_p1itlossy", "note"),
@@ -169,7 +169,7 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
         List<MetaColumn> columns = adminService.findColumns(id);
         columns.forEach(c -> c.setLength(300));
 
-        adminService.update(id, renameTo(adminService.findById(id)), columns, 1L);
+        adminService.update(id, renameTo(adminService.findById(id)), columns, 1L, true);
 
         assertTrue(java.util.Objects.requireNonNull(columnDataType("meta_p1itwiden", "note")).startsWith("character varying"));
         Map<String, Object> stored = jdbc.queryForMap(
@@ -197,7 +197,7 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
 
         List<MetaColumn> withoutLegacy = new ArrayList<>(adminService.findColumns(id));
         withoutLegacy.removeIf(c -> c.getColumnCode().equals("legacy"));
-        adminService.update(id, renameTo(adminService.findById(id)), withoutLegacy, 1L);
+        adminService.update(id, renameTo(adminService.findById(id)), withoutLegacy, 1L, true);
 
         List<MetaColumn> withLegacyAgain = new ArrayList<>(adminService.findColumns(id));
         withLegacyAgain.add(stringColumn("legacy", null));

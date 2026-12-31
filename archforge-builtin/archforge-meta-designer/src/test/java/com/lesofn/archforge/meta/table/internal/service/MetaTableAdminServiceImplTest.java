@@ -157,6 +157,33 @@ class MetaTableAdminServiceImplTest {
     }
 
     @Test
+    void typeChangeWithoutForceIsRejectedBeforePreflightOrDdl() {
+        stubDiff(List.of(typeChange()), "SELECT COUNT(*) LOSS", List.of("ALTER TABLE DROP"));
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+
+        assertEquals(MetaTableErrorCode.META_TABLE_EVOLUTION_INVALID.getCode(), e.getErrorInfo().getCode());
+        verify(jdbcOperations, never()).execute(anyString());
+        verify(migrationService, never()).saveAll(anyList());
+    }
+
+    @Test
+    void managedTableDeleteUnregistersWithoutDroppingPhysicalTable() {
+        existing.setTablePrefix("");
+        MetaColumn col = existingColumn();
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(col));
+
+        service.delete(TABLE_ID, false);
+
+        verify(jdbcOperations, never()).execute(anyString());
+        assertEquals(true, existing.getDeleted());
+        assertEquals(true, col.getDeleted());
+        verify(metaColumnRepository).saveAll(List.of(col));
+        verify(metaTableRepository).saveAndFlush(existing);
+    }
+
+    @Test
     void castFailureDuringTypePreflightMappedToBusinessError() {
         SchemaChange change = typeChange();
         stubDiff(List.of(change), "SELECT COUNT(*) LOSS", List.of());
@@ -164,7 +191,7 @@ class MetaTableAdminServiceImplTest {
                 .thenThrow(new BadSqlGrammarException("q", "sql", new SQLException("invalid input syntax for integer")));
 
         assertThrows(MetaTableException.class,
-                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true));
 
         verify(jdbcOperations, never()).execute(anyString());
     }
@@ -176,7 +203,7 @@ class MetaTableAdminServiceImplTest {
         when(jdbcOperations.queryForObject("SELECT COUNT(*) LOSS", Long.class)).thenReturn(4L);
 
         assertThrows(MetaTableException.class,
-                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true));
 
         verify(jdbcOperations, never()).execute(anyString());
     }
@@ -188,7 +215,7 @@ class MetaTableAdminServiceImplTest {
         stubDiff(List.of(change), "SELECT COUNT(*) LOSS", List.of(alterSql));
         when(jdbcOperations.queryForObject("SELECT COUNT(*) LOSS", Long.class)).thenReturn(0L);
 
-        service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L);
+        service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true);
 
         verify(jdbcOperations).execute(alterSql);
     }
@@ -228,7 +255,7 @@ class MetaTableAdminServiceImplTest {
         drop.setOldColumn(old);
         stubDiff(List.of(drop), null, List.of("ALTER TABLE \"meta_orders\" DROP COLUMN \"name\""));
 
-        service.update(TABLE_ID, incoming(), List.of(newColumn()), 42L);
+        service.update(TABLE_ID, incoming(), List.of(newColumn()), 42L, true);
 
         InOrder order = inOrder(metaColumnRepository);
         order.verify(metaColumnRepository).save(old);

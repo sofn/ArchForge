@@ -23,6 +23,26 @@ class MetaCommandTest {
         assertTrue(args.contains("--spring.main.web-application-type=none"), args.toString());
         assertTrue(args.contains("--arch-forge.scheduler.enabled=false"), args.toString());
         assertTrue(args.contains("--arch-forge.meta.sync.mode=check"), args.toString());
+        assertTrue(args.contains("--spring.devtools.restart.enabled=false"), args.toString());
+    }
+
+    @Test
+    void syncEnvironmentDisablesDevtoolsRestartAndKeepsExistingToolOptions() {
+        assertEquals("-Dspring.devtools.restart.enabled=false",
+                MetaCommand.syncEnvironment("u", "p", null).get("JAVA_TOOL_OPTIONS"));
+        assertEquals("-Dspring.devtools.restart.enabled=false -Xmx1g",
+                MetaCommand.syncEnvironment("u", "p", "-Xmx1g").get("JAVA_TOOL_OPTIONS"));
+        assertEquals("p", MetaCommand.syncEnvironment("u", "p", null).get("DB_PASSWORD"));
+    }
+
+    @Test
+    void ddlArgsPassDefinitionDirectoryAndOptionalTable() {
+        MetaCommand.SyncOptions options = new MetaCommand.SyncOptions();
+        assertEquals(List.of("--definition-dir", "/tmp/defs"),
+                MetaCommand.ddlArgs(Path.of("/tmp/defs"), options));
+        options.table = "customer";
+        assertEquals(List.of("--definition-dir", "/tmp/defs", "--table", "customer"),
+                MetaCommand.ddlArgs(Path.of("/tmp/defs"), options));
     }
 
     @Test

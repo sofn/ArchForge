@@ -86,6 +86,33 @@ class MetaDefinitionRegistryImplTest {
         verify(tableRepository, never()).findByTableCodeAndDeletedFalse("orders");
     }
 
+    @Test
+    void disabledTablesAreInvisibleToFindAndFindByPhysicalTable() {
+        MetaTable disabled = table(9L, "disabled");
+        disabled.setTablePrefix("meta_");
+        disabled.setStatus(0);
+        when(tableRepository.findByTableCodeAndDeletedFalse("disabled")).thenReturn(Optional.of(disabled));
+        when(tableRepository.findAllByDeletedFalse()).thenReturn(List.of(disabled));
+        when(columnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(9L)).thenReturn(List.of());
+
+        assertTrue(registry.find("disabled").isEmpty());
+        assertTrue(registry.findByPhysicalTable("meta_disabled").isEmpty());
+
+        registry.pin();
+        assertTrue(registry.find("disabled").isEmpty());
+        assertTrue(registry.findByPhysicalTable("meta_disabled").isEmpty());
+    }
+
+    @Test
+    void findByPhysicalTableMatchesPrefixAndCode() {
+        MetaTable orders = table(1L, "orders");
+        orders.setTablePrefix("meta_");
+        when(tableRepository.findAllByDeletedFalse()).thenReturn(List.of(orders));
+
+        assertTrue(registry.findByPhysicalTable("meta_orders").isPresent());
+        assertTrue(registry.findByPhysicalTable("other_orders").isEmpty());
+    }
+
     private static MetaTable table(long id, String code) {
         MetaTable table = new MetaTable();
         table.setId(id);

@@ -17,9 +17,13 @@ public interface MetaTableAdminService {
 
     /**
      * 结构更新：columns 必填且非空（只改元信息请走 {@link #updateMeta}）。
-     * 执行 schema diff + preflight，不落空变更。
+     * 执行 schema diff + preflight，不落空变更。危险变更（删列/改名/改类型）需要 {@code force=true}。
      */
-    void update(Long id, MetaTable table, List<MetaColumn> columns, Long operatorId);
+    void update(Long id, MetaTable table, List<MetaColumn> columns, Long operatorId, boolean force);
+
+    default void update(Long id, MetaTable table, List<MetaColumn> columns, Long operatorId) {
+        update(id, table, columns, operatorId, false);
+    }
 
     /** 元信息更新：仅 tableName / description / status，完全不碰列结构。 */
     void updateMeta(Long id, MetaTable table, Long operatorId);

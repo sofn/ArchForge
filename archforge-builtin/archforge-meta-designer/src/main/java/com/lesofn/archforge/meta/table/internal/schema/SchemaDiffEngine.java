@@ -34,6 +34,7 @@ public class SchemaDiffEngine {
      * 执行顺序：RENAME → DROP → ADD → ALTER（type/default/null/index）。
      */
     public List<SchemaChange> diff(MetaTable table, List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
+        resolveColumnIds(oldColumns, newColumns);
         validate(oldColumns, newColumns);
 
         Map<Long, MetaColumn> oldById = new HashMap<>();
@@ -92,6 +93,32 @@ public class SchemaDiffEngine {
         changes.addAll(computeIndexChanges(oldColumns, newColumns));
 
         return changes;
+    }
+
+    /**
+     * Incoming columns without a database id adopt the id of the live column with the same {@code columnCode}.
+     * Without this, a caller omitting ids turns every field into DROP + ADD and wipes column data.
+     * Returns the same list instance for chaining.
+     */
+    public static List<MetaColumn> resolveColumnIds(List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
+        if (newColumns == null) {
+            return List.of();
+        }
+        Map<String, MetaColumn> oldByCode = new HashMap<>();
+        for (MetaColumn old : oldColumns) {
+            if (old.getId() != null) {
+                oldByCode.put(old.getColumnCode(), old);
+            }
+        }
+        for (MetaColumn next : newColumns) {
+            if (next.getId() == null) {
+                MetaColumn match = oldByCode.get(next.getColumnCode());
+                if (match != null) {
+                    next.setId(match.getId());
+                }
+            }
+        }
+        return newColumns;
     }
 
     private void validate(List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {

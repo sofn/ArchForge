@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -100,6 +101,7 @@ public class MetaTableDdlGenerator {
         }
 
         // 单列索引
+        Set<String> singleIndexedCodes = new java.util.HashSet<>();
         for (MetaColumn column : columns) {
             if (column.getIndexGroup() != null && !column.getIndexGroup().isEmpty()) {
                 continue;
@@ -107,6 +109,7 @@ public class MetaTableDdlGenerator {
             if (!isIndexEnabled(column)) {
                 continue;
             }
+            singleIndexedCodes.add(column.getColumnCode());
             boolean unique = Boolean.TRUE.equals(column.getUnique());
             String indexType = column.getIndexType();
             if (indexType == null || indexType.isEmpty()) {
@@ -115,6 +118,18 @@ public class MetaTableDdlGenerator {
             statements.add(buildCreateIndex(physicalTableCode, column.getColumnCode(), List.of(column), indexType, unique));
         }
 
+        // 数据范围锚点列与关联列默认建 BTREE 索引，避免受限用户每次列表全表扫描（已有单列索引的不重复建）
+        for (MetaColumn column : columns) {
+            boolean autoIndexed = column.isOwnerColumn() || column.isTenantColumn() ||
+                    column.getDataType() == com.lesofn.archforge.meta.table.api.domain.MetaColumnType.REFERENCE;
+            if (!autoIndexed || (column.getIndexGroup() != null && !column.getIndexGroup().isEmpty()) ||
+                    singleIndexedCodes.contains(column.getColumnCode())) {
+                continue;
+            }
+            statements.add(buildCreateIndex(physicalTableCode, column.getColumnCode(), List.of(column), "BTREE", false));
+        }
+
+        statements.removeIf(String::isEmpty);
         return statements;
     }
 

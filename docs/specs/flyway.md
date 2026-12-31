@@ -1,7 +1,7 @@
 # Flyway history gaps
 
 `archforge-common/archforge-common-jpa/src/main/resources/db/migration/__root/` currently has
-**V1–V4, V6–V18, V20–V28**. There is **no V5 and no V19** in the repository.
+**V1–V4, V6–V18, V20–V30, V33**. There is **no V5 and no V19** in the repository.
 
 `db/migration/` is split per directory: `__root/` holds the shared legacy
 sequence (written to the default `flyway_schema_history`, runs first), and every
@@ -56,7 +56,12 @@ Recent `__root` versions that change permissions (seed data, not schema):
   role only (jobs invoke bean methods reflectively). The scheduler endpoints used to check `monitor:job:*`, which no
   menu ever granted; `PermissionSeedConsistencyIntegrationTest` now fails on any checked permission no menu grants.
 
-When adding a new version, never reuse V5 or V19; next `__root` file is **V29**.
+- **V33** — meta-table hardening: managed-table `write_enabled`, server-enforced column `is_hidden`, and removal
+  of the `search_type` default so unspecified modes fall back by field type. Existing explicit modes are retained.
+
+When adding a new version, never reuse V5 or V19. **V31 and V32 are reserved by the parallel account-safety and
+chat-stream changes**; the next unreserved `__root` version after this change is **V34**. Check all pending branches
+before allocating a shared version.
 Module-local migrations version independently (next `cms`/`task` file is V2).
 
 ## Known stale comment: `V23`

@@ -3,7 +3,6 @@ package com.lesofn.archforge.meta.table.internal.service;
 import static com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode.META_TABLE_NOT_EXISTS;
 
 import com.fasterxml.jackson.core.JsonEncoding;
-import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
@@ -22,9 +21,12 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
+import java.sql.Date;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +36,7 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
+import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PGobject;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -54,26 +57,32 @@ public class MetaTableDataExporter {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public void export(String tableCode, MetaDataFormat format, OutputStream out) {
+        export(tableCode, format, null, out);
+    }
+
+    public void export(String tableCode, MetaDataFormat format, @Nullable Map<String, Object> filters, OutputStream out) {
         TableSnapshot definition = registry.find(tableCode)
+                .filter(s -> s.table().isEnabled())
                 .orElseThrow(() -> new MetaTableException(META_TABLE_NOT_EXISTS));
         MetaTable table = definition.table();
         List<MetaColumn> columns = definition.columns();
-        enforceRowLimit(table, columns);
+        MetaTableQueryFilters.FilterCondition filter = MetaTableQueryFilters.build(validator, columns, filters, "main");
+        enforceRowLimit(table, columns, filter);
 
         switch (format) {
-            case EXCEL -> exportExcel(table, columns, out);
-            case CSV -> exportCsv(table, columns, out);
-            case JSON -> exportJson(table, columns, out);
+            case EXCEL -> exportExcel(table, columns, filter, out);
+            case CSV -> exportCsv(table, columns, filter, out);
+            case JSON -> exportJson(table, columns, filter, out);
             default -> throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "不支持的导出格式: " + format);
         }
     }
 
-    private void enforceRowLimit(MetaTable table, List<MetaColumn> columns) {
-        MapSqlParameterSource params = new MapSqlParameterSource();
+    private void enforceRowLimit(MetaTable table, List<MetaColumn> columns, MetaTableQueryFilters.FilterCondition filter) {
+        MapSqlParameterSource params = new MapSqlParameterSource(filter.params().getValues());
         String scopeClause = dataScopeFilter.buildClause(columns, "main", params);
         Long total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM " + SqlIdentifier.quote(table.physicalTableName()) + " main WHERE main.deleted = 0" +
-                        scopeClause,
+                        filter.sql() + scopeClause,
                 params, Long.class);
         long maxRows = transferProperties.getMaxExportRows();
         if (total != null && total > maxRows) {
@@ -81,9 +90,11 @@ public class MetaTableDataExporter {
         }
     }
 
-    private void exportExcel(MetaTable table, List<MetaColumn> columns, OutputStream out) {
+    private void exportExcel(MetaTable table, List<MetaColumn> columns, MetaTableQueryFilters.FilterCondition filter,
+            OutputStream out) {
         List<MetaColumn> visibleColumns = columns.stream()
                 .filter(MetaColumn::isListVisibleColumn)
+                .filter(c -> !c.isHiddenColumn())
                 .toList();
         List<String> headers = visibleColumns.stream()
                 .map(MetaColumn::getColumnName)
@@ -96,7 +107,7 @@ public class MetaTableDataExporter {
             int[] rowIndex = {
                     1
             };
-            forEachRow(table, columns, row -> {
+            forEachRow(table, columns, filter, row -> {
                 int r = rowIndex[0]++;
                 for (int c = 0; c < visibleColumns.size(); c++) {
                     String value = java.util.Objects.requireNonNullElse(sanitizeCell(validator.formatValue(visibleColumns.get(
@@ -112,9 +123,11 @@ public class MetaTableDataExporter {
         }
     }
 
-    private void exportCsv(MetaTable table, List<MetaColumn> columns, OutputStream out) {
+    private void exportCsv(MetaTable table, List<MetaColumn> columns, MetaTableQueryFilters.FilterCondition filter,
+            OutputStream out) {
         List<MetaColumn> visibleColumns = columns.stream()
                 .filter(MetaColumn::isListVisibleColumn)
+                .filter(c -> !c.isHiddenColumn())
                 .toList();
 
         List<String> headers = visibleColumns.stream()
@@ -124,10 +137,9 @@ public class MetaTableDataExporter {
         try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
                 CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder().setHeader(headers.toArray(
                         new String[0])).get())) {
-            forEachRow(table, columns, row -> {
+            forEachRow(table, columns, filter, row -> {
                 List<String> values = visibleColumns.stream()
-                        .map(c -> java.util.Objects.requireNonNullElse(sanitizeCell(validator.formatValue(c, getExportValue(c,
-                                row))), ""))
+                        .map(c -> java.util.Objects.requireNonNullElse(sanitizeCell(formatCsvValue(c, row)), ""))
                         .toList();
                 printer.printRecord(values);
             });
@@ -137,14 +149,16 @@ public class MetaTableDataExporter {
         }
     }
 
-    private void exportJson(MetaTable table, List<MetaColumn> columns, OutputStream out) {
+    private void exportJson(MetaTable table, List<MetaColumn> columns, MetaTableQueryFilters.FilterCondition filter,
+            OutputStream out) {
+        List<MetaColumn> exportedColumns = columns.stream().filter(c -> !c.isHiddenColumn()).toList();
         try (JsonGenerator generator = objectMapper.getFactory().createGenerator(out, JsonEncoding.UTF8)) {
             generator.setCodec(objectMapper);
             generator.useDefaultPrettyPrinter();
             generator.writeStartArray();
-            forEachRow(table, columns, row -> {
+            forEachRow(table, columns, filter, row -> {
                 Map<String, Object> item = new LinkedHashMap<>();
-                for (MetaColumn column : columns) {
+                for (MetaColumn column : exportedColumns) {
                     item.put(column.getColumnCode(), toJsonValue(row.get(column.getColumnCode())));
                 }
                 generator.writeObject(item);
@@ -156,23 +170,34 @@ public class MetaTableDataExporter {
         }
     }
 
-    private void forEachRow(MetaTable table, List<MetaColumn> columns, RowConsumer consumer) throws IOException {
+    private void forEachRow(MetaTable table, List<MetaColumn> columns, MetaTableQueryFilters.FilterCondition filter,
+            RowConsumer consumer) throws IOException {
         String physicalName = SqlIdentifier.quote(table.physicalTableName());
         String mainAlias = "main";
         List<String> selectColumns = ReferenceDisplayBuilder.buildSelectColumns(columns, mainAlias);
-        List<String> joins = ReferenceDisplayBuilder.buildJoins(columns, mainAlias);
-        MapSqlParameterSource scopeParams = new MapSqlParameterSource();
-        String scopeClause = dataScopeFilter.buildClause(columns, mainAlias, scopeParams);
+        // Keep PostgreSQL's explicit TIMESTAMPTZ offset instead of JDBC's local Timestamp mapping.
+        for (MetaColumn column : columns) {
+            if (!column.isHiddenColumn() && column.getDataType() == MetaColumnType.TIMESTAMPTZ) {
+                String quoted = SqlIdentifier.quote(column.getColumnCode());
+                String expression = mainAlias + "." + quoted;
+                selectColumns.replaceAll(selected -> selected.equals(expression)
+                        ? expression + "::text AS " + quoted
+                        : selected);
+            }
+        }
+        MapSqlParameterSource queryParams = new MapSqlParameterSource(filter.params().getValues());
+        String scopeClause = dataScopeFilter.buildClause(columns, mainAlias, queryParams);
+        List<String> joins = ReferenceDisplayBuilder.buildJoins(columns, mainAlias,
+                column -> referenceScopeClause(column, queryParams));
         String querySql = "SELECT " + String.join(", ", selectColumns) + " FROM " + physicalName + " " + mainAlias +
                 " " + String.join(" ", joins) + " WHERE " + mainAlias + ".deleted = 0 AND " + mainAlias +
-                ".id > :lastId" + scopeClause + " ORDER BY " + mainAlias + ".id ASC LIMIT :chunkSize";
+                ".id > :lastId" + filter.sql() + scopeClause + " ORDER BY " + mainAlias + ".id ASC LIMIT :chunkSize";
         int chunkSize = transferProperties.getExportChunkSize();
         long lastId = 0L;
         while (true) {
-            MapSqlParameterSource params = new MapSqlParameterSource();
+            MapSqlParameterSource params = new MapSqlParameterSource(queryParams.getValues());
             params.addValue("lastId", lastId);
             params.addValue("chunkSize", chunkSize);
-            params.addValues(scopeParams.getValues());
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(querySql, params);
             if (rows.isEmpty()) {
                 break;
@@ -187,6 +212,20 @@ public class MetaTableDataExporter {
         }
     }
 
+    private String referenceScopeClause(MetaColumn column, MapSqlParameterSource params) {
+        String refTable = column.getReferenceTable();
+        if (refTable == null || SqlIdentifier.isPlatformTableName(refTable)) {
+            return "";
+        }
+        return registry.findByPhysicalTable(refTable).map(target -> {
+            if (ReferenceDisplayBuilder.referencesHiddenColumn(column, target.columns())) {
+                return " AND 1 = 0";
+            }
+            return dataScopeFilter.buildClause(target.columns(), ReferenceDisplayBuilder.refAlias(column.getColumnCode()),
+                    params, "dsr_" + column.getColumnCode() + "_");
+        }).orElse(" AND 1 = 0");
+    }
+
     private @Nullable Object getExportValue(MetaColumn column, Map<String, Object> row) {
         if (column.getDataType() == MetaColumnType.REFERENCE) {
             Object display = row.get(column.getColumnCode() + "_display");
@@ -197,8 +236,56 @@ public class MetaTableDataExporter {
         return row.get(column.getColumnCode());
     }
 
+    /**
+     * Canonical machine values for CSV so exported CSV can be imported back without label/type mismatch
+     * (raw FK for REFERENCE, true/false for BOOLEAN, raw option value for ENUM, JSON text for JSON/arrays).
+     */
+    private String formatCsvValue(MetaColumn column, Map<String, Object> row) {
+        Object value = row.get(column.getColumnCode());
+        if (value == null) {
+            return "";
+        }
+        return switch (column.getDataType()) {
+            case REFERENCE, INTEGER, FILE, IMAGE, STRING, TEXT, UUID -> value.toString();
+            case BOOLEAN -> String.valueOf(value);
+            case ENUM -> value.toString();
+            case TIMESTAMPTZ -> value.toString();
+            case DATE, DATETIME -> {
+                if (value instanceof Timestamp timestamp) {
+                    yield timestamp.toLocalDateTime().toString();
+                }
+                if (value instanceof Date date) {
+                    yield date.toLocalDate().toString();
+                }
+                yield value.toString();
+            }
+            case JSON, GEO, MULTI_IMAGE -> value instanceof PGobject pgObject ? java.util.Objects.requireNonNullElse(
+                    pgObject.getValue(), "") : value.toString();
+            case ARRAY -> formatCsvArray(value);
+            default -> validator.formatValue(column, value);
+        };
+    }
+
+    private String formatCsvArray(Object value) {
+        if (value instanceof Array sqlArray) {
+            try {
+                return objectMapper.writeValueAsString(sqlArray.getArray());
+            } catch (SQLException | IOException e) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "读取数组字段失败");
+            }
+        }
+        String raw = value instanceof PGobject pgObject ? pgObject.getValue() : value.toString();
+        if (raw != null && raw.length() >= 2 && raw.startsWith("{") && raw.endsWith("}")) {
+            return "[" + raw.substring(1, raw.length() - 1) + "]";
+        }
+        return java.util.Objects.requireNonNullElse(raw, "");
+    }
+
     private @Nullable String sanitizeCell(@Nullable String value) {
         if (value == null || value.isEmpty()) {
+            return value;
+        }
+        if (isNumericText(value)) {
             return value;
         }
         char first = value.charAt(0);
@@ -206,6 +293,18 @@ public class MetaTableDataExporter {
             return "'" + value;
         }
         return value;
+    }
+
+    private static boolean isNumericText(String value) {
+        if (value.length() > 64) {
+            return false;
+        }
+        try {
+            new BigDecimal(value);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private @Nullable Object toJsonValue(@Nullable Object value) {
@@ -216,7 +315,16 @@ public class MetaTableDataExporter {
             return value;
         }
         if (value instanceof PGobject pgObject) {
-            return pgObject.getValue();
+            String raw = pgObject.getValue();
+            String type = pgObject.getType();
+            if (raw != null && type != null && ("json".equalsIgnoreCase(type) || "jsonb".equalsIgnoreCase(type))) {
+                try {
+                    return objectMapper.readTree(raw);
+                } catch (IOException e) {
+                    return raw;
+                }
+            }
+            return raw;
         }
         if (value instanceof Array sqlArray) {
             try {

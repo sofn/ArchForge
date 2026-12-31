@@ -82,6 +82,8 @@ public class MetaTableCreateRequest {
 
         private Boolean listVisible = true;
 
+        private Boolean hidden = false;
+
         private Boolean index = false;
 
         private String indexType;
@@ -123,6 +125,7 @@ public class MetaTableCreateRequest {
             column.setRequired(required);
             column.setSearchable(searchable);
             column.setListVisible(listVisible);
+            column.setHidden(hidden);
             column.setIndex(index);
             column.setIndexType(indexType);
             column.setIndexGroup(indexGroup);

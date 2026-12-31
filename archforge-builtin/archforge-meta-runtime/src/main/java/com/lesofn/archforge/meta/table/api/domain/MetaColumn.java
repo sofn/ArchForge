@@ -72,6 +72,9 @@ public class MetaColumn extends BasePO {
     @Column(name = "is_list_visible")
     private Boolean listVisible;
 
+    @Column(name = "is_hidden")
+    private Boolean hidden;
+
     @Column(name = "is_index")
     private Boolean index;
 
@@ -126,6 +129,8 @@ public class MetaColumn extends BasePO {
     }
 
     public boolean isListVisibleColumn() { return Boolean.TRUE.equals(listVisible); }
+
+    public boolean isHiddenColumn() { return Boolean.TRUE.equals(hidden); }
 
     public boolean isSearchableColumn() { return Boolean.TRUE.equals(searchable); }
 
