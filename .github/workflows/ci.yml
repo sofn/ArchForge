@@ -1,16 +1,58 @@
 name: CI
 
-# Trunk-based like the other three repositories (see CONTRIBUTING.md): pull requests to main, and main itself.
+# Validate main and the ordered roadmap pull requests stacked on feature branches.
 on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "feature/roadmap-*" ]
 
 permissions:
   contents: read
 
 jobs:
+  allinone-smoke:
+    name: All-in-one Product Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ArchForgeAdmin
+          ref: eb577d6b4f95142b0890b42c7c902cc3b2050db2
+          path: ArchForgeAdmin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ArchForgeWeb
+          ref: 24a4a8bc8e0b0c9c2c2161840b13dc989d528c90
+          path: ArchForgeWeb
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ArchForgeWeb/package.json
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build and start the product
+        working-directory: ArchForge
+        run: scripts/ci/allinone-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: allinone-smoke-reports
+          path: ArchForge/build/reports/allinone-smoke/
+          retention-days: 7
+
   contract-lint:
     name: Contract & Spec Lint
     runs-on: ubuntu-latest
@@ -105,6 +147,15 @@ jobs:
             echo "FAIL: generated build.gradle.kts lost the ArchForge BOM"
             exit 1
           }
+
+      - name: Stage release and boot a clean generated project
+        run: |
+          ./gradlew stageRelease --no-daemon
+          python3 -m unittest discover -s scripts/release -p 'test_*.py'
+          VERSION="$(sed -n 's/^archforgeVersion=//p' gradle.properties)"
+          python3 scripts/release/publish-central.py --version "$VERSION"
+          scripts/ci/scaffold-smoke.sh
+          scripts/ci/installer-smoke.sh
 
       - name: Aggregate JaCoCo report
         if: always()
@@ -327,6 +378,9 @@ jobs:
           APP_PID=$!
           for i in $(seq 1 60); do
             curl -sf http://localhost:${{ matrix.port }}/livez >/dev/null && break
+            if [ $((i % 10)) -eq 0 ]; then
+              echo "Waiting for prod /livez (${i}/60 probes)"
+            fi
             if ! kill -0 "$APP_PID" 2>/dev/null; then
               echo "app process exited — log tail:"; tail -120 /tmp/app-prod.log; exit 1
             fi

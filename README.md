@@ -28,13 +28,13 @@ This repository is the **backend** of the four-repo ArchForge project. It builds
 - **Java 25 + virtual threads**, optional GraalVM native image (~100 ms start)
 - **DDD modules** guarded by Spring Modulith verification and fail-fast ArchUnit rules
 - **Meta-table engine** — low-code tables with schema evolution, code generation, and REFERENCE fields
-- **ChatAI module** — bring your own LLM (OpenAI/Anthropic compatible); each reply arrives as one SSE event (not token by token), sessions are kept in Redis
+- **ChatAI module** — bring your own LLM (OpenAI/Anthropic compatible); provider deltas stream incrementally over SSE with upstream cancellation on completion/error/disconnect, sessions are kept in Redis
 - **Permission matrix, data scope, db-scheduler clustering, operation/login logs** out of the box
 - **Developer CLI** — `./archforge` bootstraps env secrets, docker infra, DB backups, AI skills, MCP
 
 ## 🏛 Architecture
 
-System context — how the five sibling repositories fit together:
+System context — the backend and its clients (four core repositories, plus the separate ArchForgeDemo deployment repository):
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ flowchart TD
 
   ADMIN --> domain & INFRA & STARTERS
   WEB --> domain & INFRA & STARTERS
-  USER --> JPA & INFRA
+  USER --> JPA
   BLOG --> JPA
   META --> JPA
   JPA --> BASE & ERR
@@ -92,6 +92,13 @@ flowchart TD
 Layering is enforced by tests: controllers never touch repositories, domain modules never depend on server packages, and every rule fails if it accidentally matches zero classes. See [`ArchitectureTest`](archforge-server-admin/src/test/java/com/lesofn/archforge/server/admin/architecture/ArchitectureTest.java).
 
 The full story lives in the [architecture guide](https://archforge.lesofn.com/guide/architecture).
+
+## Public demo and feedback
+
+Try the [web demo](https://demo.lesofn.com) and [admin demo](https://admin-demo.lesofn.com).
+Public accounts: `demo`, `demo.lead`, `demo.dev`, and `demo.market`; password: `demo123`.
+Data resets daily; shared accounts have limited permissions and restricted account settings and uploads.
+Report a reproducible problem or a use case through [GitHub issues](https://github.com/sofn/ArchForge/issues/new/choose).
 
 ## 🚀 Quick start
 
@@ -124,6 +131,16 @@ password later does not change theirs; set `ARCH_FORGE_DEMO_DATA=false` on share
 - Login rate limit: 5 requests / minute / IP (`@RateLimit`).
 - XSS filter sanitizes query/header values and **skips multipart** uploads.
 - Production must inject `DB_PASSWORD`, `ARCH_FORGE_RSA_PRIVATE_KEY`, and storage keys; missing RSA in `prod` fails fast.
+
+## Capability scope
+
+Metadata JSON/YAML uses `departmentColumn` for department row scope. Existing `tenantColumn` input remains
+compatible; conflicting aliases are rejected and the database mapping is unchanged.
+
+Unused API-signing and generic AES helpers are removed ([ADR-0025](docs/adr/0025-remove-unused-capabilities-and-department-naming.md)).
+Admin TOTP uses its own standard encrypted storage. ChatAI is an example with incremental streaming and cancellation,
+not a production conversational service. CMS read endpoints use the configured `slave` route with primary fallback;
+integration tests record the active routing key and do not establish independent replicas, replication or failover.
 
 ## 📦 Modules
 

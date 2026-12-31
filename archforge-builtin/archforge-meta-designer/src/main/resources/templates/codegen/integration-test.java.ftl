@@ -2,6 +2,13 @@ package ${packageBase};
 
 import ${packageBase}.api.dto.${entityName}CreateRequest;
 import ${packageBase}.api.dto.${entityName}UpdateRequest;
+import ${packageBase}.api.dto.${entityName}ListRequest;
+import ${packageBase}.internal.dao.${entityName}Repository;
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
+import com.lesofn.archforge.infrastructure.frame.context.RequestContext;
+import com.lesofn.archforge.infrastructure.frame.context.ScopedValueContext;
 import ${packageBase}.internal.service.${entityName}Service;
 <#list imports as imp>
 import ${imp};
@@ -19,6 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("slow")
 @SpringBootTest(classes = GeneratedTestApplication.class)
@@ -48,6 +56,9 @@ class ${entityName}IntegrationTest {
     @Autowired
     private ${entityName}Service service;
 
+    @Autowired
+    private ${entityName}Repository repository;
+
     @Test
     void shouldCreateAndFind() {
         Long id = service.create(createRequest());
@@ -69,6 +80,42 @@ class ${entityName}IntegrationTest {
         assertThat(service.getById(id).isPresent()).isFalse();
     }
 
+    @Test
+    void keepsDetailAndUpdatesInsideTheSameScopeAsTheList() throws Exception {
+        Long id = service.create(createRequest());
+        ${packageBase}.api.domain.${entityName} entity = repository.findById(id).orElseThrow();
+        entity.set${ownerField?cap_first}(321L);
+        repository.saveAndFlush(entity);
+        ScopedValueContext.runInScope(new RequestContext("scope-test"), () -> {
+            DataScopeContextHolder.set(DataScopeContext.builder().dataScope(DataScopeEnum.ONLY_SELF).userId(654L).build());
+            try {
+                assertThat(service.list(new ${entityName}ListRequest()).getList()).isEmpty();
+                assertThat(service.getById(id)).isEmpty();
+                assertThatThrownBy(() -> service.detail(id)).isInstanceOf(${packageBase}.api.errors.${entityName}Exception.class);
+                assertThatThrownBy(() -> service.update(updateRequest(id))).isInstanceOf(${packageBase}.api.errors.${entityName}Exception.class);
+            } finally {
+                DataScopeContextHolder.clear();
+            }
+        });
+        assertThat(service.detail(id)).isNotNull();
+    }
+
+<#if keywordColumns?size gt 0 && columns?filter(col -> col.unique && col.fieldName != keywordColumns[0].fieldName)?size == 0>
+    @Test
+    void treatsSearchWildcardsAsLiteralCharacters() {
+        ${entityName}CreateRequest literal = createRequest();
+        literal.set${keywordColumns[0].fieldName?cap_first}("literal%_!");
+        Long id = service.create(literal);
+        ${entityName}CreateRequest other = createRequest();
+        other.set${keywordColumns[0].fieldName?cap_first}("literalX");
+        service.create(other);
+        ${entityName}ListRequest search = new ${entityName}ListRequest();
+        search.setKeyword("%_!");
+        assertThat(service.list(search).getList()).extracting(${packageBase}.api.dto.${entityName}Response::getId)
+                .containsExactly(id);
+    }
+
+</#if>
     private static ${entityName}CreateRequest createRequest() {
         ${entityName}CreateRequest request = new ${entityName}CreateRequest();
 <#list columns as col>

@@ -37,7 +37,7 @@ class PasswordChangeRevokesSessionsIntegrationTest extends AbstractWebIntegratio
         user.setUsername("pw.change.user");
         user.setNickname("pw");
         user.setEmail("pw.change.user@example.com");
-        user.prepareForCreate(passwordEncoder.encode("Old-Passw0rd"));
+        user.changePassword(passwordEncoder.encode("Old-Passw0rd"));
         sysUserService.create(user);
 
         JsonNode login = OBJECT_MAPPER.readTree(post("/web/login", null,

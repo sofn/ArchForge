@@ -151,7 +151,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     @Override
     public void resetPassword(Long userId, String newPassword) {
-        updateIfPresent(userId, user -> user.changePassword(newPassword));
+        updateIfPresent(userId, user -> user.resetPassword(newPassword));
     }
 
     @Override
@@ -202,6 +202,16 @@ public class SysUserServiceImpl implements SysUserService {
             user.updateProfile(nickname, phoneNumber, email,
                     sex == null ? null : GenderEnum.fromValue(sex), remark, deptId);
         });
+    }
+
+    @Transactional
+    @Override
+    public void updateOwnProfile(Long userId, String nickname, String avatar) {
+        SysUser user = userRepository.findById(userId).filter(SysUser::canLogin)
+                .orElseThrow(() -> new AdminUserException(AdminUserErrorCode.USER_NON_EXIST));
+        user.setNickname(nickname);
+        user.setAvatar(avatar);
+        userRepository.save(user);
     }
 
     @Transactional

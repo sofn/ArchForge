@@ -19,6 +19,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -191,50 +195,65 @@ class DbSchedulerLocalPgSmokeTest {
     void dynamicSchedulingLifecycleWorks() throws Exception {
         DataSource fresh = ds(FRESH_DB);
         AtomicInteger runs = new AtomicInteger();
-
+        AtomicReference<CountDownLatch> expectedRuns = new AtomicReference<>(new CountDownLatch(2));
+        AtomicBoolean cancelled = new AtomicBoolean();
+        CountDownLatch unexpectedRun = new CountDownLatch(1);
         RecurringTaskWithPersistentSchedule<JobInvocationData> task = Tasks.recurringWithPersistentSchedule(
-                SchedulerConfig.ADMIN_JOB_TASK)
-                .execute((inst, ctx) -> runs.incrementAndGet());
-
-        Scheduler scheduler = Scheduler.create(fresh, task)
-                .threads(2)
-                .pollingInterval(Duration.ofMillis(300))
-                .build();
+                SchedulerConfig.ADMIN_JOB_TASK).execute((instance, context) -> {
+                    runs.incrementAndGet();
+                    java.util.Objects.requireNonNull(expectedRuns.get()).countDown();
+                    if (cancelled.get()) {
+                        unexpectedRun.countDown();
+                    }
+                });
+        Scheduler scheduler = schedulerFor(fresh, task);
+        com.github.kagkarlsson.scheduler.SchedulerClient client = scheduler;
         scheduler.start();
         try {
-            // 1. schedule a recurring instance (every 2s)
             JobInvocationData data = new JobInvocationData(1L, "smoke-job", "DEFAULT", "demoSchedulerJob", "helloWorld", null, Schedules
                     .cron("*/2 * * * * *"));
-            scheduler.schedule(
-                    SchedulerConfig.ADMIN_JOB_TASK.instance("job-1").data(data).scheduledAccordingToData());
-
-            Thread.sleep(5_000);
+            scheduler.schedule(SchedulerConfig.ADMIN_JOB_TASK.instance("job-1").data(data).scheduledAccordingToData());
+            assertTrue(java.util.Objects.requireNonNull(expectedRuns.get()).await(10, TimeUnit.SECONDS),
+                    "recurring execution must fire twice");
             int first = runs.get();
             assertTrue(first >= 2, "recurring execution must fire, got " + first);
 
-            // 2. reschedule: 1s cadence → execution rate increases
+            // SchedulerClient forbids modifying picked instances. Drain workers before mutating the persisted schedule.
+            scheduler.stop();
             JobInvocationData faster = new JobInvocationData(1L, "smoke-job", "DEFAULT", "demoSchedulerJob", "helloWorld", null, Schedules
                     .cron("*/1 * * * * *"));
-            scheduler.reschedule(
-                    SchedulerConfig.ADMIN_JOB_TASK.instance("job-1").data(faster).scheduledAccordingToData());
-            Thread.sleep(4_000);
+            expectedRuns.set(new CountDownLatch(3));
+            client.reschedule(SchedulerConfig.ADMIN_JOB_TASK.instance("job-1").data(faster).scheduledAccordingToData());
+            JobInvocationData persisted = client.getScheduledExecutionsForTask(SchedulerConfig.ADMIN_JOB_TASK_NAME,
+                    JobInvocationData.class).get(0).getData();
+            assertEquals(faster.schedule(), persisted.schedule(), "the faster cadence must be persisted");
+            scheduler = schedulerFor(fresh, task);
+            scheduler.start();
+            assertTrue(java.util.Objects.requireNonNull(expectedRuns.get()).await(10, TimeUnit.SECONDS),
+                    "rescheduled execution must continue after restarting the scheduler");
             int second = runs.get();
             assertTrue(second - first >= 3, "reschedule to 1s must take effect, delta=" + (second - first));
 
-            // 3. pause: the runtime instance is cancelled (db-scheduler has no persisted
-            //    paused state — DisabledSchedule is read-only, writes throw). The
-            //    sys_scheduled_job row remains the resume source-of-truth.
-            scheduler.cancel(SchedulerConfig.ADMIN_JOB_TASK.instanceId("job-1"));
-            Thread.sleep(3_000);
+            // Pause deletes the runtime instance; the sys_scheduled_job row remains the resume source of truth.
+            // Take the baseline after stop() has waited for any in-flight execution to complete.
+            scheduler.stop();
+            client.cancel(SchedulerConfig.ADMIN_JOB_TASK.instanceId("job-1"));
+            cancelled.set(true);
             int third = runs.get();
-            assertEquals(second, third, "cancelled instance must stop executing");
-
-            // 4. paused instance is gone from the runtime table
-            List<ScheduledExecution<Object>> instances = scheduler.getScheduledExecutionsForTask(
+            List<ScheduledExecution<Object>> instances = client.getScheduledExecutionsForTask(
                     SchedulerConfig.ADMIN_JOB_TASK_NAME);
             assertTrue(instances.isEmpty(), "cancelled instance must be removed from the runtime table");
+            scheduler = schedulerFor(fresh, task);
+            scheduler.start();
+            assertFalse(unexpectedRun.await(3, TimeUnit.SECONDS), "cancelled instance must not execute after restart");
+            assertEquals(third, runs.get(), "cancelled instance must stop executing");
         } finally {
             scheduler.stop();
         }
     }
+
+    private static Scheduler schedulerFor(DataSource dataSource, RecurringTaskWithPersistentSchedule<JobInvocationData> task) {
+        return Scheduler.create(dataSource, task).threads(2).pollingInterval(Duration.ofMillis(300)).build();
+    }
+
 }

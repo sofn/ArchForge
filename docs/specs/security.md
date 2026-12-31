@@ -37,9 +37,17 @@ Permission strings come from `sys_menu.permission` and must match Admin `v-perms
 
 - New mutating admin APIs need a permission (or an explicit documented exemption).
 - Do not invent permission codes in the frontend only.
-- **Every `/admin/meta-table/**` handler carries its own `@SaCheckPermission("meta-table:…")`** (list / add / edit /
-  remove / export). They read, rewrite and export arbitrary business tables, so the class-level role check is not
-  enough; `MetaTablePermissionCoverageTest` fails on any handler without one.
+- **Every metadata runtime handler carries `@MetaTablePermission` and runs in the Admin realm.** Its aspect checks
+  `<tableCode>:list|add|edit|remove|import|export` before the handler; definition detail uses `list`. Import and add
+  are separate grants. The catalog requires login and filters readable enabled definitions before pagination.
+  Platform `*` still works. Global `meta-table:*` permissions authorize the designer and do not grant runtime data
+  access. `MetaTablePermissionCoverageTest` exhaustively checks the action and first tableCode argument for every
+  runtime handler; `AdminPermissionCoverageTest` also requires the runtime authorizer and Admin login.
+- Designer handlers retain static `@SaCheckPermission("meta-table:…")` and the designer switch. Management reads
+  use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`, with `meta-table:list`;
+  they include disabled definitions so an authorized designer can re-enable a table. Production runtime reads
+  never need a designer service or expose disabled definitions. Runtime definition responses address tables/columns
+  by code and leave metadata table/column IDs unset; column views are copied so pinned definitions stay intact.
 - Do not pre-open login-free paths for endpoints that do not exist (`/admin/auth/register` was one); the list is
   `AdminSaTokenConfig.PUBLIC_PATHS` and `AdminPublicPathConsistencyTest` checks it against the controller.
 
@@ -150,16 +158,17 @@ that is instantiated when it is read back. Use `RedisJsonSerializers.safeJson(ex
 resolves only `com.lesofn.archforge.*`, collections, maps, numbers, strings, booleans, `java.time`, UUIDs and arrays;
 application types are added through `arch-forge.cache.composite.allowed-type-prefixes`.
 
-## Encryption helper
+## Capability scope and encrypted TOTP storage
 
-`AESEncrypter` has no built-in key: `AESEncrypter.of(<Base64 key>)` (16/24/32 bytes), AES-GCM, random IV per message,
-hex(IV‖ciphertext‖tag). Error messages never contain plaintext, ciphertext or key.
+The unused ApiSign package and AESEncrypter helper are removed by the approved product decision in
+[ADR-0025](../adr/0025-remove-unused-capabilities-and-department-naming.md). There is no platform API-signing or
+AES_KEY configuration. Applications that expose third-party signed APIs or encrypt their own fields must define
+and exercise that capability explicitly. Data produced by the historical built-in encryption key must be treated
+as plaintext and migrated outside the removed helper.
 
-Nothing in ArchForge encrypts with it, so there is no `AES_KEY` setting and `archforge init` does not generate one. An
-application that uses the helper owns its key: read it from its own environment variable, fail at startup when it is
-missing, and never fall back to a literal. Data encrypted by the old helper (ECB, built-in key) used a key that is
-public in the git history — treat it as plaintext: decrypt it once in a migration outside the library and re-encrypt
-with `AESEncrypter.of(...)`. The old key must not come back into the code.
+Admin TOTP uses independent standard AES-GCM storage, a random nonce for each encryption and userId as associated
+data. Enabling ADMIN_TOTP_ENABLED requires a Base64-encoded 256-bit TOTP_MASTER_KEY at startup. Recovery codes are
+returned once and stored only as hashes. TOTP request/response payloads are omitted from request logging.
 
 ## Request log
 
@@ -182,7 +191,7 @@ warning at start; `TrustedProxyDeploymentTest` keeps the profiles and compose fi
 
 ## Request body size
 
-JSON bodies are buffered whole, before authentication (request log, repeat-submit, signatures). A body larger than
+JSON bodies are buffered whole, before authentication (request log, repeat-submit). A body larger than
 `arch-forge.security.max-json-body-bytes` (default 2 MiB) is refused with 413 and never read.
 
 ## Login password

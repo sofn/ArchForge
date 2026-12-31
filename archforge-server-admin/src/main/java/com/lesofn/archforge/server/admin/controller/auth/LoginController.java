@@ -2,8 +2,6 @@ package com.lesofn.archforge.server.admin.controller.auth;
 
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
-import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
-import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.server.admin.dto.CaptchaResponse;
@@ -58,6 +56,7 @@ public class LoginController {
     private final AdminUserService userService;
     private final SysMenuService menuService;
     private final TokenService tokenService;
+    private final com.lesofn.archforge.server.admin.service.login.PasswordLifecycleGuard passwordLifecycleGuard;
 
     /**
      * 获取系统的内置配置
@@ -83,16 +82,29 @@ public class LoginController {
     @RateLimit(key = "login", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
     public LoginResponse login(
             @Parameter(description = "登录信息", required = true) @RequestBody @Valid LoginRequest loginCommand) {
-        // 生成令牌并获取用户信息
-        LoginService.LoginResult loginResult = loginService.login(loginCommand);
-        SystemLoginUser loginUser = loginResult.getLoginUser();
-        CurrentLoginUserResponse currentUserResponse = userService.getLoginUserInfo(loginUser);
+        return loginResponse(loginService.login(loginCommand));
+    }
 
-        // 生成刷新令牌
-        String refreshToken = tokenService.createRefreshToken(loginUser);
+    @Operation(summary = "完成管理员双重验证")
+    @PostMapping("/totp/verify")
+    @RateLimit(key = "admin-totp-verify", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
+    public LoginResponse verifyTotp(
+            @RequestBody @Valid com.lesofn.archforge.server.admin.dto.request.TotpVerifyRequest request) {
+        return loginResponse(loginService.verifyTotp(request));
+    }
 
-        // 构建前端期望的响应格式
-        return buildLoginResponse(loginResult.getToken(), refreshToken, loginUser, currentUserResponse);
+    private LoginResponse loginResponse(LoginService.LoginResult result) {
+        if (result.getChallengeId() != null) {
+            LoginResponse response = new LoginResponse();
+            response.setTotpRequired(true);
+            response.setChallengeId(result.getChallengeId());
+            response.setPasswordChangeRequired(result.getLoginUser().isPasswordChangeRequired());
+            response.setRoles(List.of());
+            response.setPermissions(List.of());
+            return response;
+        }
+        SystemLoginUser user = result.getLoginUser();
+        return buildLoginResponse(result.getToken(), result.getRefreshToken(), user, userService.getLoginUserInfo(user));
     }
 
     @Operation(summary = "退出登录")
@@ -115,17 +127,9 @@ public class LoginController {
     @Operation(summary = "刷新令牌")
     @PostMapping("/refresh-token")
     public RefreshTokenResponse refreshToken(@RequestBody @Valid RefreshTokenRequest command) {
-        SystemLoginUser loginUser = tokenService.getLoginUserByRefreshToken(command.getRefreshToken());
-        if (loginUser == null) {
-            throw new AdminAuthException(AdminAuthErrorCode.TOKEN_INVALID);
-        }
-
-        // 移除旧的刷新令牌
-        tokenService.removeRefreshToken(command.getRefreshToken());
-
-        // 生成新的访问令牌和刷新令牌
-        String newAccessToken = tokenService.createTokenAndPutUserInCache(loginUser);
-        String newRefreshToken = tokenService.createRefreshToken(loginUser);
+        TokenService.TokenPair tokens = tokenService.rotateRefreshToken(command.getRefreshToken());
+        String newAccessToken = tokens.accessToken();
+        String newRefreshToken = tokens.refreshToken();
 
         RefreshTokenResponse responseDTO = new RefreshTokenResponse();
         responseDTO.setAccessToken(newAccessToken);
@@ -144,7 +148,9 @@ public class LoginController {
     @GetMapping("/getLoginUserInfo")
     public CurrentLoginUserResponse getLoginUserInfo() {
         SystemLoginUser loginUser = LoginContext.getAdminUser();
-        return userService.getLoginUserInfo(loginUser);
+        CurrentLoginUserResponse response = userService.getLoginUserInfo(loginUser);
+        response.setPasswordChangeRequired(passwordLifecycleGuard.requiresChange(loginUser.getUserId()));
+        return response;
     }
 
     /**
@@ -175,11 +181,12 @@ public class LoginController {
 
     /** 构建登录响应DTO */
     private LoginResponse buildLoginResponse(
-            String accessToken,
-            String refreshToken,
+            @org.jspecify.annotations.Nullable String accessToken,
+            @org.jspecify.annotations.Nullable String refreshToken,
             SystemLoginUser loginUser,
             CurrentLoginUserResponse currentUserResponse) {
         LoginResponse responseDTO = new LoginResponse();
+        responseDTO.setPasswordChangeRequired(loginUser.isPasswordChangeRequired());
         responseDTO.setAccessToken(accessToken);
         responseDTO.setRefreshToken(refreshToken);
         responseDTO.setExpires(calculateExpires());

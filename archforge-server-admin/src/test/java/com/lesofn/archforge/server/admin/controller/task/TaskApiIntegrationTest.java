@@ -114,7 +114,7 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         user.setEmail(username + "@example.com");
         user.setDeptId(deptId);
         user.assignRole(roleId);
-        user.prepareForCreate(passwordEncoder.encode(PASSWORD));
+        user.changePassword(passwordEncoder.encode(PASSWORD));
         return sysUserService.create(user).getUserId();
     }
 

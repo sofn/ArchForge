@@ -4,7 +4,7 @@ import type {
   ${className}UpdateRequest,
   ${className}ListRequest,
   ${className}Response,
-  ${className}PageResult,
+  PageResponse,
   ${className}ImportResult
 } from "@/views/${tableCode}/utils/types";
 
@@ -14,7 +14,7 @@ type Result<T = any> = {
   data?: T;
 };
 
-type ${className}Page = ${className}PageResult<${className}Response>;
+type ${className}Page = PageResponse<${className}Response>;
 
 export const get${className}List = (data?: ${className}ListRequest) => {
   return http.request<Result<${className}Page>>(

@@ -39,8 +39,6 @@ class ExampleCapabilityCoverageTest {
             "com.lesofn.archforge.common.sensitive.Sensitive", "shown by the user module: SysUser.email, phoneNumber",
             "com.lesofn.archforge.common.validation.ValidPassword", "shown by the user module: password rules",
             "com.lesofn.archforge.common.enums.dictionary.Dictionary", "shown by the platform enums (MenuTypeEnum)",
-            "com.lesofn.archforge.infrastructure.security.sign.ApiSign", "no caller anywhere; the owner decides: give it " +
-                    "a real entry point or remove it",
             "com.lesofn.archforge.starter.lock.annotation.DistributedLock", "no example needs a lock: db-scheduler " +
                     "already runs a job on one node only");
 

@@ -23,6 +23,12 @@ import spock.lang.Tag
 @Stepwise
 @Tag("slow")
 class AdminApiIntegrationTest extends Specification {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID()
+    @org.springframework.beans.factory.annotation.Autowired
+    com.lesofn.archforge.user.api.service.SysUserService fixtureUsers
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder
+
 
     @DynamicPropertySource
     static void registerInfrastructure(DynamicPropertyRegistry registry) {
@@ -84,8 +90,11 @@ class AdminApiIntegrationTest extends Specification {
     // ==================== 1. 认证测试 ====================
 
     def "1.1 登录成功并获取token"() {
+        given:
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD))
+
         when:
-        Map response = doPost("/admin/auth/login", [username: "admin", password: "admin123"])
+        Map response = doPost("/admin/auth/login", [username: "admin", password: FIXTURE_PASSWORD])
         accessToken = response.data.accessToken
 
         then:
@@ -110,7 +119,7 @@ class AdminApiIntegrationTest extends Specification {
 
     def "1.3 刷新token"() {
         given:
-        Map loginResponse = doPost("/admin/auth/login", [username: "admin", password: "admin123"])
+        Map loginResponse = doPost("/admin/auth/login", [username: "admin", password: FIXTURE_PASSWORD])
         String freshRefreshToken = loginResponse.data.refreshToken
 
         when:

@@ -2,63 +2,78 @@ package com.lesofn.archforge.goldenitem.internal.service;
 
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemCreateRequest;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemListRequest;
-import com.lesofn.archforge.goldenitem.api.dto.GoldenItemPageResult;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemResponse;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemUpdateRequest;
 import com.lesofn.archforge.goldenitem.api.domain.GoldenItem;
 import com.lesofn.archforge.goldenitem.api.errors.GoldenItemErrorCode;
 import com.lesofn.archforge.goldenitem.api.errors.GoldenItemException;
 import com.lesofn.archforge.goldenitem.internal.dao.GoldenItemRepository;
-import jakarta.persistence.criteria.Predicate;
+import com.lesofn.archforge.goldenitem.internal.dao.GoldenItemQuery;
+import com.lesofn.archforge.common.utils.query.QueryHelp;
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
 public class GoldenItemService {
 
     private final GoldenItemRepository goldenItemRepository;
+    private final DataScopeSpecification dataScopeSpecification;
 
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public Optional<GoldenItem> getById(Long id) {
-        return goldenItemRepository.findById(id)
-                .filter(it -> !Boolean.TRUE.equals(it.getDeleted()));
+        Specification<GoldenItem> byId = (root, query, cb) -> cb.and(cb.equal(root.get("id"), id),
+                cb.isFalse(root.get("deleted")));
+        return goldenItemRepository.findOne(scoped(byId));
     }
 
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public GoldenItem findById(Long id) {
         return getById(id).orElseThrow(() -> new GoldenItemException(GoldenItemErrorCode.GOLDENITEM_NOT_EXISTS));
     }
 
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public GoldenItemResponse detail(Long id) {
         return toResponse(findById(id));
     }
 
     @Transactional
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public Long create(GoldenItemCreateRequest request) {
         GoldenItem entity = GoldenItem.create(request);
-        GoldenItem saved = goldenItemRepository.save(entity);
+        LoginContext.findAdminUser().ifPresent(user -> entity.setCreatorId(user.getUserId()));
+        GoldenItem saved = goldenItemRepository.saveAndFlush(entity);
+        findById(saved.getId());
         return saved.getId();
     }
 
     @Transactional
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public Boolean update(GoldenItemUpdateRequest request) {
         GoldenItem entity = findById(request.getId());
         entity.updateFrom(request);
-        goldenItemRepository.save(entity);
+        goldenItemRepository.saveAndFlush(entity);
+        findById(entity.getId());
         return true;
     }
 
     @Transactional
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
     public Boolean delete(Long id) {
         GoldenItem entity = findById(id);
         entity.softDelete();
@@ -66,7 +81,8 @@ public class GoldenItemService {
         return true;
     }
 
-    public GoldenItemPageResult<GoldenItemResponse> list(GoldenItemListRequest request) {
+    @DataPermission(userAlias = "creatorId", deptAlias = "creatorId")
+    public PageResponse<GoldenItemResponse> list(GoldenItemListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0
                 ? request.getCurrentPage()
                 : 1;
@@ -75,45 +91,14 @@ public class GoldenItemService {
                 : 10;
         Pageable pageable = PageRequest.of(currentPage - 1, pageSize);
 
-        Specification<GoldenItem> spec = (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("deleted"), false));
-            if (StringUtils.hasText(request.getName())) {
-                predicates.add(cb.like(root.get("name"), "%" + escapeLike(request.getName()) + "%", '!'));
-            }
-            if (StringUtils.hasText(request.getSummary())) {
-                predicates.add(cb.like(root.get("summary"), "%" + escapeLike(request.getSummary()) + "%", '!'));
-            }
-            if (request.getQuantity() != null) {
-                predicates.add(cb.equal(root.get("quantity"), request.getQuantity()));
-            }
-            if (request.getActive() != null) {
-                predicates.add(cb.equal(root.get("active"), request.getActive()));
-            }
-            if (request.getDueDate() != null) {
-                predicates.add(cb.equal(root.get("dueDate"), request.getDueDate()));
-            }
-            if (StringUtils.hasText(request.getState())) {
-                predicates.add(cb.like(root.get("state"), "%" + escapeLike(request.getState()) + "%", '!'));
-            }
-            if (request.getExternalId() != null) {
-                predicates.add(cb.equal(root.get("externalId"), request.getExternalId()));
-            }
-            if (StringUtils.hasText(request.getKeyword())) {
-                List<Predicate> keywordPredicates = new ArrayList<>();
-                keywordPredicates.add(cb.like(root.get("name"), "%" + escapeLike(request.getKeyword()) + "%", '!'));
-                keywordPredicates.add(cb.like(root.get("summary"), "%" + escapeLike(request.getKeyword()) + "%", '!'));
-                keywordPredicates.add(cb.like(root.get("state"), "%" + escapeLike(request.getKeyword()) + "%", '!'));
-                predicates.add(cb.or(keywordPredicates.toArray(new Predicate[0])));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
+        GoldenItemQuery criteria = GoldenItemQuery.from(request);
+        Specification<GoldenItem> spec = (root, query, cb) -> QueryHelp.getPredicate(root, criteria, cb);
 
-        Page<GoldenItem> page = goldenItemRepository.findAll(spec, pageable);
+        Page<GoldenItem> page = goldenItemRepository.findAll(scoped(spec), pageable);
         List<GoldenItemResponse> list = page.getContent().stream()
                 .map(this::toResponse)
                 .toList();
-        return GoldenItemPageResult.of(list, page.getTotalElements(), pageSize, currentPage);
+        return PageResponse.of(list, page.getTotalElements(), pageSize, currentPage);
     }
 
     private GoldenItemResponse toResponse(GoldenItem entity) {
@@ -134,10 +119,19 @@ public class GoldenItemService {
         return response;
     }
 
-    private static String escapeLike(@Nullable String value) {
-        if (value == null) {
-            return "";
+    private Specification<GoldenItem> scoped(Specification<GoldenItem> spec) {
+        DataScopeContext context = DataScopeContextHolder.get();
+        if (context == null || context.getDataScope() == null || context.getDataScope() == DataScopeEnum.ALL) {
+            return spec;
         }
-        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        DataScopeContext mapped = DataScopeContext.builder()
+                .dataScope(DataScopeEnum.ONLY_SELF)
+                .userId(context.getUserId())
+                .deptId(context.getDeptId())
+                .customDeptIds(context.getCustomDeptIds())
+                .userAlias("creatorId")
+                .deptAlias("creatorId")
+                .build();
+        return dataScopeSpecification.apply(spec, mapped);
     }
 }

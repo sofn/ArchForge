@@ -844,6 +844,8 @@ components:
       type: "object"
     CurrentLoginUserResponse:
       properties:
+        passwordChangeRequired:
+          type: "boolean"
         permissions:
           items:
             type: "string"
@@ -1205,6 +1207,8 @@ components:
       type: "object"
     LoginConfigResponse:
       properties:
+        designerEnabled:
+          type: "boolean"
         dictionary:
           additionalProperties:
             items:
@@ -1263,10 +1267,14 @@ components:
           type: "string"
         avatar:
           type: "string"
+        challengeId:
+          type: "string"
         expires:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         permissions:
           items:
             type: "string"
@@ -1277,6 +1285,8 @@ components:
           items:
             type: "string"
           type: "array"
+        totpRequired:
+          type: "boolean"
         username:
           type: "string"
       type: "object"
@@ -1409,6 +1419,8 @@ components:
           type: "string"
         deleted:
           type: "boolean"
+        departmentColumn:
+          type: "boolean"
         dictCode:
           type: "string"
         displayExpression:
@@ -1467,6 +1479,7 @@ components:
           type: "integer"
         tenantColumn:
           type: "boolean"
+          writeOnly: true
         unique:
           type: "boolean"
         uniqueColumn:
@@ -1493,6 +1506,8 @@ components:
           type: "string"
         defaultValue:
           type: "string"
+        departmentColumn:
+          type: "boolean"
         dictCode:
           type: "string"
         displayExpression:
@@ -1540,6 +1555,7 @@ components:
           type: "integer"
         tenantColumn:
           type: "boolean"
+          writeOnly: true
         unique:
           type: "boolean"
       required:
@@ -1909,6 +1925,22 @@ components:
           type: "string"
         value:
           type: "object"
+      type: "object"
+    PageResponseTaskResponse:
+      properties:
+        currentPage:
+          format: "int32"
+          type: "integer"
+        list:
+          items:
+            $ref: "#/components/schemas/TaskResponse"
+          type: "array"
+        pageSize:
+          format: "int32"
+          type: "integer"
+        total:
+          format: "int64"
+          type: "integer"
       type: "object"
     PermissionMenuNode:
       properties:
@@ -2343,22 +2375,6 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
-    TaskPageResponseTaskResponse:
-      properties:
-        currentPage:
-          format: "int32"
-          type: "integer"
-        list:
-          items:
-            $ref: "#/components/schemas/TaskResponse"
-          type: "array"
-        pageSize:
-          format: "int32"
-          type: "integer"
-        total:
-          format: "int64"
-          type: "integer"
-      type: "object"
     TaskResponse:
       properties:
         createTime:
@@ -2408,6 +2424,88 @@ components:
       - "title"
       - "version"
       type: "object"
+    TotpConfirmRequest:
+      properties:
+        code:
+          minLength: 1
+          pattern: "[0-9]{6}"
+          type: "string"
+        enrollmentId:
+          minLength: 1
+          pattern: "[a-f0-9]{32}"
+          type: "string"
+      required:
+      - "code"
+      - "enrollmentId"
+      type: "object"
+    TotpReauthenticationRequest:
+      properties:
+        code:
+          pattern: "[0-9]{6}"
+          type: "string"
+        password:
+          maxLength: 4096
+          minLength: 0
+          type: "string"
+        recoveryCode:
+          pattern: "[A-Za-z0-9_-]{24}"
+          type: "string"
+      required:
+      - "password"
+      type: "object"
+    TotpRecoveryCodesResponse:
+      properties:
+        recoveryCodes:
+          items:
+            type: "string"
+          type: "array"
+      type: "object"
+    TotpSetupRequest:
+      properties:
+        password:
+          maxLength: 4096
+          minLength: 0
+          type: "string"
+      required:
+      - "password"
+      type: "object"
+    TotpSetupResponse:
+      properties:
+        enrollmentId:
+          type: "string"
+        expiresIn:
+          format: "int32"
+          type: "integer"
+        otpauthUri:
+          type: "string"
+        secret:
+          type: "string"
+      type: "object"
+    TotpStatusResponse:
+      properties:
+        available:
+          type: "boolean"
+        enabled:
+          type: "boolean"
+        recoveryCodeCount:
+          format: "int32"
+          type: "integer"
+      type: "object"
+    TotpVerifyRequest:
+      properties:
+        challengeId:
+          minLength: 1
+          pattern: "[a-f0-9]{32}"
+          type: "string"
+        code:
+          pattern: "[0-9]{6}"
+          type: "string"
+        recoveryCode:
+          pattern: "[A-Za-z0-9_-]{24}"
+          type: "string"
+      required:
+      - "challengeId"
+      type: "object"
     TransitionDTO:
       properties:
         enterTransition:
@@ -2429,6 +2527,29 @@ components:
           type: "string"
         url:
           type: "string"
+      type: "object"
+    UserChangePasswordRequest:
+      properties:
+        confirmPassword:
+          description: "RSA-OAEP encrypted confirmation of the new password"
+          maxLength: 1024
+          minLength: 0
+          type: "string"
+        newPassword:
+          description: "RSA-OAEP encrypted new password; 8-64 characters, upper/lower\
+            \ case and digit"
+          maxLength: 1024
+          minLength: 0
+          type: "string"
+        oldPassword:
+          description: "RSA-OAEP encrypted current password"
+          maxLength: 1024
+          minLength: 0
+          type: "string"
+      required:
+      - "confirmPassword"
+      - "newPassword"
+      - "oldPassword"
       type: "object"
     UserCreateRequest:
       properties:
@@ -2781,6 +2902,8 @@ components:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         refreshToken:
           type: "string"
         tokenName:
@@ -2911,11 +3034,28 @@ components:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         userId:
           format: "int64"
           type: "integer"
         username:
           type: "string"
+      type: "object"
+    WebUserProfileUpdateRequest:
+      properties:
+        avatar:
+          maxLength: 512
+          minLength: 0
+          pattern: "^(?:$|/(?!/)[^\\s\\\\]*|https?://[A-Za-z0-9][^\\s\\\\]*)$"
+          type: "string"
+        nickname:
+          maxLength: 32
+          minLength: 0
+          type: "string"
+      required:
+      - "avatar"
+      - "nickname"
       type: "object"
   securitySchemes:
     bearer:
@@ -3074,6 +3214,27 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "刷新令牌"
+      tags:
+      - "登录API"
+  /admin/auth/totp/verify:
+    post:
+      operationId: "verifyTotp"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpVerifyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "完成管理员双重验证"
       tags:
       - "登录API"
   /admin/chat/config:
@@ -4027,9 +4188,9 @@ paths:
           description: "OK"
         "4XX":
           $ref: "#/components/responses/Error"
-      summary: "获取元表格列表"
+      summary: "获取已启用的元表格列表"
       tags:
-      - "元表格设计器"
+      - "元表格数据"
   /admin/meta-table/create:
     post:
       operationId: "create_1"
@@ -4050,6 +4211,27 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "创建元表格"
+      tags:
+      - "元表格设计器"
+  /admin/meta-table/designer/list:
+    post:
+      operationId: "listDefinitions"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MetaTableListRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPageResponseMetaTableResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "获取设计期元表格列表（含已停用定义）"
       tags:
       - "元表格设计器"
   /admin/meta-table/import:
@@ -4156,9 +4338,9 @@ paths:
           description: "OK"
         "4XX":
           $ref: "#/components/responses/Error"
-      summary: "获取元表格详情"
+      summary: "获取已启用元表格的只读定义"
       tags:
-      - "元表格设计器"
+      - "元表格数据"
     patch:
       operationId: "updateMeta"
       parameters:
@@ -4351,6 +4533,27 @@ paths:
       summary: "删除元表格数据"
       tags:
       - "元表格数据"
+  /admin/meta-table/{tableCode}/definition:
+    get:
+      operationId: "definition"
+      parameters:
+      - in: "path"
+        name: "tableCode"
+        required: true
+        schema:
+          type: "string"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaTableResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "获取设计期元表格定义（含已停用定义）"
+      tags:
+      - "元表格设计器"
   /admin/meta-table/{tableCode}/delete-check:
     get:
       operationId: "deleteCheck"
@@ -5381,7 +5584,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPageResponseTaskResponse"
+                $ref: "#/components/schemas/PageResponseTaskResponse"
           description: "OK"
         "4XX":
           $ref: "#/components/responses/Error"
@@ -5557,6 +5760,27 @@ paths:
       summary: "分配用户角色"
       tags:
       - "用户管理"
+  /admin/user/change-password:
+    post:
+      operationId: "changeOwnPassword"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserChangePasswordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "修改当前登录用户的密码"
+      tags:
+      - "用户管理"
   /admin/user/create:
     post:
       operationId: "createUser"
@@ -5677,6 +5901,105 @@ paths:
       summary: "更新用户状态"
       tags:
       - "用户管理"
+  /admin/user/totp:
+    get:
+      operationId: "status"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpStatusResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Status"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/confirm:
+    post:
+      operationId: "confirm"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpConfirmRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpRecoveryCodesResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Confirm"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/disable:
+    post:
+      operationId: "disable"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpReauthenticationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Disable"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/recovery-codes:
+    post:
+      operationId: "rotateRecoveryCodes"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpReauthenticationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpRecoveryCodesResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Rotate recovery codes"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/setup:
+    post:
+      operationId: "setup"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpSetupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpSetupResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Setup"
+      tags:
+      - "totp-controller"
   /admin/user/update:
     put:
       operationId: "updateUser"
@@ -5696,6 +6019,28 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "更新用户"
+      tags:
+      - "用户管理"
+  /admin/user/{userId}/reset-totp:
+    post:
+      operationId: "resetUserTotp"
+      parameters:
+      - in: "path"
+        name: "userId"
+        required: true
+        schema:
+          format: "int64"
+          type: "integer"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "管理员重置用户双重验证"
       tags:
       - "用户管理"
   /web/articles:
@@ -6153,6 +6498,26 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "Profile"
+      tags:
+      - "web-user-controller"
+    put:
+      operationId: "updateProfile"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebUserProfileUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Update profile"
       tags:
       - "web-user-controller"
   /web/verification-code/send:

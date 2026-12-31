@@ -5,6 +5,7 @@ import com.lesofn.archforge.cli.config.ProjectPaths;
 import com.lesofn.archforge.cli.db.FlywayMigration;
 import com.lesofn.archforge.cli.docker.ComposeSupport;
 import com.lesofn.archforge.cli.proc.ProcessRunner;
+import com.lesofn.archforge.common.utils.jackson.JsonUtil;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -71,11 +72,45 @@ public class DbCommand implements Callable<Integer> {
             aliases = {
                     "update"
             },
-            description = "Apply pending Flyway migrations (alias: update)")
+            description = "Preview local module-aware Flyway migrations; --apply executes them (alias: update)")
     static class Migrate implements Callable<Integer> {
+
+        @Option(names = "--target", defaultValue = "all", description = "Migration target (currently: all)")
+        String target = "all";
+
+        @Option(names = "--apply", description = "Execute the module-aware aggregate (default: offline preview)")
+        boolean apply;
+
+        @Option(names = "--json", description = "Print a JSON preview or final execution summary")
+        boolean json;
+
         @Override
         public Integer call() {
-            return FlywayMigration.run(new ProcessRunner(), ProjectPaths.repoRoot());
+            if (!"all".equals(target)) {
+                System.err.println("Migration target must be all; modules use separate history tables in the aggregate");
+                return 2;
+            }
+            Path root = ProjectPaths.repoRoot();
+            FlywayMigration.Preview preview = FlywayMigration.preview(root);
+            if (!apply) {
+                if (json) {
+                    System.out.println(JsonUtil.getObjectMapper().writeValueAsString(preview));
+                } else {
+                    System.out.println("Preview only: " + preview.gradleTask() + " (database applied/pending state unknown)");
+                    preview.modules().forEach(module -> {
+                        System.out.println(module.module() + " -> " + module.historyTable());
+                        module.migrations().forEach(file -> System.out.println("  " + file));
+                    });
+                    System.out.println("Use --target all --apply to execute the aggregate.");
+                }
+                return 0;
+            }
+            int code = FlywayMigration.run(new ProcessRunner(), root);
+            if (json) {
+                System.out.println(JsonUtil.getObjectMapper().writeValueAsString(Map.of("target", target,
+                        "gradleTask", preview.gradleTask(), "applied", code == 0, "exitCode", code)));
+            }
+            return code;
         }
     }
 

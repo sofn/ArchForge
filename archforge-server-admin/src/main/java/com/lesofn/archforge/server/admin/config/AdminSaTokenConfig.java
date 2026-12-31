@@ -3,6 +3,8 @@ package com.lesofn.archforge.server.admin.config;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
+import com.lesofn.archforge.server.admin.service.login.PasswordLifecycleGuard;
+import lombok.RequiredArgsConstructor;
 import jakarta.annotation.PostConstruct;
 import java.util.List;
 import org.springframework.context.annotation.Configuration;
@@ -10,7 +12,9 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
+@RequiredArgsConstructor
 public class AdminSaTokenConfig implements WebMvcConfigurer {
+    private final PasswordLifecycleGuard passwordLifecycleGuard;
 
     @PostConstruct
     public void registerStpLogic() {
@@ -23,6 +27,7 @@ public class AdminSaTokenConfig implements WebMvcConfigurer {
             "/admin/auth/getConfig",
             "/admin/auth/captchaImage",
             "/admin/auth/refresh-token",
+            "/admin/auth/totp/verify",
             "/v3/api-docs",
             "/v3/api-docs/**",
             "/swagger-ui.html",
@@ -41,5 +46,6 @@ public class AdminSaTokenConfig implements WebMvcConfigurer {
         registry.addInterceptor(new SaInterceptor(handler -> StpAdminUtil.checkLogin()))
                 .addPathPatterns("/**")
                 .excludePathPatterns(PUBLIC_PATHS);
+        registry.addInterceptor(passwordLifecycleGuard).addPathPatterns("/admin/**");
     }
 }

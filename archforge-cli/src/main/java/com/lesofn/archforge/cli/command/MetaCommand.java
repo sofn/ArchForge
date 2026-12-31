@@ -141,6 +141,9 @@ public class MetaCommand implements Callable<Integer> {
         @Option(names = "--refresh", description = "Update an existing generated module (unchanged files only)")
         boolean refresh;
 
+        @Option(names = "--apply", description = "Write the generated files (default: preview only)")
+        boolean apply;
+
         @Option(names = "--dry-run", description = "Print the file plan, write nothing")
         boolean dryRun;
 
@@ -185,7 +188,10 @@ public class MetaCommand implements Callable<Integer> {
         if (options.refresh) {
             args.add("--refresh");
         }
-        if (options.dryRun) {
+        if (options.apply && options.dryRun) {
+            throw new IllegalArgumentException("--apply and --dry-run cannot be combined");
+        }
+        if (!options.apply) {
             args.add("--dry-run");
         }
         if (options.json) {

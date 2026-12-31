@@ -78,14 +78,18 @@ class MetaTableCodeGeneratorTest {
 
         String serviceContent = Files.readString(tempDir.resolve(
                 "backend/src/main/java/com/lesofn/archforge/demoproject/internal/service/DemoProjectService.java"));
-        assertThat(serviceContent).contains("cb.equal(root.get(\"uuidCol\"), request.getUuidCol())");
-        assertThat(serviceContent).contains("cb.equal(root.get(\"tags\"), request.getTags())");
-        assertThat(serviceContent).contains("StringUtils.hasText(request.getKeyword())");
+        assertThat(serviceContent).contains("QueryHelp.getPredicate(root, criteria, cb)");
+        assertThat(serviceContent).contains("DemoProjectQuery.from(request)");
+        assertThat(serviceContent).contains("findOne(scoped(byId))", "findAll(scoped(spec), pageable)",
+                "dataScopeSpecification.apply(spec, mapped)", "DataScopeEnum.ONLY_SELF",
+                "userAlias = \"creatorId\", deptAlias = \"creatorId\"");
         assertThat(serviceContent).contains("Math.min(request.getPageSize(), 100)");
-        assertThat(serviceContent).contains("escapeLike(");
-        assertThat(serviceContent).doesNotContain("import com.lesofn.archforge.demoproject.api.dto.*;");
-        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"metadata\")");
-        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"location\")");
+        assertThat(serviceContent).doesNotContain("escapeLike(", "List<Predicate>");
+        String queryContent = Files.readString(tempDir.resolve(
+                "backend/src/main/java/com/lesofn/archforge/demoproject/internal/dao/DemoProjectQuery.java"));
+        assertThat(queryContent).contains("private @Nullable UUID uuidCol", "private @Nullable String[] tags",
+                "private @Nullable LocalDate birthday", "private @Nullable String status", "private Boolean deleted = false",
+                "@Query(type = Query.Type.INNER_LIKE)", "@Query(blurry = ");
 
         String controllerContent = Files.readString(controllerFile);
         assertThat(controllerContent).doesNotContain("import org.springframework.web.bind.annotation.*;");
@@ -132,6 +136,11 @@ class MetaTableCodeGeneratorTest {
         assertThat(typesContent).doesNotContain(": ,");
         assertThat(typesContent).contains("uuidCol?: string");
         assertThat(typesContent).contains("tags?: string[]");
+        assertThat(typesContent).contains("export interface PageResponse<T>");
+        assertThat(controllerContent).contains("PageResponse<DemoProjectResponse>");
+        assertThat(Files.readString(tempDir.resolve("src/api/demo_project.ts")))
+                .contains("PageResponse<DemoProjectResponse>");
+        assertThat(basePagePath(tempDir)).doesNotExist();
 
         Path base = tempDir.resolve("backend/src/main/java/com/lesofn/archforge/demoproject");
         for (String pkg : List.of("", "api/domain", "api/dto", "api/errors", "internal/dao", "internal/service",
@@ -150,6 +159,10 @@ class MetaTableCodeGeneratorTest {
         assertThat(tempDir.resolve("backend/src/test/java/com/lesofn/archforge/demoproject/ModuleArchitectureTest.java"))
                 .exists();
         assertThat(tempDir.resolve("backend/AGENTS.md")).exists();
+    }
+
+    private static Path basePagePath(Path root) {
+        return root.resolve("backend/src/main/java/com/lesofn/archforge/demoproject/api/dto/DemoProjectPageResult.java");
     }
 
     @Test
@@ -345,4 +358,31 @@ class MetaTableCodeGeneratorTest {
         col.setArrayElementType(elementType);
         return col;
     }
+
+    @Test
+    void selectsTheSameScopeAnchorsAsRuntimeColumnSort() throws Exception {
+        MetaTable table = new MetaTable();
+        table.setTableCode("scope_item");
+        table.setTableName("Scope item");
+        MetaColumn ownerA = column("owner_a", "Owner A", MetaColumnType.INTEGER, true, true);
+        ownerA.setOwnerColumn(true);
+        ownerA.setSort(20);
+        MetaColumn ownerZ = column("owner_z", "Owner Z", MetaColumnType.INTEGER, true, true);
+        ownerZ.setOwnerColumn(true);
+        ownerZ.setSort(1);
+        MetaColumn departmentA = column("department_a", "Department A", MetaColumnType.INTEGER, true, true);
+        departmentA.setDepartmentColumn(true);
+        departmentA.setSort(20);
+        MetaColumn departmentZ = column("department_z", "Department Z", MetaColumnType.INTEGER, true, true);
+        departmentZ.setDepartmentColumn(true);
+        departmentZ.setSort(1);
+        CodeGenOptions options = new CodeGenOptions();
+        options.setProjectRoot(tempDir);
+        options.setBackendOutputDir(tempDir.resolve("scope-module"));
+        generator.generate(table, List.of(ownerA, departmentA, ownerZ, departmentZ), options);
+        String service = Files.readString(tempDir.resolve(
+                "scope-module/src/main/java/com/lesofn/archforge/scopeitem/internal/service/ScopeItemService.java"));
+        assertThat(service).contains("userAlias = \"ownerZ\", deptAlias = \"departmentZ\"");
+    }
+
 }

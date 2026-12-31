@@ -21,7 +21,7 @@ columns:
   index: false
   sort: 2
   options: []
-  tenantColumn: false
+  departmentColumn: false
   ownerColumn: false
   indexType: "BTREE"
   searchType: "EXACT"
@@ -39,7 +39,7 @@ columns:
   index: false
   sort: 3
   options: []
-  tenantColumn: false
+  departmentColumn: false
   ownerColumn: false
   indexType: "BTREE"
   searchType: "EXACT"
@@ -57,7 +57,7 @@ columns:
   index: false
   sort: 4
   options: []
-  tenantColumn: false
+  departmentColumn: false
   ownerColumn: false
   indexType: "BTREE"
   searchType: "EXACT"
@@ -75,7 +75,7 @@ columns:
   index: false
   sort: 5
   options: []
-  tenantColumn: false
+  departmentColumn: false
   ownerColumn: false
   indexType: "BTREE"
   searchType: "EXACT"

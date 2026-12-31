@@ -72,7 +72,7 @@ class WebFileDownloadIntegrationTest extends AbstractWebIntegrationTest {
         user.setUsername(username);
         user.setNickname(username);
         user.setEmail(email);
-        user.prepareForCreate(passwordEncoder.encode("Passw0rd123"));
+        user.changePassword(passwordEncoder.encode("Passw0rd123"));
         return sysUserService.create(user);
     }
 

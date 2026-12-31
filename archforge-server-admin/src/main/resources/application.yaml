@@ -95,6 +95,16 @@ springdoc:
 
 # 项目相关配置
 arch-forge:
+  totp:
+    enabled: ${ADMIN_TOTP_ENABLED:false}
+    master-key: ${TOTP_MASTER_KEY:}
+  request-log:
+    omit-payload-paths:
+      - /admin/auth/totp/verify
+      - /admin/user/totp
+      - /admin/user/totp/**
+  login:
+    password-expiry-days: ${PASSWORD_EXPIRY_DAYS:0}
   name: ArchForge
   version: 1.0.0
   copyright-year: 2025

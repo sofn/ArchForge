@@ -1,6 +1,12 @@
 package com.lesofn.archforge.meta.table.api.domain;
 
 import com.lesofn.archforge.common.persistence.BasePO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.lesofn.archforge.common.utils.jackson.PropertyAlias;
+import lombok.AccessLevel;
+import jakarta.persistence.Transient;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.meta.table.api.domain.convert.OptionListConverter;
 import jakarta.persistence.Column;
@@ -92,7 +98,14 @@ public class MetaColumn extends BasePO {
     private String displayExpression;
 
     @Column(name = "tenant_column")
-    private Boolean tenantColumn;
+    private @Nullable Boolean departmentColumn;
+
+    @Transient
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private final PropertyAlias departmentAlias = new PropertyAlias("departmentColumn", "tenantColumn");
 
     @Column(name = "owner_column")
     private Boolean ownerColumn;
@@ -129,7 +142,18 @@ public class MetaColumn extends BasePO {
 
     public boolean isSearchableColumn() { return Boolean.TRUE.equals(searchable); }
 
-    public boolean isTenantColumn() { return Boolean.TRUE.equals(tenantColumn); }
+    @JsonSetter("departmentColumn")
+    public void readDepartmentColumn(@Nullable Boolean value) {
+        departmentColumn = departmentAlias.read("departmentColumn", departmentColumn, value);
+    }
+
+    @JsonSetter("tenantColumn")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public void readTenantColumn(@Nullable Boolean value) {
+        departmentColumn = departmentAlias.read("tenantColumn", departmentColumn, value);
+    }
+
+    public boolean isDepartmentColumn() { return Boolean.TRUE.equals(departmentColumn); }
 
     public boolean isOwnerColumn() { return Boolean.TRUE.equals(ownerColumn); }
 }

@@ -53,15 +53,7 @@ public class WebConfig implements WebMvcConfigurer {
                     .order(mockInterceptor.getOrder());
         }
         registry.addInterceptor(webAuthInterceptor)
-                .addPathPatterns("/web/**")
-                .excludePathPatterns(
-                        "/web/login",
-                        "/web/refresh-token",
-                        "/web/categories",
-                        "/web/verification-code/send",
-                        "/web/register",
-                        "/web/forgot-password",
-                        "/web/reset-password");
+                .addPathPatterns("/web/**");
     }
 
     @Override

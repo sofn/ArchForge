@@ -36,6 +36,7 @@ public class AdminLoginUserFactory {
     private final SysMenuService menuService;
     private final SysRoleService roleService;
     private final ArchForgeProperties appForgeConfig;
+    private final com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy passwordLifecyclePolicy;
 
     public SystemLoginUser loadByUserId(Long userId) {
         SysUser user = userService.findById(userId).orElse(null);
@@ -63,6 +64,8 @@ public class AdminLoginUserFactory {
         RoleInfo roleInfo = getRoleInfo(user.getRoleId(), Boolean.TRUE.equals(user.getIsAdmin()));
         SystemLoginUser loginUser = new SystemLoginUser(user.getUserId(), user.getIsAdmin(), user.getUsername(), user
                 .getPassword(), roleInfo, user.getDeptId());
+        loginUser.setPasswordChangeRequired(passwordLifecyclePolicy.requiresChange(user.isPasswordChangeRequired(),
+                user.getPasswordChangedAt()));
 
         if (roleInfo.getMenuPermissions() != null) {
             for (String permission : roleInfo.getMenuPermissions()) {

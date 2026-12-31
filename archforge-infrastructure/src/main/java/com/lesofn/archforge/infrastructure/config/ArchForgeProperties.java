@@ -70,11 +70,15 @@ public class ArchForgeProperties {
     /** 登录安全配置 */
     private Login login = new Login();
 
+    private Totp totp = new Totp();
+
     /** CORS 跨域配置 */
     private Cors cors = new Cors();
 
     /** 安全配置 */
     private Security security = new Security();
+
+    private Scheduler scheduler = new Scheduler();
 
     /** Admin ChatAI LLM (OpenAI / Anthropic compatible) */
     private Llm llm = new Llm();
@@ -132,6 +136,13 @@ public class ArchForgeProperties {
 
         /** 验证码邮件主题 */
         private String verificationSubject = "您的验证码";
+    }
+
+    @Setter
+    @Getter
+    public static class Scheduler {
+        /** Number of days to retain both successful and failed execution logs. Must be positive. */
+        private int logRetentionDays = 30;
     }
 
     @Setter
@@ -231,11 +242,21 @@ public class ArchForgeProperties {
     @Setter
     @Getter
     public static class Login {
+        /** Zero disables expiry. Timestamps are stored and evaluated in UTC. */
+        private int passwordExpiryDays = 0;
         /** 登录失败最大尝试次数（达到后锁定账户） */
         private int maxAttempts = 5;
 
         /** 账户锁定时长（秒，默认 10 分钟） */
         private int lockoutSeconds = 600;
+    }
+
+    @Setter
+    @Getter
+    public static class Totp {
+        private boolean enabled = false;
+        private @Nullable String masterKey;
+        private String issuer = "ArchForge";
     }
 
     @Setter

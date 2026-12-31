@@ -12,6 +12,9 @@ import lombok.Data;
 @Data
 @SuppressWarnings("NullAway.Init")
 public class LoginResponse {
+    private boolean passwordChangeRequired;
+    private boolean totpRequired;
+    private @Nullable String challengeId;
 
     /** 用户头像 */
     private @Nullable String avatar;
@@ -29,11 +32,11 @@ public class LoginResponse {
     private List<String> permissions;
 
     /** 访问令牌 */
-    private String accessToken;
+    private @Nullable String accessToken;
 
     /** 刷新令牌 */
-    private String refreshToken;
+    private @Nullable String refreshToken;
 
     /** 过期时间 格式: yyyy/MM/dd HH:mm:ss */
-    private String expires;
+    private @Nullable String expires;
 }

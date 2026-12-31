@@ -4,6 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckLogin;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission;
+import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission.Action;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import org.springframework.web.bind.annotation.PathVariable;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.server.admin.controller.metatable.MetaTableController;
 import com.lesofn.archforge.server.admin.controller.metatable.MetaTableDesignerController;
@@ -24,37 +31,54 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @Tag("contract")
 class MetaTablePermissionCoverageTest {
 
+    private static final Map<String, Action> RUNTIME_ACTIONS = Map.of("list", Action.LIST, "detail", Action.LIST,
+            "listData", Action.LIST, "createData", Action.ADD, "updateData", Action.EDIT, "deleteData", Action.REMOVE,
+            "export", Action.EXPORT, "importData", Action.IMPORT);
+
     @Test
-    void everyMetaTableHandlerDeclaresAMethodLevelPermission() {
-        List<String> unguarded = new ArrayList<>();
-        for (Class<?> controller : List.of(MetaTableController.class, MetaTableDesignerController.class)) {
-            for (Method method : controller.getDeclaredMethods()) {
-                if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) {
-                    continue;
-                }
-                SaCheckPermission permission = method.getAnnotation(SaCheckPermission.class);
-                if (permission == null || !StpAdminUtil.TYPE.equals(permission.type()) || Arrays.stream(permission.value())
-                        .noneMatch(v -> v.startsWith("meta-table:"))) {
-                    unguarded.add(controller.getSimpleName() + "#" + method.getName());
-                }
+    void everyRuntimeHandlerUsesTheAdminTargetTableAuthorizer() {
+        SaCheckLogin login = MetaTableController.class.getAnnotation(SaCheckLogin.class);
+        assertNotNull(login);
+        assertEquals(StpAdminUtil.TYPE, login.type());
+        Set<String> handlers = new HashSet<>();
+        for (Method method : MetaTableController.class.getDeclaredMethods()) {
+            if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) {
+                continue;
+            }
+            handlers.add(method.getName());
+            MetaTablePermission permission = method.getAnnotation(MetaTablePermission.class);
+            assertNotNull(permission, method.toString());
+            assertEquals(RUNTIME_ACTIONS.get(method.getName()), permission.value(), method.toString());
+            assertEquals("list".equals(method.getName()), permission.catalog(), method.toString());
+            if (!permission.catalog()) {
+                assertEquals(String.class, method.getParameterTypes()[0], method.toString());
+                assertEquals("tableCode", method.getParameters()[0].getName(), method.toString());
+                assertNotNull(method.getParameters()[0].getAnnotation(PathVariable.class), method.toString());
             }
         }
-
-        assertEquals(List.of(), unguarded, "handlers without a meta-table:* @SaCheckPermission");
+        assertEquals(RUNTIME_ACTIONS.keySet(), handlers, "every runtime handler needs an explicit action contract");
     }
 
     @Test
-    void exportRequiresTheExportPermission() {
-        Method export = Arrays.stream(MetaTableController.class.getDeclaredMethods())
-                .filter(m -> m.getName().equals("export"))
-                .findFirst()
-                .orElseThrow();
+    void everyDesignerHandlerRetainsItsStaticAdminPermission() {
+        List<String> unguarded = new ArrayList<>();
+        for (Method method : MetaTableDesignerController.class.getDeclaredMethods()) {
+            if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) {
+                continue;
+            }
+            SaCheckPermission permission = method.getAnnotation(SaCheckPermission.class);
+            if (permission == null || !StpAdminUtil.TYPE.equals(permission.type()) || Arrays.stream(permission.value())
+                    .noneMatch(value -> value.startsWith("meta-table:"))) {
+                unguarded.add(method.getName());
+            }
+        }
+        assertEquals(List.of(), unguarded);
+    }
 
-        SaCheckPermission permission = export.getAnnotation(SaCheckPermission.class);
-
-        assertNotNull(permission, "export must not be reachable by every ADMIN");
-        assertEquals(List.of("meta-table:export"), Arrays.asList(permission.value()));
-        assertEquals(StpAdminUtil.TYPE, permission.type());
+    @Test
+    void importAndExportHaveIndependentTableActions() {
+        assertEquals(Action.EXPORT, RUNTIME_ACTIONS.get("export"));
+        assertEquals(Action.IMPORT, RUNTIME_ACTIONS.get("importData"));
     }
 
     /** The menu seed (id 93) and the admin UI both say meta-table:generate; the endpoint used to check meta-table:edit. */

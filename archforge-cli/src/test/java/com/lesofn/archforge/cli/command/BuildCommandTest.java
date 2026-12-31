@@ -1,6 +1,7 @@
 package com.lesofn.archforge.cli.command;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,12 +9,29 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class BuildCommandTest {
+
+    @Test
+    void forwardsTargetPlatformToBothBuildEngines() {
+        assertTrue(BuildCommand.backendBuildCommand("web", "linux/arm64").contains("--imagePlatform=linux/arm64"));
+        List<String> docker = BuildCommand.dockerBuildCommand(Path.of("Dockerfile"), "test:0.1.0", "linux/arm64");
+        assertEquals("linux/arm64", docker.get(docker.indexOf("--platform") + 1));
+        assertFalse(BuildCommand.backendBuildCommand("admin", "").stream().anyMatch(argument -> argument.startsWith(
+                "--imagePlatform")));
+    }
+
+    @Test
+    void rejectsUnsupportedPlatformBeforeBuilding() {
+        BuildCommand command = new BuildCommand();
+        command.platform = "linux/riscv64";
+        assertEquals(1, command.call());
+    }
 
     @TempDir
     Path tempDir;

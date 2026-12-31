@@ -28,7 +28,7 @@ export interface ${className}Response extends ${className}CreateRequest {
   createTime?: number;
 }
 
-export interface ${className}PageResult<T> {
+export interface PageResponse<T> {
   list: T[];
   total: number;
   pageSize: number;

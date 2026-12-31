@@ -9,6 +9,7 @@ Fix share is a rough proxy for rework: commits that repair something an earlier 
 """
 
 import datetime
+import json
 import re
 import statistics
 import subprocess
@@ -19,6 +20,34 @@ TRAILER = re.compile(r"^Change:\s*(\S+)\s*$", re.M)
 VERDICT = re.compile(r"^Verdict:\s*(\S+)", re.M)
 TIER = re.compile(r"Tier:\s*(T[012])")
 DONE = re.compile(r"Status:\s*done", re.I)
+
+
+def benchmark_metrics(runs: list[dict]) -> dict[str, str]:
+    """Summarize completed measured runs without inferring unmeasured human edits."""
+    complete = [run for run in runs if "finished_at" in run and "first_gate" in run]
+    count = len(complete)
+    passed = sum(run["first_gate"]["exit_code"] == 0 for run in complete)
+    edits = [run["human_modified_lines"] for run in complete if run.get("human_modified_lines") is not None]
+    elapsed = [run["elapsed_seconds"] for run in complete]
+    return {
+        "Benchmark runs": str(count),
+        "First gate pass": f"{passed}/{count}",
+        "Human modified lines (median)": str(statistics.median(edits)) if edits else "unmeasured",
+        "Human edit measurements": f"{len(edits)}/{count}",
+        "Benchmark seconds (median)": str(round(statistics.median(elapsed), 3)) if elapsed else "n/a",
+    }
+
+
+def read_benchmarks(since: datetime.date) -> list[dict]:
+    runs = []
+    for path in sorted(Path("../codeplans/ArchForge/changes").glob("*/benchmarks/*/result.json")):
+        try:
+            date = datetime.date.fromisoformat(path.parents[2].name[:10])
+        except ValueError:
+            continue
+        if date >= since:
+            runs.append(json.loads(path.read_text()))
+    return runs
 
 
 def commit_metrics(commits: list[tuple[str, str]]) -> dict[str, str]:
@@ -123,7 +152,8 @@ def main() -> int:
     start = subprocess.run(["git", "log", "-1", "--date=short", "--pretty=%ad", f"--until={since}"],
                            capture_output=True, text=True, check=False).stdout.strip()
     since_date = datetime.date.fromisoformat(start) if start else datetime.date.min
-    rows = {**commit_metrics(read_commits(since)), **change_metrics(read_changes(since_date))}
+    rows = {**commit_metrics(read_commits(since)), **change_metrics(read_changes(since_date)),
+            **benchmark_metrics(read_benchmarks(since_date))}
     print(f"| Metric (since {since}) | Value |\n|---|---|")
     for name, value in rows.items():
         print(f"| {name} | {value} |")

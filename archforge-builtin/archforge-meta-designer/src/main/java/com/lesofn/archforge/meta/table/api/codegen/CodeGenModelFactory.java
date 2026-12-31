@@ -10,6 +10,7 @@ import com.lesofn.archforge.meta.table.api.domain.OptionItem;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -74,6 +75,15 @@ public final class CodeGenModelFactory {
         model.put("moduleSlug", toModuleSlug(tableCode));
         model.put("moduleId", toModuleSlug(tableCode));
         model.put("physicalTableName", table.physicalTableName());
+        Comparator<MetaColumn> scopeOrder = Comparator.comparing(MetaColumn::getSort,
+                Comparator.nullsLast(Comparator.naturalOrder()));
+        String ownerField = columns.stream().filter(MetaColumn::isOwnerColumn).min(scopeOrder)
+                .map(column -> toCamelCase(column.getColumnCode())).orElse("creatorId");
+        String departmentField = columns.stream().filter(MetaColumn::isDepartmentColumn).min(scopeOrder)
+                .map(column -> toCamelCase(column.getColumnCode())).orElse(ownerField);
+        model.put("ownerField", ownerField);
+        model.put("departmentField", departmentField);
+        model.put("hasDepartmentColumn", columns.stream().anyMatch(MetaColumn::isDepartmentColumn));
 
         List<MetaColumn> workingColumns = new ArrayList<>(columns);
         extensionRegistry.beforeBuildModel(table, workingColumns, options, model);

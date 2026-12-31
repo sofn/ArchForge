@@ -4,6 +4,16 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **The public department marker is `departmentColumn`** (was `tenantColumn`). JSON and YAML output use the new
+  name; legacy input remains accepted. Supplying both names with different values fails instead of depending on
+  property order. Regenerate client types. The physical `tenant_column` mapping and department row-scope behavior
+  remain unchanged; no database migration is needed. [ADR-0025](adr/0025-remove-unused-capabilities-and-department-naming.md).
+
+- **Runtime definitions remain readable when the designer is disabled.** `POST /admin/meta-table` and
+  `GET /admin/meta-table/{tableCode}` now return enabled, nondeleted runtime definitions through the registry.
+  Definition writes still require `arch-forge.designer.enabled=true`. The dedicated designer read paths are
+  introduced by the subsequent production-meta authorization change.
+
 - **Meta tables are addressed by `tableCode`**, never by database id: every
   `/admin/meta-table/{tableCode}` path, generated code, and the `copy` response
   (string). Old `?id=` admin links show a notice — [ADR-0008](adr/0008-meta-runtime-registry-tablecode-identity.md).
@@ -34,7 +44,8 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   node. Redis keys are `archforge:<cache>::<key>`; two deployments sharing one Redis must override the prefix.
 - **`spring.datasource.dynamic.strict` is `false`** (was `true`): `GET /web/articles` and `GET /web/categories`
   carry `@DS("slave")` and fall back to the primary when no `slave` data source is configured. A misspelt data
-  source name now falls back too instead of failing the request.
+  source name now falls back too instead of failing the request. The integration test verifies data-source
+  routing keys during actual HTTP calls, not independent replicas, replication, lag handling or failover.
 
 ## Code generation and tooling
 
@@ -46,7 +57,7 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   unchanged since the last generation and reports edited/deleted files and existing `db/migration/*` files as
   `SKIPPED_MODIFIED`. Never rewrite an applied migration — add a new `V<n>__<what>.sql`. The admin generate response
   now includes `skippedFiles`.
-- **`generate.tableId` CLI runner is gone** — use `archforge meta generate --table <tableCode>` or the admin
+- **`generate.tableId` CLI runner is gone** — use `archforge meta generate --table <tableCode> --apply` or the admin
   generate endpoint. `--base-package` must stay under `com.lesofn.archforge.`.
 - **`archforge skills install` no longer appends a block to `CLAUDE.md` / `AGENTS.md`**: for `claude` it mirrors
   `.agents/{skills,agents,commands}` into `.claude/` (skipping existing user files) and `remove` deletes only files
@@ -71,7 +82,45 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Auth and sessions
 
-- **`AESEncrypter.getInstance()` is gone** — use `AESEncrypter.of(base64Key)` (AES-GCM, no built-in key).
+- **Both realms enforce password lifecycle on the server.** Administrator-created accounts and administrator resets require a
+  password change; V31 marks the historical seed credential and preserves ordinary existing accounts. Set
+  `PASSWORD_EXPIRY_DAYS` / `arch-forge.login.password-expiry-days` (default `0`) to enable expiry. Restricted
+  sessions only read their own identity, change password, or logout; refresh and business APIs are denied.
+  Login/profile responses expose `passwordChangeRequired`; successful change signs out both realms.
+  Submitting the current password as the new password is rejected and leaves the restriction in place.
+  Verified self-registration establishes the password selected by its owner and does not require an immediate second change.
+- **Optional Admin TOTP changes the login response.** With `ADMIN_TOTP_ENABLED=true`, enrollment requires a separate
+  base64-encoded 32-byte `TOTP_MASTER_KEY`; startup fails if it is missing or invalid. Password success for an
+  enrolled account returns `totpRequired=true` and `challengeId`, with null token fields. Complete the five-minute,
+  five-attempt challenge at POST `/admin/auth/totp/verify` with one TOTP or recovery code. Settings require current
+  password reauthentication and one-use factors. Confirmation, disable and recovery rotation sign out both realms.
+  Recovery codes appear only once; retain them securely. See [ADR-0023](adr/0023-capability-scope-and-account-safety.md).
+  Wrong TOTP or recovery login factors count toward the account lockout across challenges and IPs. Password success alone
+  does not reset those failures; complete authentication does.
+- **Administrator TOTP recovery is permission-gated.** POST `/admin/user/{userId}/reset-totp` requires
+  `system:user:resetPwd` and applies the caller's user data scope. Delegated roles cannot reset platform administrators.
+  The operation clears the binding/recovery codes and revokes both realms without changing the password. After identity
+  verification, use this API for a user who lost both the authenticator and recovery codes; the user signs in again and
+  can enroll a new authenticator.
+- **Admin refresh now carries a credential/MFA state stamp.** Tokens issued without that state, or before a
+  credential or MFA security change, are rejected. Sign in again after upgrading. TOTP request/response bodies and
+  parameters are omitted from request logs even when dev body capture is enabled.
+  A password-lifecycle rejection leaves the one-use refresh token intact; successful refresh still consumes it once.
+
+- **Admin refresh tokens now rotate in an indexed namespace.** Existing `refresh_token:*` tokens are rejected
+  after upgrading; sign in again. Password changes revoke Admin and Web access and refresh tokens under a shared
+  per-user distributed lock, so an in-flight refresh cannot issue a surviving replacement after revocation.
+- **`POST /admin/user/change-password` changes only the logged-in account.** Send the old password, new password
+  and confirmation with the same RSA-OAEP transport as admin login. A successful change signs out every session.
+- **The registration parameter now takes effect.** C-end registration and registration-code mail require both
+  `arch-forge.register.enabled` and `sys.account.registerUser=true`. Existing seed data sets the parameter to
+  false; enable both to allow registration. A missing parameter preserves the deployment switch. Password-reset
+  mail is independent of this registration policy.
+
+- **The unused `AESEncrypter` helper and `ApiSign` capability are removed** — including signing automatic
+  configuration and dedicated tests. Third-party callers must provide their own exercised implementation; there
+  is no replacement platform setting. Admin TOTP uses separate standard encrypted storage.
+  [ADR-0025](adr/0025-remove-unused-capabilities-and-department-naming.md).
 - **The admin login password is RSA-OAEP / SHA-256** (WebCrypto `RSA-OAEP`), not PKCS#1 v1.5; clients take the key
   from `GET /admin/auth/getConfig` → `rsaPublicKey`. In prod an undecryptable password is a wrong password (10101).
 - **`IpUtil.getRealIpAddr` is gone** — the request filter resolves the client IP once (trusted proxies only); read it
@@ -91,11 +140,13 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   `UserSessionRevoker`); `POST /web/user/change-password` therefore logs the caller out too.
 - **`/admin/idempotent/token` and `/web/idempotent/token` now require an authenticated session** and are rate-limited
   (30/min per user).
-- **`ApiSignInterceptor` verifies HMAC before claiming the nonce** and binds HTTP method + URI (+ query string) into the
-  signed payload (`METHOD\nTARGET\nAPP_KEY\nTIMESTAMP\nNONCE\nBODY`).
 - **`staging` rejects plaintext admin login password fallback**, matching `prod` (10101 on undecryptable ciphertext).
 
 ## Deployment and configuration
+
+- **Scheduler execution logs are retained for 30 days by default.** Set
+  `arch-forge.scheduler.log-retention-days` to a positive number to choose the retention period. A daily
+  cluster-coordinated task deletes logs strictly older than that boundary and does not log its own cleanup.
 
 - **Admin container image now listens on port `8080` (non-root nginx) and is built from `ArchForgeAdmin/Dockerfile`**:
   the duplicate `docker/Dockerfile.frontend` is removed; `archforge build` and `scripts/{prod,staging}/deploy.sh` now
@@ -117,6 +168,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Build and dependencies
 
+- **New scaffolds resolve platform artifacts from Maven Central by default**, with no `mavenLocal()`.
+  Before the first 0.1.0 publication, prepare the source release set using `./gradlew stageRelease` and pass
+  `-ParchforgeRepository=file:///absolute/path/to/build/release-repository` to the generated project's Gradle
+  build. Existing projects may keep their explicit local repository during the transition. The source version
+  is now `0.1.0`; no tag or public publication is implied. See [ADR-0021](adr/0021-release-distribution-contract.md).
 - **Repositories are internal** (`<module>.internal.dao`) — other modules use `api` service methods;
   ArchUnit ARCH-015 / ARCH-102 enforce it ([ADR-0010](adr/0010-repositories-are-internal.md)).
   `MetaTableMigrationService` / `MetaTableMigrationExporter` are interfaces now (impls in `internal.service`).
@@ -125,3 +181,35 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 - **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
   (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
   is set on `Config`, not `SingleServerConfig`.
+
+## Shared generated pagination (0.1.0)
+
+Task and newly generated module Java APIs now return `com.lesofn.archforge.common.api.dto.PageResponse<T>`.
+The response JSON remains `list`, `total`, `pageSize`, `currentPage`. Replace imports of TaskPageResponse or
+entity-specific `*PageResult` in Java callers. Regenerated TypeScript pages expose the generic PageResponse type.
+Generation now uses internal typed QueryHelp criteria and applies row scope to lists, details and mutations.
+Existing generated source refreshes preserve manual edits and applied migrations; review skipped file actions.
+
+## Metadata runtime permissions (0.1.0)
+
+Grant each runtime table's `<tableCode>:list`, `:add`, `:edit`, `:remove`, `:import`, `:export` permissions through
+its menus/role assignment. Existing global `meta-table:*` data grants no longer authorize arbitrary runtime tables;
+they remain designer management permissions. Import now requires `:import`, independently of `:add`.
+The runtime catalog returns only enabled tables readable by the caller, and definition detail requires that table's
+`:list`. Platform `*` remains supported. Give existing roles explicit table grants before upgrading runtime pages.
+
+Developer management pages use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`
+with `meta-table:list` and `arch-forge.designer.enabled=true`; these reads include disabled definitions for re-enabling.
+The production runtime paths stay `/admin/meta-table` and `/admin/meta-table/{tableCode}` and remain enabled-only.
+Runtime metadata IDs are unset; clients use tableCode and columnCode. The existing nullable response schema is retained.
+
+## Bounded CLI writes and generator fingerprints (0.1.0)
+
+`archforge meta generate` and `archforge db migrate --target all` now preview by default. Add `--apply` to write;
+`db init` and `up` retain their explicit migration helper. Offline migration previews list local files and do not
+claim database applied/pending state. MCP also requires a literal boolean `apply: true` for either write tool.
+
+Generator fingerprints now retain Java literals, comments and token boundaries, with byte-exact comparison for
+non-Java files. Version prefixes prevent legacy hashes from authorizing a later overwrite of a manual edit.
+Refresh upgrades unchanged current files; older differing files remain `SKIPPED_MODIFIED`, including on repeated
+refresh. Port required changes into those files by hand. Existing Flyway migrations remain untouched.

@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @SuppressWarnings("NullAway.Init")
 public class WebUserProfileResponse {
+    private boolean passwordChangeRequired;
 
     private Long userId;
     private String username;

@@ -33,6 +33,7 @@ import com.lesofn.archforge.user.api.service.SysLoginLogService;
 import java.awt.image.BufferedImage;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -57,6 +58,9 @@ class LoginServiceTest {
 
     @Mock
     private TokenService tokenService;
+
+    @Mock
+    private com.lesofn.archforge.server.admin.service.user.TotpService totpService;
 
     @Mock
     private RedisCacheService redisCacheService;
@@ -90,6 +94,10 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(tokenService.withUserLock(any(), any())).thenAnswer(invocation -> {
+            Supplier<?> action = invocation.getArgument(1);
+            return action.get();
+        });
         ReflectionTestUtils.setField(loginService, "captchaProducer", captchaProducer);
         ReflectionTestUtils.setField(loginService, "captchaProducerMath", captchaProducerMath);
         when(environment.matchesProfiles("prod")).thenReturn(false);
@@ -109,6 +117,7 @@ class LoginServiceTest {
         when(adminLoginUserFactory.load("admin")).thenReturn(loginUser);
         when(passwordEncoder.matches("plain", "encoded")).thenReturn(true);
         when(tokenService.createTokenAndPutUserInCache(loginUser)).thenReturn("token");
+        when(tokenService.createRefreshToken(loginUser)).thenReturn("refresh");
 
         LoginService.LoginResult result = loginService.login(command);
 
@@ -116,6 +125,26 @@ class LoginServiceTest {
         assertEquals(loginUser, result.getLoginUser());
         verify(loginAttemptService).clearAttempts("admin");
         verify(loginLogService).create(any(SysLoginLog.class));
+    }
+
+    @Test
+    void passwordAuthenticationReturnsChallengeWithoutIssuingAnyToken() {
+        appForgeConfig.getCaptcha().setEnabled(false);
+        LoginRequest command = new LoginRequest();
+        command.setUsername("admin");
+        command.setPassword("plain");
+        SystemLoginUser user = new SystemLoginUser(1L, false, "admin", "encoded", RoleInfo.EMPTY_ROLE, 1L);
+        when(adminLoginUserFactory.load("admin")).thenReturn(user);
+        when(passwordEncoder.matches("plain", "encoded")).thenReturn(true);
+        when(totpService.requiresChallenge(1L)).thenReturn(true);
+        when(totpService.createChallenge(1L)).thenReturn("challenge");
+        LoginService.LoginResult result = loginService.login(command);
+        assertEquals("challenge", result.getChallengeId());
+        assertNull(result.getToken());
+        assertNull(result.getRefreshToken());
+        verify(loginAttemptService, org.mockito.Mockito.never()).clearAttempts(any());
+        verify(tokenService, org.mockito.Mockito.never()).createTokenAndPutUserInCache(any());
+        verify(tokenService, org.mockito.Mockito.never()).createRefreshToken(any());
     }
 
     @Test
@@ -263,6 +292,13 @@ class LoginServiceTest {
 
         assertTrue(config.getIsCaptchaOn());
         assertNotNull(config.getDictionary());
+    }
+
+    @Test
+    void getConfig_ReportsTheDeployedDesignerSwitch() {
+        when(environment.getProperty("arch-forge.designer.enabled", Boolean.class, false)).thenReturn(false, true);
+        assertFalse(loginService.getConfig().isDesignerEnabled());
+        assertTrue(loginService.getConfig().isDesignerEnabled());
     }
 
     @Test

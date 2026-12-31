@@ -1,6 +1,15 @@
 package com.lesofn.archforge.server.admin.dto.request;
 
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.lesofn.archforge.common.utils.jackson.PropertyAlias;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -104,9 +113,26 @@ public class MetaTableCreateRequest {
 
         private String displayExpression;
 
-        private Boolean tenantColumn = false;
+        private @Nullable Boolean departmentColumn = false;
+
+        @JsonIgnore
+        @Getter(AccessLevel.NONE)
+        @ToString.Exclude
+        @EqualsAndHashCode.Exclude
+        private final PropertyAlias departmentAlias = new PropertyAlias("departmentColumn", "tenantColumn");
 
         private Boolean ownerColumn = false;
+
+        @JsonSetter("departmentColumn")
+        public void readDepartmentColumn(@Nullable Boolean value) {
+            departmentColumn = departmentAlias.read("departmentColumn", departmentColumn, value);
+        }
+
+        @JsonSetter("tenantColumn")
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        public void readTenantColumn(@Nullable Boolean value) {
+            departmentColumn = departmentAlias.read("tenantColumn", departmentColumn, value);
+        }
 
         public com.lesofn.archforge.meta.table.api.domain.MetaColumn toColumn() {
             com.lesofn.archforge.meta.table.api.domain.MetaColumn column = new com.lesofn.archforge.meta.table.api.domain.MetaColumn();
@@ -131,7 +157,7 @@ public class MetaTableCreateRequest {
             column.setReferenceTable(referenceTable);
             column.setReferenceColumn(referenceColumn == null || referenceColumn.isEmpty() ? "id" : referenceColumn);
             column.setDisplayExpression(displayExpression);
-            column.setTenantColumn(tenantColumn);
+            column.setDepartmentColumn(departmentColumn);
             column.setOwnerColumn(ownerColumn);
             column.setArrayElementType(arrayElementType);
             column.setSearchType(searchType);

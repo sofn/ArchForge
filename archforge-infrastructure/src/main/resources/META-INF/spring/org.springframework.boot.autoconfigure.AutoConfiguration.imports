@@ -1,2 +1,1 @@
 com.lesofn.archforge.infrastructure.security.idempotent.IdempotentAutoConfiguration
-com.lesofn.archforge.infrastructure.security.sign.ApiSignAutoConfiguration

@@ -18,14 +18,31 @@ import tools.jackson.databind.ObjectMapper;
 public class WebAuthInterceptor implements HandlerInterceptor {
 
     private final ObjectMapper objectMapper;
+    private final com.lesofn.archforge.user.api.service.SysUserService users;
+    private final com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy passwordLifecyclePolicy;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        boolean authorized = false;
+        try {
+            authorized = authorize(request, response);
+            return authorized;
+        } finally {
+            // Spring does not call afterCompletion when this interceptor refuses or throws from preHandle.
+            if (!authorized) {
+                LoginContext.clearWebUser();
+            }
+        }
+    }
+
+    private boolean authorize(HttpServletRequest request, HttpServletResponse response) throws Exception {
         if (LoginContext.hasWebUserOverride()) {
+            enforceLifecycle(request);
             return true;
         }
         if (isPublicRequest(request)) {
             tryPopulateWebUser();
+            enforceLifecycle(request);
             return true;
         }
         if (!StpWebUtil.isLogin()) {
@@ -33,7 +50,27 @@ public class WebAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         populateWebUser();
+        enforceLifecycle(request);
         return true;
+    }
+
+    private void enforceLifecycle(HttpServletRequest request) {
+        Long userId = LoginContext.getWebUserId();
+        if (userId == null || "OPTIONS".equals(request.getMethod())) {
+            return;
+        }
+        com.lesofn.archforge.user.api.domain.SysUser user = users.findById(userId)
+                .orElseThrow(() -> new com.lesofn.archforge.server.web.errors.WebAuthException("登录状态失效"));
+        if (!user.canLogin()) {
+            throw new com.lesofn.archforge.server.web.errors.WebAuthException("登录状态失效");
+        }
+        boolean necessary = ("GET".equals(request.getMethod()) && "/web/user/profile".equals(request.getRequestURI())) ||
+                ("POST".equals(request.getMethod()) && java.util.Set.of("/web/user/change-password", "/web/logout")
+                        .contains(request.getRequestURI()));
+        if (!necessary && passwordLifecyclePolicy.requiresChange(user.isPasswordChangeRequired(),
+                user.getPasswordChangedAt())) {
+            throw new com.lesofn.archforge.server.web.errors.WebAuthException(com.lesofn.archforge.server.web.errors.WebAuthErrorCode.PASSWORD_CHANGE_REQUIRED);
+        }
     }
 
     private void tryPopulateWebUser() {
@@ -74,7 +111,9 @@ public class WebAuthInterceptor implements HandlerInterceptor {
         if ("GET".equalsIgnoreCase(method) && uri.startsWith("/web/file/")) {
             return true;
         }
-        return "POST".equalsIgnoreCase(method) && uri.equals("/web/login");
+        return "POST".equalsIgnoreCase(method) && java.util.Set.of("/web/login", "/web/refresh-token",
+                "/web/verification-code/send", "/web/register", "/web/forgot-password", "/web/reset-password")
+                .contains(uri);
     }
 
     private boolean isPublicArticlePath(String uri) {

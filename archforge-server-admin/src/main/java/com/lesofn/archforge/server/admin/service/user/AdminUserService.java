@@ -6,6 +6,7 @@ import com.lesofn.archforge.server.admin.dto.AdminUserDTO;
 import com.lesofn.archforge.server.admin.dto.AdminUserListRequest;
 import com.lesofn.archforge.server.admin.dto.CurrentLoginUserResponse;
 import com.lesofn.archforge.server.admin.dto.request.UserCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserDeleteRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserPasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserRoleRequest;
@@ -83,6 +84,10 @@ public interface AdminUserService {
      * @return 是否成功
      */
     Boolean resetPassword(UserPasswordRequest request);
+
+    Boolean resetTotp(Long userId);
+
+    Boolean changeOwnPassword(UserChangePasswordRequest request);
 
     /**
      * 分配用户角色

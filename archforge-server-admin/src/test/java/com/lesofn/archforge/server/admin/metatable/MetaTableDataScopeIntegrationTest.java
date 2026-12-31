@@ -75,7 +75,7 @@ class MetaTableDataScopeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void singleDeptFiltersByTenantColumn() throws Exception {
+    void singleDeptFiltersByDepartmentColumn() throws Exception {
         String tableCode = deptScopedTable("dsitsdept");
         insertRows(tableCode);
 
@@ -278,7 +278,7 @@ class MetaTableDataScopeIntegrationTest extends AbstractIntegrationTest {
     // ---- fixtures ----
 
     private String deptScopedTable(String code) {
-        return createTable(code, tenantColumn("dept_id"), stringColumn("name"));
+        return createTable(code, departmentColumn("dept_id"), stringColumn("name"));
     }
 
     private String ownerScopedTable(String code) {
@@ -305,9 +305,9 @@ class MetaTableDataScopeIntegrationTest extends AbstractIntegrationTest {
         crudService.insert(tableCode, Map.of("dept_id", 20, "name", "r20"), 1L);
     }
 
-    private static MetaColumn tenantColumn(String code) {
+    private static MetaColumn departmentColumn(String code) {
         MetaColumn column = baseColumn(code, MetaColumnType.INTEGER);
-        column.setTenantColumn(true);
+        column.setDepartmentColumn(true);
         return column;
     }
 

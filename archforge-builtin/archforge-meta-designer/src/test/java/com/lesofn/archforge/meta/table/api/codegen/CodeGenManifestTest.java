@@ -9,8 +9,12 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -156,5 +160,51 @@ class CodeGenManifestTest {
 
         assertThat(actions.get("build.gradle.kts")).isEqualTo(GeneratedResult.Action.SKIPPED_MODIFIED);
         assertThat(Files.readString(module.resolve("build.gradle.kts"))).isEqualTo("// mine\n");
+    }
+
+    @Test
+    void javaLiteralCommentAndOperatorEditsRemainSignificant() {
+        assertThat(CodeGenManifest.fingerprint("class A { String value = \"a b\"; }"))
+                .isNotEqualTo(CodeGenManifest.fingerprint("class A { String value = \"a  b\"; }"));
+        assertThat(CodeGenManifest.fingerprint("class A { int x = a + ++b; }"))
+                .isNotEqualTo(CodeGenManifest.fingerprint("class A { int x = a++ + b; }"));
+        assertThat(CodeGenManifest.fingerprint("class A { /* keep this */ int x; }"))
+                .isNotEqualTo(CodeGenManifest.fingerprint("class A { /* keep  this */ int x; }"));
+        assertThat(CodeGenManifest.fingerprint("class A { String text = \"\"\"\nline value\n\"\"\"; }"))
+                .isNotEqualTo(CodeGenManifest.fingerprint("class A { String text = \"\"\"\nline  value\n\"\"\"; }"));
+        assertThat(CodeGenManifest.fingerprint(Path.of("AGENTS.md"), "# Guide\none paragraph\n"))
+                .isNotEqualTo(CodeGenManifest.fingerprint(Path.of("AGENTS.md"), "# Guide\none  paragraph\n"));
+    }
+
+    @Test
+    void refreshPreservesAWhitespaceEditInsideGeneratedJavaLiterals() throws IOException {
+        generate(false);
+        Path controller = project.resolve(
+                "archforge-module-order-note/src/main/java/com/lesofn/archforge/ordernote/internal/web/OrderNoteController.java");
+        String edited = Files.readString(controller).replace("Order note", "Order  note");
+        Files.writeString(controller, edited);
+        assertThat(byFileName(generate(true, "Changed title")).get("OrderNoteController.java"))
+                .isEqualTo(GeneratedResult.Action.SKIPPED_MODIFIED);
+        assertThat(Files.readString(controller)).isEqualTo(edited);
+    }
+
+    @Test
+    void legacyFingerprintsCannotAuthorizeAnOverwriteAfterRepeatedRefresh() throws Exception {
+        generate(false);
+        Path module = project.resolve("archforge-module-order-note");
+        Map<String, String> legacy = new TreeMap<>();
+        for (String name : CodeGenManifest.read(project, module).files().keySet()) {
+            byte[] bytes = Files.readString(module.resolve(name)).replaceAll("\\s+", "").getBytes(StandardCharsets.UTF_8);
+            legacy.put(name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+        }
+        new CodeGenManifest("legacy", legacy).write(project, module);
+        Path controller = module.resolve("src/main/java/com/lesofn/archforge/ordernote/internal/web/OrderNoteController.java");
+        String edited = Files.readString(controller).replace("Order note", "Order  note");
+        Files.writeString(controller, edited);
+        assertThat(byFileName(generate(true)).get("OrderNoteController.java"))
+                .isEqualTo(GeneratedResult.Action.SKIPPED_MODIFIED);
+        assertThat(byFileName(generate(true, "Changed title")).get("OrderNoteController.java"))
+                .isEqualTo(GeneratedResult.Action.SKIPPED_MODIFIED);
+        assertThat(Files.readString(controller)).isEqualTo(edited);
     }
 }

@@ -162,6 +162,28 @@ class RequestLogFilterTest {
     }
 
     @Test
+    void sensitiveApiOmitsSecretsEvenWhenPayloadLoggingIsEnabled() throws Exception {
+        properties.setOmitPayloadPaths(List.of("/admin/auth/totp/verify", "/admin/user/totp/**"));
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/admin/user/totp/confirm");
+        request.setContentType("application/json");
+        request.setContent("{\"code\":\"123456\",\"enrollmentId\":\"fixture-enrollment\"}".getBytes(StandardCharsets.UTF_8));
+        request.setParameter("recoveryCode", "fixture-recovery");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, (req, res) -> {
+            assertTrue(req.getReader().readLine().contains("123456"));
+            res.setContentType("application/json");
+            res.getWriter().write("{\"recoveryCodes\":[\"fixture-recovery\"]}");
+        });
+        assertEquals("{\"recoveryCodes\":[\"fixture-recovery\"]}", response.getContentAsString());
+        RequestLogRecord record = captured.get(0);
+        assertEquals("/admin/user/totp/confirm", record.getApi());
+        assertEquals(200, record.getResponseStatus());
+        assertTrue(record.getParameters().isEmpty());
+        assertEquals("[sensitive API payload omitted]", record.getPayload());
+        assertEquals("[sensitive API payload omitted]", record.getResponse());
+    }
+
+    @Test
     void masksSensitiveParameterAndJsonBody() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login");
         request.setContentType("application/json");

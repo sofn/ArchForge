@@ -6,6 +6,7 @@ import com.lesofn.archforge.server.admin.dto.AdminUserIdRequest;
 import com.lesofn.archforge.server.admin.dto.AdminUserDTO;
 import com.lesofn.archforge.server.admin.dto.AdminUserListRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserDeleteRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserPasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserRoleRequest;
@@ -22,6 +23,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -96,6 +98,26 @@ public class UserController {
     @PostMapping("/reset-password")
     public Boolean resetUserPassword(@RequestBody @Valid UserPasswordRequest request) {
         return userService.resetPassword(request);
+    }
+
+    @Log
+    @Operation(summary = "管理员重置用户双重验证")
+    @SaCheckPermission(value = "system:user:resetPwd", type = StpAdminUtil.TYPE)
+    @com.lesofn.archforge.infrastructure.annotation.RateLimit(key = "admin-reset-totp", time = 60, maxCount = 5,
+            limitType = com.lesofn.archforge.infrastructure.annotation.RateLimit.LimitType.USER)
+    @PostMapping("/{userId}/reset-totp")
+    public Boolean resetUserTotp(@PathVariable Long userId) {
+        return userService.resetTotp(userId);
+    }
+
+    @Log
+    @Operation(summary = "修改当前登录用户的密码")
+    @SaCheckLogin(type = StpAdminUtil.TYPE)
+    @com.lesofn.archforge.infrastructure.annotation.RateLimit(key = "admin-change-password", time = 60, maxCount = 5,
+            limitType = com.lesofn.archforge.infrastructure.annotation.RateLimit.LimitType.USER)
+    @PostMapping("/change-password")
+    public Boolean changeOwnPassword(@RequestBody @Valid UserChangePasswordRequest request) {
+        return userService.changeOwnPassword(request);
     }
 
     @Log

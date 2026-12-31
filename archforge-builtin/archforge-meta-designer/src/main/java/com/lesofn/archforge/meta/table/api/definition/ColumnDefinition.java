@@ -1,6 +1,14 @@
 package com.lesofn.archforge.meta.table.api.definition;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.lesofn.archforge.common.utils.jackson.PropertyAlias;
+import lombok.AccessLevel;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.ToString;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.lesofn.archforge.meta.table.api.domain.OptionItem;
 import java.util.List;
@@ -19,7 +27,7 @@ import org.jspecify.annotations.Nullable;
         "columnCode", "columnName", "dataType", "length", "precision", "scale",
         "nullable", "defaultValue", "unique", "required", "searchable", "listVisible",
         "index", "sort", "options", "referenceTable", "referenceColumn",
-        "displayExpression", "tenantColumn", "ownerColumn", "indexType",
+        "displayExpression", "departmentColumn", "ownerColumn", "indexType",
         "indexGroup", "arrayElementType", "searchType", "dictCode"
 })
 public class ColumnDefinition {
@@ -60,7 +68,13 @@ public class ColumnDefinition {
 
     private @Nullable String displayExpression;
 
-    private @Nullable Boolean tenantColumn;
+    private @Nullable Boolean departmentColumn;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private final PropertyAlias departmentAlias = new PropertyAlias("departmentColumn", "tenantColumn");
 
     private @Nullable Boolean ownerColumn;
 
@@ -73,4 +87,15 @@ public class ColumnDefinition {
     private @Nullable String searchType;
 
     private @Nullable String dictCode;
+
+    @JsonSetter("departmentColumn")
+    public void readDepartmentColumn(@Nullable Boolean value) {
+        departmentColumn = departmentAlias.read("departmentColumn", departmentColumn, value);
+    }
+
+    @JsonSetter("tenantColumn")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public void readTenantColumn(@Nullable Boolean value) {
+        departmentColumn = departmentAlias.read("tenantColumn", departmentColumn, value);
+    }
 }

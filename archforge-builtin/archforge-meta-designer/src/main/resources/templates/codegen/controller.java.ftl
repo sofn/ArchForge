@@ -2,7 +2,7 @@ package ${packageBase}.internal.web;
 
 import ${packageBase}.api.dto.${entityName}CreateRequest;
 import ${packageBase}.api.dto.${entityName}ListRequest;
-import ${packageBase}.api.dto.${entityName}PageResult;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import ${packageBase}.api.dto.${entityName}Response;
 import ${packageBase}.api.dto.${entityName}UpdateRequest;
 import ${packageBase}.internal.service.${entityName}Service;
@@ -45,7 +45,7 @@ public class ${entityName}Controller {
     @Operation(summary = "获取${tableNameJava}列表")
     @SaCheckPermission(value = "${tableCode}:list", type = StpAdminUtil.TYPE)
     @PostMapping
-    public ${entityName}PageResult<${entityName}Response> list(@RequestBody @Valid ${entityName}ListRequest request) {
+    public PageResponse<${entityName}Response> list(@RequestBody @Valid ${entityName}ListRequest request) {
         return ${entityName?uncap_first}Service.list(request);
     }
 

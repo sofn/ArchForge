@@ -5,6 +5,9 @@ import com.lesofn.archforge.user.api.errors.AdminUserException;
 import java.time.Duration;
 import java.util.UUID;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
+import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import java.util.function.Supplier;
+import java.util.function.Function;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,6 +19,7 @@ public class WebRefreshTokenService {
 
     private final StringRedisTemplate redisTemplate;
     private final ArchForgeProperties properties;
+    private final SessionTokenCoordinator coordinator;
 
     private static final String REFRESH_TOKEN_KEY_PREFIX = UserSessionRevoker.WEB_REFRESH_TOKEN_KEY_PREFIX;
     private static final String USER_TOKENS_KEY_PREFIX = UserSessionRevoker.WEB_USER_REFRESH_TOKENS_KEY_PREFIX;
@@ -46,6 +50,18 @@ public class WebRefreshTokenService {
         } catch (NumberFormatException e) {
             throw new AdminUserException("refresh token 无效或已过期");
         }
+    }
+
+    public <T> T withUserLock(Long userId, Supplier<T> action) {
+        return coordinator.withUserLock(userId, action);
+    }
+
+    public <T> T withRefreshToken(String refreshToken, Function<Long, T> action) {
+        String userId = redisTemplate.opsForValue().get(REFRESH_TOKEN_KEY_PREFIX + refreshToken);
+        if (userId == null) {
+            throw new AdminUserException("refresh token 无效或已过期");
+        }
+        return withUserLock(Long.parseLong(userId), () -> action.apply(validateRefreshToken(refreshToken)));
     }
 
     public void removeRefreshToken(String refreshToken) {

@@ -52,6 +52,7 @@ public class LoginService {
     private final AdminLoginUserFactory adminLoginUserFactory;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final com.lesofn.archforge.server.admin.service.user.TotpService totpService;
     private final RedisCacheService redisCacheService;
     private final LoginAttemptService loginAttemptService;
     private final SysLoginLogService loginLogService;
@@ -88,17 +89,23 @@ public class LoginService {
                 throw undecryptable;
             }
             SystemLoginUser loginUser = adminLoginUserFactory.load(loginCommand.getUsername());
-            if (!passwordEncoder.matches(decryptedPassword, loginUser.getPassword())) {
-                loginAttemptService.recordFailure(loginCommand.getUsername());
-                throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
-            }
-            // 登录成功，清除失败计数
-            loginAttemptService.clearAttempts(loginCommand.getUsername());
-            // 生成token
-            String token = tokenService.createTokenAndPutUserInCache(loginUser);
-
-            recordLoginLog(loginUser, 1, "登录成功");
-            return new LoginResult(token, loginUser);
+            return tokenService.withUserLock(loginUser.getUserId(), () -> {
+                // Re-read credentials under the shared lock: a reset may have completed after the first lookup.
+                SystemLoginUser currentUser = adminLoginUserFactory.load(loginCommand.getUsername());
+                loginAttemptService.checkNotLocked(currentUser.getUsername());
+                if (!passwordEncoder.matches(decryptedPassword, currentUser.getPassword())) {
+                    loginAttemptService.recordFailure(loginCommand.getUsername());
+                    throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
+                }
+                if (totpService.requiresChallenge(currentUser.getUserId())) {
+                    return new LoginResult(null, currentUser, null, totpService.createChallenge(currentUser.getUserId()));
+                }
+                String token = tokenService.createTokenAndPutUserInCache(currentUser);
+                String refreshToken = tokenService.createRefreshToken(currentUser);
+                loginAttemptService.clearAttempts(currentUser.getUsername());
+                recordLoginLog(currentUser, 1, "登录成功");
+                return new LoginResult(token, currentUser, refreshToken);
+            });
         } catch (AdminAuthException e) {
             log.info("用户[{}]登录失败：{}", loginCommand.getUsername(), e.getMessage());
             recordLoginLog(loginCommand.getUsername(), 0, "登录失败");
@@ -117,17 +124,41 @@ public class LoginService {
         }
     }
 
+    public LoginResult verifyTotp(com.lesofn.archforge.server.admin.dto.request.TotpVerifyRequest request) {
+        return totpService.verifyChallenge(request.getChallengeId(), request.getCode(), request.getRecoveryCode(), userId -> {
+            SystemLoginUser user = adminLoginUserFactory.loadByUserId(userId);
+            String token = tokenService.createTokenAndPutUserInCache(user);
+            String refresh = tokenService.createRefreshToken(user);
+            loginAttemptService.clearAttempts(user.getUsername());
+            recordLoginLog(user, 1, "登录成功");
+            return new LoginResult(token, user, refresh);
+        });
+    }
+
     /** 登录结果封装类 */
     public static class LoginResult {
-        private final String token;
+        private final @Nullable String token;
         private final SystemLoginUser loginUser;
+        private final @Nullable String refreshToken;
+        private final @Nullable String challengeId;
 
-        public LoginResult(String token, SystemLoginUser loginUser) {
-            this.token = token;
-            this.loginUser = loginUser;
+        public LoginResult(String token, SystemLoginUser loginUser, String refreshToken) {
+            this(token, loginUser, refreshToken, null);
         }
 
-        public String getToken() { return token; }
+        public LoginResult(@Nullable String token, SystemLoginUser loginUser, @Nullable String refreshToken,
+                @Nullable String challengeId) {
+            this.token = token;
+            this.loginUser = loginUser;
+            this.refreshToken = refreshToken;
+            this.challengeId = challengeId;
+        }
+
+        public @Nullable String getToken() { return token; }
+
+        public @Nullable String getRefreshToken() { return refreshToken; }
+
+        public @Nullable String getChallengeId() { return challengeId; }
 
         public SystemLoginUser getLoginUser() { return loginUser; }
     }
@@ -257,6 +288,8 @@ public class LoginService {
         LoginConfigResponse configDTO = new LoginConfigResponse();
         boolean isCaptchaOn = appForgeConfig.getCaptcha().isEnabled();
         configDTO.setIsCaptchaOn(isCaptchaOn);
+        configDTO.setDesignerEnabled(Boolean.TRUE.equals(environment.getProperty("arch-forge.designer.enabled", Boolean.class,
+                false)));
         configDTO.setDictionary(enumDictionaryRegistry.asDictionaryDataMap());
         configDTO.setRsaPublicKey(rsaPublicKey());
         return configDTO;
@@ -284,16 +317,6 @@ public class LoginService {
      * @return 解密后的密码
      */
     public String decryptPassword(String encryptedPassword) {
-        try {
-            return RsaEncrypter.decrypt(encryptedPassword, java.util.Objects.requireNonNull(appForgeConfig.getRsaPrivateKey(),
-                    "arch-forge.rsa-private-key not configured"));
-        } catch (Exception e) {
-            if (environment.matchesProfiles("prod") || environment.matchesProfiles("staging")) {
-                log.warn("RSA密码解密失败，拒绝明文回退: {}", e.getMessage());
-                throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
-            }
-            log.warn("RSA密码解密失败，尝试作为明文密码处理: {}", e.getMessage());
-            return encryptedPassword;
-        }
+        return AdminPasswordTransport.decrypt(encryptedPassword, appForgeConfig, environment);
     }
 }

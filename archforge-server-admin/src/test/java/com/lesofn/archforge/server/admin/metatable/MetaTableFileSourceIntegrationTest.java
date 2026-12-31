@@ -44,6 +44,11 @@ import tools.jackson.databind.ObjectMapper;
 }, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Tag("slow")
 class MetaTableFileSourceIntegrationTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -104,10 +109,11 @@ class MetaTableFileSourceIntegrationTest extends AbstractIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void designerWritesAreRejectedOverHttpWithTheEnvelopeCode() throws Exception {
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
         RestClient rest = RestClient.builder().baseUrl("http://localhost:" + port).build();
         Map<String, Object> login = JSON.readValue(rest.post().uri("/admin/auth/login")
                 .header("Content-Type", "application/json")
-                .body(Map.of("username", "admin", "password", "admin123"))
+                .body(Map.of("username", "admin", "password", FIXTURE_PASSWORD))
                 .retrieve().body(String.class), Map.class);
         String token = (String) Objects.requireNonNull(dataOf(login).get("accessToken"));
 

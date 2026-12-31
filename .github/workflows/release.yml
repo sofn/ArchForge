@@ -1,0 +1,277 @@
+name: Release preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      admin_ref:
+        description: ArchForgeAdmin commit or ref already merged into main
+        required: true
+        default: main
+      web_ref:
+        description: ArchForgeWeb commit or ref already merged into main
+        required: true
+        default: main
+      publish:
+        description: Publish from an existing matching version tag (protected release environment)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.sources.outputs.version }}
+      admin_sha: ${{ steps.sources.outputs.admin_sha }}
+      web_sha: ${{ steps.sources.outputs.web_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: sofn/ArchForgeAdmin
+          ref: ${{ inputs.admin_ref }}
+          path: ArchForgeAdmin
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: sofn/ArchForgeWeb
+          ref: ${{ inputs.web_ref }}
+          path: ArchForgeWeb
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require client commits already merged into main
+        run: |
+          git -C ArchForgeAdmin merge-base --is-ancestor HEAD origin/main
+          git -C ArchForgeWeb merge-base --is-ancestor HEAD origin/main
+      - id: sources
+        run: |
+          VERSION="$(sed -n 's/^archforgeVersion=//p' ArchForge/gradle.properties)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          {
+            echo "version=$VERSION"
+            echo "admin_sha=$(git -C ArchForgeAdmin rev-parse HEAD)"
+            echo "web_sha=$(git -C ArchForgeWeb rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ArchForge
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Verify and stage the complete release set
+        run: ./gradlew verify stageRelease :archforge-cli:shadowJar :archforge-server-admin:bootJar :archforge-server-web:bootJar --no-daemon --max-workers=2
+      - name: Validate Central bundle and explicit credential failure
+        env:
+          VERSION: ${{ needs.sources.outputs.version }}
+        run: |
+          python3 -m unittest discover -s scripts/release -p 'test_*.py'
+          python3 scripts/release/publish-central.py --version "$VERSION"
+          if python3 scripts/release/publish-central.py --version "$VERSION" --apply; then
+            echo "Missing publishing credentials unexpectedly accepted" >&2
+            exit 1
+          fi
+      - name: Clean scaffold build and startup
+        run: scripts/ci/scaffold-smoke.sh
+      - name: Standalone installer and failure checks
+        run: scripts/ci/installer-smoke.sh
+      - name: Package CLI assets
+        run: scripts/release/package-cli.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared-release
+          path: ArchForge/build/release/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: product-jars
+          path: |
+            ArchForge/archforge-server-admin/build/libs/archforge-server-admin.jar
+            ArchForge/archforge-server-web/build/libs/archforge-server-web.jar
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-preparation-reports
+          path: ArchForge/build/reports/
+          retention-days: 7
+
+  images:
+    needs: [sources, prepare]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ArchForge
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: sofn/ArchForgeAdmin
+          ref: ${{ needs.sources.outputs.admin_sha }}
+          path: ArchForgeAdmin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: sofn/ArchForgeWeb
+          ref: ${{ needs.sources.outputs.web_sha }}
+          path: ArchForgeWeb
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: product-jars
+          path: ArchForge
+      # Input-selected client code must not receive runner credentials or cache tokens.
+      - name: Build the pinned clients in isolated native containers
+        run: |
+          docker build --target build-stage -t archforge-admin-build ../ArchForgeAdmin
+          docker build --target builder -t archforge-web-build ../ArchForgeWeb
+          ADMIN_CONTAINER="$(docker create archforge-admin-build)"
+          WEB_CONTAINER=""
+          trap 'docker rm "$ADMIN_CONTAINER" ${WEB_CONTAINER:+"$WEB_CONTAINER"}' EXIT
+          WEB_CONTAINER="$(docker create archforge-web-build)"
+          mkdir -p build/release/client-assets/admin build/release/client-assets/web
+          docker cp "$ADMIN_CONTAINER:/app/dist" build/release/client-assets/admin/dist
+          docker cp "$WEB_CONTAINER:/app/apps/web/dist" build/release/client-assets/web/dist
+          docker cp "$WEB_CONTAINER:/app/apps/web/dist-server" build/release/client-assets/web/dist-server
+          docker cp "$WEB_CONTAINER:/app/apps/web/package.json" build/release/client-assets/web/package.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('build/release/client-assets')
+          for path in root.rglob('*'):
+              if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                  raise SystemExit(f'Invalid client artifact: {path}')
+          for name in ('admin/dist', 'web/dist', 'web/dist-server'):
+              if not (root / name).is_dir():
+                  raise SystemExit(f'Client output directory required: {name}')
+          for name in ('admin/dist/index.html', 'web/dist/index.html',
+                       'web/dist-server/server/index.js', 'web/package.json'):
+              if not (root / name).is_file():
+                  raise SystemExit(f'Client output file required: {name}')
+          PY
+      - uses: docker/setup-buildx-action@v3
+      - name: Build five native product images
+        env:
+          ARCHFORGE_RELEASE_SKIP_BUILD: 1
+          ARCHFORGE_ADMIN_ASSETS: build/release/client-assets/admin
+          ARCHFORGE_WEB_ASSETS: build/release/client-assets/web
+          ARCH: ${{ matrix.arch }}
+        run: scripts/release/build-images.sh "$ARCH"
+      - name: Start and verify five native product images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: scripts/release/smoke-images.sh "$ARCH"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-images-${{ matrix.arch }}
+          path: ArchForge/build/release/images/${{ matrix.arch }}.tar
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: image-startup-${{ matrix.arch }}
+          path: ArchForge/build/reports/release-images/
+          retention-days: 7
+
+  publish:
+    if: inputs.publish
+    needs: [sources, prepare, images]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    defaults:
+      run:
+        working-directory: ArchForge
+    env:
+      VERSION: ${{ needs.sources.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the owner-created matching tag
+        run: |
+          [[ "$GITHUB_REF" = "refs/tags/v$VERSION" ]]
+          [[ "$(git rev-parse "v$VERSION^{commit}")" = "$GITHUB_SHA" ]]
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Sign and prepare Central publications
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          test -n "$SIGNING_KEY" && test -n "$CENTRAL_USERNAME" && test -n "$CENTRAL_PASSWORD"
+          ./gradlew stageRelease --no-daemon --max-workers=2
+          python3 scripts/release/publish-central.py --version "$VERSION" --require-signatures --apply
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-images-*
+          path: ArchForge/build/release/images
+          merge-multiple: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish checked image archives and multi-architecture manifests
+        run: |
+          for ARCH in amd64 arm64; do
+            docker load -i "build/release/images/$ARCH.tar"
+            for IMAGE in archforge-server-admin archforge-server-web archforge-admin archforge-web-ui archforge; do
+              TARGET="ghcr.io/sofn/$IMAGE"
+              docker tag "$IMAGE:$VERSION-$ARCH" "$TARGET:$VERSION-$ARCH"
+              docker push "$TARGET:$VERSION-$ARCH"
+            done
+          done
+          for IMAGE in archforge-server-admin archforge-server-web archforge-admin archforge-web-ui archforge; do
+            TARGET="ghcr.io/sofn/$IMAGE"
+            docker buildx imagetools create -t "$TARGET:$VERSION" -t "$TARGET:sha-$GITHUB_SHA" \
+              "$TARGET:$VERSION-amd64" "$TARGET:$VERSION-arm64"
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-release
+          path: ArchForge/build/prepared-release
+      - name: Create an owner-reviewed draft release (Central publication remains owner-managed)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v$VERSION" --verify-tag --draft --title "ArchForge $VERSION" --notes-file CHANGELOG.md \
+            "build/prepared-release/archforge-cli-$VERSION.jar" \
+            "build/prepared-release/archforge-cli-$VERSION.jar.sha256" build/prepared-release/install.sh

@@ -61,6 +61,12 @@ public class SysUser extends BaseEntity<SysUser> {
     @Sensitive(SensitiveType.PASSWORD)
     private @Nullable String password;
 
+    /** Newly created and administrator-reset accounts must choose their own password. */
+    @jakarta.persistence.Convert(disableConversion = true)
+    private boolean passwordChangeRequired = true;
+
+    private @Nullable LocalDateTime passwordChangedAt;
+
     private Integer status;
 
     @Sensitive(SensitiveType.IP_ADDRESS)
@@ -94,6 +100,7 @@ public class SysUser extends BaseEntity<SysUser> {
     /** 初始化新用户默认状态 */
     public void prepareForCreate(String encodedPassword) {
         changePassword(encodedPassword);
+        this.passwordChangeRequired = true;
         if (this.status == null) {
             this.status = UserStatusEnum.NORMAL.getValue();
         }
@@ -133,6 +140,13 @@ public class SysUser extends BaseEntity<SysUser> {
     /** 修改密码（传入的必须是已加密的密码） */
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+        this.passwordChangedAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
+        this.passwordChangeRequired = false;
+    }
+
+    public void resetPassword(String encodedPassword) {
+        changePassword(encodedPassword);
+        this.passwordChangeRequired = true;
     }
 
     /** 分配角色 */

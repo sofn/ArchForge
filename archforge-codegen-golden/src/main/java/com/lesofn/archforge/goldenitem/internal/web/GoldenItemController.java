@@ -2,7 +2,7 @@ package com.lesofn.archforge.goldenitem.internal.web;
 
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemCreateRequest;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemListRequest;
-import com.lesofn.archforge.goldenitem.api.dto.GoldenItemPageResult;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemResponse;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemUpdateRequest;
 import com.lesofn.archforge.goldenitem.internal.service.GoldenItemService;
@@ -45,7 +45,7 @@ public class GoldenItemController {
     @Operation(summary = "获取Golden item列表")
     @SaCheckPermission(value = "golden_item:list", type = StpAdminUtil.TYPE)
     @PostMapping
-    public GoldenItemPageResult<GoldenItemResponse> list(@RequestBody @Valid GoldenItemListRequest request) {
+    public PageResponse<GoldenItemResponse> list(@RequestBody @Valid GoldenItemListRequest request) {
         return goldenItemService.list(request);
     }
 

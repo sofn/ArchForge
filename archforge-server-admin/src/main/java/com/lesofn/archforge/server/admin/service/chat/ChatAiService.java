@@ -3,16 +3,9 @@ package com.lesofn.archforge.server.admin.service.chat;
 import com.lesofn.archforge.common.utils.jackson.JsonUtil;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +30,7 @@ public class ChatAiService {
     private final ArchForgeProperties properties;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper = JsonUtil.getObjectMapper();
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final LlmStreamClient streamClient = new LlmStreamClient();
 
     public Map<String, Object> configStatus() {
         ArchForgeProperties.Llm llm = properties.getLlm();
@@ -131,73 +124,54 @@ public class ChatAiService {
     public SseEmitter stream(String sessionId, String content) {
         ArchForgeProperties.Llm llm = LlmClientFactory.requireConfigured(properties.getLlm());
         Long userId = LoginContext.getAdminUserId();
-        append(userId, sessionId, "user", content);
-        List<Map<String, String>> history = messages(userId, sessionId);
+        List<Map<String, String>> history = new ArrayList<>(messages(userId, sessionId));
+        history.add(Map.of("role", "user", "content", content));
         SseEmitter emitter = new SseEmitter(120_000L);
-        // the login context does not travel to the worker thread: it gets the ids
-        Thread.ofVirtual().start(() -> complete(emitter, llm, userId, sessionId, history));
+        LlmStreamClient.StreamHandle handle = new LlmStreamClient.StreamHandle();
+        emitter.onCompletion(handle::close);
+        emitter.onError(error -> handle.close());
+        emitter.onTimeout(() -> {
+            handle.close();
+            emitter.completeWithError(new java.util.concurrent.TimeoutException("Chat stream timed out"));
+        });
+        // Login context stays on the request thread; the worker receives the authenticated user id.
+        Thread.ofVirtual().start(() -> complete(emitter, llm, userId, sessionId, content, history, handle));
         return emitter;
     }
 
-    private void complete(SseEmitter emitter, ArchForgeProperties.Llm llm, Long userId, String sessionId,
-            List<Map<String, String>> history) {
+    void complete(SseEmitter emitter, ArchForgeProperties.Llm llm, Long userId, String sessionId,
+            String content, List<Map<String, String>> history, LlmStreamClient.StreamHandle handle) {
         try {
-            String reply = callModel(llm, history);
-            append(userId, sessionId, "assistant", reply);
-            emitter.send(SseEmitter.event().name("delta").data(reply, MediaType.TEXT_PLAIN));
+            String reply = streamClient.stream(llm, history,
+                    delta -> emitter.send(SseEmitter.event().name("delta").data(delta, MediaType.TEXT_PLAIN)), handle);
+            if (handle.isCancelled())
+                return;
+            // Save one complete turn only; provider failure and cancellation leave no partial answer.
+            requireSession(userId, sessionId);
+            String key = messagesKey(userId, sessionId);
+            redisTemplate.opsForList().rightPushAll(key, List.of(
+                    objectMapper.writeValueAsString(Map.of("role", "user", "content", content)),
+                    objectMapper.writeValueAsString(Map.of("role", "assistant", "content", reply))));
+            redisTemplate.opsForList().trim(key, -MAX_MESSAGES_PER_SESSION, -1);
+            redisTemplate.expire(key, SESSION_TTL);
+            redisTemplate.expire(sessionsKey(userId), SESSION_TTL);
             emitter.send(SseEmitter.event().name("done").data("[DONE]"));
             emitter.complete();
-        } catch (Exception e) {
-            log.error("[ChatAI] streaming failed", e);
+        } catch (Exception error) {
+            if (handle.isCancelled())
+                return;
+            if (error instanceof InterruptedException)
+                Thread.currentThread().interrupt();
+            log.error("[ChatAI] upstream stream failed: {}", error.getClass().getSimpleName());
             try {
-                emitter.send(SseEmitter.event()
-                        .name("error")
+                emitter.send(SseEmitter.event().name("error")
                         .data(ChatAiErrorCode.LLM_REQUEST_FAILED.getMsg(), MediaType.TEXT_PLAIN));
             } catch (Exception ignored) {
-                // already closing
+                // The browser can already be disconnected.
             }
-            emitter.completeWithError(e);
+            emitter.completeWithError(error);
+        } finally {
+            handle.close();
         }
-    }
-
-    String callModel(ArchForgeProperties.Llm llm, List<Map<String, String>> history) throws Exception {
-        String provider = llm.getProvider() == null ? "openai" : llm.getProvider().toLowerCase(Locale.ROOT);
-        String body = "anthropic".equals(provider) ? anthropicBody(llm, history) : openAiBody(llm, history);
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(LlmClientFactory.chatUrl(llm)))
-                .timeout(Duration.ofSeconds(60))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
-        if ("anthropic".equals(provider)) {
-            builder.header("x-api-key", llm.getApiKey());
-            builder.header("anthropic-version", llm.getAnthropicVersion());
-        } else {
-            builder.header("Authorization", "Bearer " + llm.getApiKey());
-        }
-        HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() >= 400) {
-            throw new ChatAiException(ChatAiErrorCode.LLM_REQUEST_FAILED);
-        }
-        JsonNode root = objectMapper.readTree(response.body());
-        if ("anthropic".equals(provider)) {
-            return root.path("content").path(0).path("text").asString("");
-        }
-        return root.path("choices").path(0).path("message").path("content").asString("");
-    }
-
-    private String openAiBody(ArchForgeProperties.Llm llm, List<Map<String, String>> history) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("model", llm.getModel());
-        payload.put("messages", history);
-        payload.put("stream", false);
-        return objectMapper.writeValueAsString(payload);
-    }
-
-    private String anthropicBody(ArchForgeProperties.Llm llm, List<Map<String, String>> history) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("model", llm.getModel());
-        payload.put("max_tokens", 1024);
-        payload.put("messages", history);
-        return objectMapper.writeValueAsString(payload);
     }
 }

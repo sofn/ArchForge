@@ -23,3 +23,9 @@ existing migration — add a new `V<n>__<what>.sql` migration instead. Once you 
 
 `./gradlew spotlessApply`, then `./gradlew verify -PexcludeTags=slow` from the repository root.
 `ModuleArchitectureTest` keeps the shape; do not delete it.
+
+## Query and pagination contract
+
+List responses use `common.api.dto.PageResponse<T>` (`list`, `total`, `pageSize`, `currentPage`). The internal
+`${entityName}Query` owns typed `@Query` filters and logical deletion; use QueryHelp rather than building parallel
+predicates. Service ID loads and list queries share data scope. Keep detail, updates and deletes inside that scope.

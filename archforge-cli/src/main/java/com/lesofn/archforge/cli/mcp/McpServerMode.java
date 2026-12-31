@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.IntNode;
 
 /**
- * Stdio JSON-RPC 2.0 MCP server. It exposes the read-only and verification commands of the CLI as tools; commands
+ * Stdio JSON-RPC 2.0 MCP server. Read, verify and bounded preview/apply tools share the CLI; commands
  * that change the environment (up, down, db restore, …) stay human-run.
  *
  * <p>
@@ -73,7 +73,16 @@ public final class McpServerMode {
                                 return table.matches("[a-z][a-z0-9_]*")
                                         ? run(cli, List.of("meta", "generate", "--table", table, "--dry-run", "--json"))
                                         : new ToolResult(true, "table must be a tableCode: lowercase letters, digits, underscores");
-                            }));
+                            }),
+            new Tool("codegen_generate", "Preview generation from a repository meta-table definition. Explicit apply:true writes only" +
+                    " generator-owned unchanged files; modified files and existing migrations are preserved.", requiredSchema(
+                            Map.of("table", Map.of("type", "string", "description", "Definition tableCode"),
+                                    "apply", Map.of("type", "boolean", "default", false),
+                                    "refresh", Map.of("type", "boolean", "default", false)), "table"), McpServerMode::generate),
+            new Tool("migration_apply", "Preview local root/module Flyway files without a database connection. Requires target:all;" +
+                    " only explicit apply:true runs the module-aware aggregate with independent history tables.", requiredSchema(
+                            Map.of("target", Map.of("type", "string", "enum", List.of("all")),
+                                    "apply", Map.of("type", "boolean", "default", false)), "target"), McpServerMode::migrate));
 
     private static final ObjectMapper MAPPER = JsonUtil.getObjectMapper();
 
@@ -134,7 +143,12 @@ public final class McpServerMode {
         String name = params == null ? "" : text(params.get("name"));
         for (Tool tool : TOOLS) {
             if (tool.name().equals(name)) {
-                ToolResult result = tool.handler().call(params == null ? null : params.get("arguments"), invoker);
+                ToolResult result;
+                try {
+                    result = tool.handler().call(params == null ? null : params.get("arguments"), invoker);
+                } catch (RuntimeException e) {
+                    result = new ToolResult(true, "Tool execution failed: " + e.getMessage());
+                }
                 Map<String, Object> content = new LinkedHashMap<>();
                 content.put("type", "text");
                 content.put("text", result.text());
@@ -145,6 +159,32 @@ public final class McpServerMode {
             }
         }
         return errorResponse(idNode, -32602, "Unknown tool: " + name);
+    }
+
+    private static ToolResult generate(@Nullable JsonNode arguments, CliInvoker cli) {
+        String table = arguments == null ? "" : text(arguments.get("table"));
+        if (!table.matches("[a-z][a-z0-9_]{0,62}")) {
+            return new ToolResult(true, "table must be a tableCode: lowercase letters, digits, underscores (max 63)");
+        }
+        List<String> args = new ArrayList<>(List.of("meta", "generate", "--table", table));
+        if (flag(arguments, "refresh")) {
+            args.add("--refresh");
+        }
+        args.add(flag(arguments, "apply") ? "--apply" : "--dry-run");
+        args.add("--json");
+        return run(cli, args);
+    }
+
+    private static ToolResult migrate(@Nullable JsonNode arguments, CliInvoker cli) {
+        String target = arguments == null ? "" : text(arguments.get("target"));
+        if (!"all".equals(target)) {
+            return new ToolResult(true, "target must be explicitly set to all");
+        }
+        List<String> args = new ArrayList<>(List.of("db", "migrate", "--target", "all", "--json"));
+        if (flag(arguments, "apply")) {
+            args.add("--apply");
+        }
+        return run(cli, args);
     }
 
     private static ToolResult run(CliInvoker cli, List<String> args) {
