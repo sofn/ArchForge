@@ -144,3 +144,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 - **Redisson 4** no longer brings Jackson 2. Code that uses `com.fasterxml.jackson.*` declares it itself
   (infrastructure does, for sa-token; server-admin does, for db-scheduler's `JacksonSerializer`). The Redis password
   is set on `Config`, not `SingleServerConfig`.
+
+## Shared generated pagination (0.1.0)
+
+Task and newly generated module Java APIs now return `com.lesofn.archforge.common.api.dto.PageResponse<T>`.
+The response JSON remains `list`, `total`, `pageSize`, `currentPage`. Replace imports of TaskPageResponse or
+entity-specific `*PageResult` in Java callers. Regenerated TypeScript pages expose the generic PageResponse type.
+Generation now uses internal typed QueryHelp criteria and applies row scope to lists, details and mutations.
+Existing generated source refreshes preserve manual edits and applied migrations; review skipped file actions.

@@ -2,6 +2,13 @@ package com.lesofn.archforge.goldenitem;
 
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemCreateRequest;
 import com.lesofn.archforge.goldenitem.api.dto.GoldenItemUpdateRequest;
+import com.lesofn.archforge.goldenitem.api.dto.GoldenItemListRequest;
+import com.lesofn.archforge.goldenitem.internal.dao.GoldenItemRepository;
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
+import com.lesofn.archforge.infrastructure.frame.context.RequestContext;
+import com.lesofn.archforge.infrastructure.frame.context.ScopedValueContext;
 import com.lesofn.archforge.goldenitem.internal.service.GoldenItemService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("slow")
 @SpringBootTest(classes = GeneratedTestApplication.class)
@@ -50,6 +58,9 @@ class GoldenItemIntegrationTest {
     @Autowired
     private GoldenItemService service;
 
+    @Autowired
+    private GoldenItemRepository repository;
+
     @Test
     void shouldCreateAndFind() {
         Long id = service.create(createRequest());
@@ -69,6 +80,42 @@ class GoldenItemIntegrationTest {
         Long id = service.create(createRequest());
         assertThat(service.delete(id)).isTrue();
         assertThat(service.getById(id).isPresent()).isFalse();
+    }
+
+    @Test
+    void keepsDetailAndUpdatesInsideTheSameScopeAsTheList() throws Exception {
+        Long id = service.create(createRequest());
+        com.lesofn.archforge.goldenitem.api.domain.GoldenItem entity = repository.findById(id).orElseThrow();
+        entity.setCreatorId(321L);
+        repository.saveAndFlush(entity);
+        ScopedValueContext.runInScope(new RequestContext("scope-test"), () -> {
+            DataScopeContextHolder.set(DataScopeContext.builder().dataScope(DataScopeEnum.ONLY_SELF).userId(654L).build());
+            try {
+                assertThat(service.list(new GoldenItemListRequest()).getList()).isEmpty();
+                assertThat(service.getById(id)).isEmpty();
+                assertThatThrownBy(() -> service.detail(id)).isInstanceOf(
+                        com.lesofn.archforge.goldenitem.api.errors.GoldenItemException.class);
+                assertThatThrownBy(() -> service.update(updateRequest(id))).isInstanceOf(
+                        com.lesofn.archforge.goldenitem.api.errors.GoldenItemException.class);
+            } finally {
+                DataScopeContextHolder.clear();
+            }
+        });
+        assertThat(service.detail(id)).isNotNull();
+    }
+
+    @Test
+    void treatsSearchWildcardsAsLiteralCharacters() {
+        GoldenItemCreateRequest literal = createRequest();
+        literal.setName("literal%_!");
+        Long id = service.create(literal);
+        GoldenItemCreateRequest other = createRequest();
+        other.setName("literalX");
+        service.create(other);
+        GoldenItemListRequest search = new GoldenItemListRequest();
+        search.setKeyword("%_!");
+        assertThat(service.list(search).getList()).extracting(com.lesofn.archforge.goldenitem.api.dto.GoldenItemResponse::getId)
+                .containsExactly(id);
     }
 
     private static GoldenItemCreateRequest createRequest() {
