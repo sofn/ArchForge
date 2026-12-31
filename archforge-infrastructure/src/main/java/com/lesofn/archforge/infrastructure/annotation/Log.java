@@ -22,4 +22,7 @@ public @interface Log {
 
     /** 操作摘要。为空时尝试从方法上的 {@link io.swagger.v3.oas.annotations.Operation} 读取。 */
     String summary() default "";
+
+    /** 为 true 时在摘要末尾追加方法中的 String/Long/Integer 标量参数（如 tableCode、dataId），便于审计定位目标。 */
+    boolean includeTarget() default false;
 }

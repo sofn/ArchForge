@@ -27,7 +27,9 @@ public enum MetaTableErrorCode implements ErrorCode {
     META_TABLE_COLUMNS_REQUIRED(14, "字段列表不能为空；仅更新元信息请使用 PATCH /meta-table/{tableCode}"),
     META_DEFINITION_FILE_MANAGED(15, "元表格定义由定义文件管理（arch-forge.meta.source=file）：请修改定义 YAML 后重启"),
     META_TABLE_PREFIX_INVALID(16, "表前缀非法：{}"),
-    META_PHYSICAL_TABLE_EXISTS(17, "物理表已存在：{}；已有物理表请使用「导入已有表」纳管");
+    META_PHYSICAL_TABLE_EXISTS(17, "物理表已存在：{}；已有物理表请使用「导入已有表」纳管"),
+    META_TABLE_READ_ONLY(18, "纳管的物理表默认只读：{}"),
+    META_REFERENCE_CONFIG_INVALID(19, "关联字段配置非法：{}");
 
     private final int nodeNum;
     private final String msg;

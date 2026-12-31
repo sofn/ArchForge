@@ -23,6 +23,49 @@ class MetaCommandTest {
         assertTrue(args.contains("--spring.main.web-application-type=none"), args.toString());
         assertTrue(args.contains("--arch-forge.scheduler.enabled=false"), args.toString());
         assertTrue(args.contains("--arch-forge.meta.sync.mode=check"), args.toString());
+        assertTrue(args.contains("--spring.devtools.restart.enabled=false"), args.toString());
+    }
+
+    @Test
+    void syncEnvironmentDisablesDevtoolsRestartAndKeepsExistingToolOptions() {
+        assertEquals("-Dspring.devtools.restart.enabled=false",
+                MetaCommand.syncEnvironment("u", "p", null).get("JAVA_TOOL_OPTIONS"));
+        assertEquals("-Xmx1g -Dspring.devtools.restart.enabled=false",
+                MetaCommand.syncEnvironment("u", "p", "-Xmx1g").get("JAVA_TOOL_OPTIONS"));
+        assertEquals("p", MetaCommand.syncEnvironment("u", "p", null).get("DB_PASSWORD"));
+    }
+
+    @Test
+    void forcedDevtoolsSettingOverridesConflictingInheritedOptionsInTheJvm() throws Exception {
+        String options = MetaCommand.syncEnvironment("u", "p", "-Dspring.devtools.restart.enabled=true -Xmx64m")
+                .get("JAVA_TOOL_OPTIONS");
+        ProcessBuilder builder = new ProcessBuilder(Path.of(java.util.Objects.requireNonNull(System.getProperty("java.home")),
+                "bin", "java").toString(), "-XshowSettings:properties", "-version").redirectErrorStream(true);
+        builder.environment().put("JAVA_TOOL_OPTIONS", java.util.Objects.requireNonNull(options));
+        Process process = builder.start();
+        try {
+            org.junit.jupiter.api.Assertions.assertTrue(process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS));
+            String output;
+            try (java.io.InputStream in = process.getInputStream()) {
+                output = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            assertEquals(0, process.exitValue(), output);
+            org.junit.jupiter.api.Assertions.assertTrue(output.contains("spring.devtools.restart.enabled = false"), output);
+        } finally {
+            if (process.isAlive()) {
+                process.destroy();
+            }
+        }
+    }
+
+    @Test
+    void ddlArgsPassDefinitionDirectoryAndOptionalTable() {
+        MetaCommand.SyncOptions options = new MetaCommand.SyncOptions();
+        assertEquals(List.of("--definition-dir", "/tmp/defs"),
+                MetaCommand.ddlArgs(Path.of("/tmp/defs"), options));
+        options.table = "customer";
+        assertEquals(List.of("--definition-dir", "/tmp/defs", "--table", "customer"),
+                MetaCommand.ddlArgs(Path.of("/tmp/defs"), options));
     }
 
     @Test

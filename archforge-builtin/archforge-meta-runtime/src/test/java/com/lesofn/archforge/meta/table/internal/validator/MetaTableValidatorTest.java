@@ -3,9 +3,18 @@ package com.lesofn.archforge.meta.table.internal.validator;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.meta.table.api.datascope.MetaDataScope;
+import com.lesofn.archforge.meta.table.api.datascope.MetaDataScopeProvider;
+import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import com.lesofn.archforge.meta.table.internal.dao.MetaColumnRepository;
 import com.lesofn.archforge.meta.table.internal.dao.MetaTableRepository;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
@@ -22,6 +31,37 @@ import org.junit.jupiter.api.Test;
 
 /** Covers update-path required checks and the REFERENCE fan-out guard. */
 class MetaTableValidatorTest {
+
+    @Test
+    void hiddenWritableFieldsNeedDefaultsOrNullabilityButServerOwnersRemainValid() {
+        MetaColumn hidden = column("secret", MetaColumnType.STRING);
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        MetaTableException error = assertThrows(MetaTableException.class,
+                () -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        org.junit.jupiter.api.Assertions.assertTrue(error.getErrorInfo().getMsg().contains("secret"));
+        hidden.setNullable(true);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        hidden.setNullable(false);
+        hidden.setDefaultValue("private default");
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        hidden.setDefaultValue(null);
+        hidden.setOwnerColumn(true);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+    }
+
+    @Test
+    void readOnlyManagedHiddenFieldsAreAllowedUntilWritesAreEnabled() {
+        MetaColumn hidden = column("secret", MetaColumnType.STRING);
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        MetaTable managed = table();
+        managed.setTablePrefix("");
+        managed.setWriteEnabled(false);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(managed, List.of(hidden)));
+        managed.setWriteEnabled(true);
+        assertThrows(MetaTableException.class, () -> new MetaTableValidator().validate(managed, List.of(hidden)));
+    }
 
     private MetaTableValidator validator;
     private MetaTableRepository metaTableRepository;
@@ -472,4 +512,141 @@ class MetaTableValidatorTest {
         column.setUnique(unique);
         return column;
     }
+
+    @Test
+    void referenceColumnCodeLongerThan55IsRejected() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("src");
+        table.setTablePrefix("meta_");
+        String longCode = "a".repeat(56);
+        MetaColumn ref = new MetaColumn();
+        ref.setColumnCode(longCode);
+        ref.setColumnName("关联");
+        ref.setDataType(MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_target");
+        ref.setReferenceColumn("id");
+        ref.setDisplayExpression("ref.name");
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> validator.validate(table, List.of(ref)));
+        assertEquals(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID.getCode(), e.getErrorInfo().getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(e.getErrorInfo().getMsg().contains("55"));
+    }
+
+    @Test
+    void unknownBodyKeysAndHiddenFieldsAreRejectedWhileSystemKeysIgnored() {
+        MetaColumn name = new MetaColumn();
+        name.setColumnCode("name");
+        name.setColumnName("名称");
+        name.setDataType(MetaColumnType.STRING);
+        MetaColumn hidden = new MetaColumn();
+        hidden.setColumnCode("internal_note");
+        hidden.setColumnName("内部备注");
+        hidden.setDataType(MetaColumnType.STRING);
+        hidden.setHidden(true);
+
+        MetaTableException unknown = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("phnoe", "138"), List.of(name), false));
+        org.junit.jupiter.api.Assertions.assertTrue(unknown.getErrorInfo().getMsg().contains("phnoe"));
+        MetaTableException hiddenErr = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("internal_note", "x"), List.of(name, hidden), false));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenErr.getErrorInfo().getMsg().contains("internal_note"));
+        hidden.setColumnCode("name_display");
+        MetaTableException hiddenAlias = assertThrows(MetaTableException.class,
+                () -> validator.validateValues(Map.of("name_display", "x"), List.of(name, hidden), false));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenAlias.getErrorInfo().getMsg().contains("已隐藏"));
+        assertDoesNotThrow(() -> validator.validateValues(
+                Map.of("name", "ok", "id", 1, "creator_id", 2, "deleted", 0), List.of(name), false));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void referenceValueQueryAppliesTargetScopeAndDeletedFlag() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        MetaDataScopeProvider scopeProvider = () -> new MetaDataScope(DataScopeEnum.ONLY_SELF, 42L, java.util.Set.of());
+        ObjectProvider<MetaDataScopeProvider> objectProvider = mock(ObjectProvider.class);
+        when(objectProvider.getIfAvailable()).thenReturn(scopeProvider);
+        com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry registry = mock(
+                com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.class);
+        MetaTableValidator validator = new MetaTableValidator(new MetaTableReferencePolicy(registry, jdbc, new MetaDataScopeFilter(objectProvider)));
+
+        MetaTable target = new MetaTable();
+        target.setId(5L);
+        target.setTableCode("customer");
+        target.setTablePrefix("meta_");
+        target.setStatus(1);
+        MetaColumn ownerCol = new MetaColumn();
+        ownerCol.setColumnCode("owner_id");
+        ownerCol.setDataType(MetaColumnType.INTEGER);
+        ownerCol.setOwnerColumn(true);
+        when(registry.findByPhysicalTable("meta_customer")).thenReturn(java.util.Optional.of(
+                new com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot(target, List.of(
+                        ownerCol))));
+
+        MetaColumn ref = new MetaColumn();
+        ref.setColumnCode("customer_id");
+        ref.setColumnName("客户");
+        ref.setDataType(MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_customer");
+        ref.setReferenceColumn("id");
+
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), any(SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(1);
+        validator.validateReferenceValue(ref, 7L);
+
+        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<SqlParameterSource> params = org.mockito.ArgumentCaptor.forClass(SqlParameterSource.class);
+        org.mockito.Mockito.verify(jdbc).queryForObject(sql.capture(), params.capture(),
+                org.mockito.ArgumentMatchers.eq(Integer.class));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.getValue().contains("ref.deleted = 0"), sql.getValue());
+        org.junit.jupiter.api.Assertions.assertTrue(sql.getValue().contains("ref.\"owner_id\" = :refds_dsUid"), sql.getValue());
+        MapSqlParameterSource captured = (MapSqlParameterSource) params.getValue();
+        assertEquals(42L, captured.getValue("refds_dsUid"));
+
+        ref.setHidden(true);
+        ref.setOwnerColumn(true);
+        Map<String, Object> effective = Map.of("customer_id", 7L);
+        assertDoesNotThrow(() -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
+
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), any(SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(0);
+        MetaTableException denied = assertThrows(MetaTableException.class,
+                () -> validator.validateReferenceValue(ref, 7L));
+        org.junit.jupiter.api.Assertions.assertTrue(denied.getErrorInfo().getMsg().contains("不在数据范围内"));
+        MetaTableException hiddenDefaultDenied = assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenDefaultDenied.getErrorInfo().getMsg().contains("不在数据范围内"));
+
+        target.setStatus(0);
+        MetaTableException disabled = assertThrows(MetaTableException.class,
+                () -> validator.validateReferenceValue(ref, 7L));
+        org.junit.jupiter.api.Assertions.assertTrue(disabled.getErrorInfo().getMsg().contains("未启用"));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
+    }
+
+    @Test
+    void hiddenOwnerDefaultIsTrustedWhileCallerWritesAndMissingRequiredValuesAreRejected() {
+        MetaColumn name = new MetaColumn();
+        name.setColumnCode("name");
+        name.setColumnName("名称");
+        name.setDataType(MetaColumnType.STRING);
+        name.setRequired(true);
+        MetaColumn owner = new MetaColumn();
+        owner.setColumnCode("owner_id");
+        owner.setDataType(MetaColumnType.INTEGER);
+        owner.setOwnerColumn(true);
+        owner.setHidden(true);
+        owner.setRequired(true);
+        List<MetaColumn> columns = List.of(name, owner);
+        Map<String, Object> effective = Map.of("name", "valid", "owner_id", 42L);
+
+        assertDoesNotThrow(() -> validator.validateInsertWithDefaults(Map.of("name", "valid"), effective, columns));
+        MetaTableException hidden = assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(effective, effective, columns));
+        org.junit.jupiter.api.Assertions.assertTrue(hidden.getErrorInfo().getMsg().contains("已隐藏"));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), Map.of("owner_id", 42L), columns));
+    }
+
 }

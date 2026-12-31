@@ -26,6 +26,7 @@ class MetaTableDefinitionCodecTest {
         table.setDescription("内容表");
         table.setTablePrefix("meta_");
         table.setStatus(1);
+        table.setWriteEnabled(true);
         table.setSchemaVersion(1);
 
         MetaColumn column = new MetaColumn();
@@ -41,6 +42,7 @@ class MetaTableDefinitionCodecTest {
         column.setRequired(true);
         column.setSearchable(true);
         column.setListVisible(true);
+        column.setHidden(true);
         column.setIndex(true);
         column.setSort(3);
         column.setOptions(List.of(new OptionItem("草稿", "draft")));

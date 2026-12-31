@@ -1,7 +1,7 @@
 # Flyway history gaps
 
 `archforge-common/archforge-common-jpa/src/main/resources/db/migration/__root/` currently has
-**V1–V4, V6–V18, V20–V28**. There is **no V5 and no V19** in the repository.
+**V1–V4, V6–V18, V20–V30, V33**. There is **no V5 and no V19** in the repository.
 
 `db/migration/` is split per directory: `__root/` holds the shared legacy
 sequence (written to the default `flyway_schema_history`, runs first), and every
@@ -56,8 +56,26 @@ Recent `__root` versions that change permissions (seed data, not schema):
   role only (jobs invoke bean methods reflectively). The scheduler endpoints used to check `monitor:job:*`, which no
   menu ever granted; `PermissionSeedConsistencyIntegrationTest` now fails on any checked permission no menu grants.
 
-When adding a new version, never reuse V5 or V19; next `__root` file is **V29**.
+- **V33** — meta-table hardening: managed-table `write_enabled`, server-enforced column `is_hidden`, and removal
+  of the `search_type` default so unspecified modes fall back by field type. Existing explicit modes are retained.
+
+When adding a new version, never reuse V5 or V19. **V31 and V32 are reserved by the parallel account-safety and
+chat-stream changes**; the next unreserved `__root` version after this change is **V34**. Check all pending branches
+before allocating a shared version.
 Module-local migrations version independently (next `cms`/`task` file is V2).
+
+### Required merge and upgrade order for V31–V33
+
+Merge [#25](https://github.com/sofn/ArchForge/pull/25), then
+[#26](https://github.com/sofn/ArchForge/pull/26), then
+[#29](https://github.com/sofn/ArchForge/pull/29) into `main`. **#26 must precede #29**: reserving V31/V32 does
+not make them safe to introduce after a database has executed V33. Flyway out-of-order execution stays disabled.
+
+Do not deploy a standalone #29 artifact to a retained database before V31/V32 are available. A combined artifact
+containing V31, V32 and V33 applies them in order; a separate intermediate deployment is unnecessary. Fresh,
+disposable test databases may run the PR artifact, but must not be reused for a later upgrade that introduces
+lower versions. Do not change applied migration files, history rows, ignore patterns or out-of-order settings to
+work around the sequence.
 
 ## Known stale comment: `V23`
 

@@ -77,11 +77,76 @@ class MetaTableAdminServiceImplTest {
     }
 
     private MetaTableAdminServiceImpl serviceWith(MockEnvironment environment) {
+        return serviceWith(environment, mock(MetaTableValidator.class));
+    }
+
+    private MetaTableAdminServiceImpl serviceWith(MockEnvironment environment, MetaTableValidator validator) {
         NamedParameterJdbcTemplate jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         when(jdbcTemplate.getJdbcOperations()).thenReturn(jdbcOperations);
         return new MetaTableAdminServiceImpl(metaTableRepository, metaColumnRepository, mock(
-                MetaTableDdlGenerator.class), mock(
-                        MetaTableValidator.class), jdbcTemplate, schemaDiffEngine, alterTableDdlGenerator, migrationService, new DefinitionWriteGuard(environment));
+                MetaTableDdlGenerator.class), validator, jdbcTemplate, schemaDiffEngine, alterTableDdlGenerator, migrationService, new DefinitionWriteGuard(environment));
+    }
+
+    @Test
+    void enablingManagedWritesRejectsAnUnfillableHiddenFieldBeforeSaving() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(false);
+        MetaColumn hidden = existingColumn();
+        hidden.setColumnCode("secret");
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        MetaTable patch = incoming();
+        patch.setWriteEnabled(true);
+
+        MetaTableException error = assertThrows(MetaTableException.class,
+                () -> serviceWith(new MockEnvironment(), new MetaTableValidator()).updateMeta(TABLE_ID, patch, 1L));
+
+        org.junit.jupiter.api.Assertions.assertTrue(error.getErrorInfo().getMsg().contains("secret"));
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        verify(metaTableRepository, never()).saveAndFlush(any(MetaTable.class));
+    }
+
+    @Test
+    void putEnablingManagedWritesRejectsHiddenFieldsBeforeEitherUpdateBranch() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(false);
+        MetaColumn hidden = existingColumn();
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        MetaTable request = incoming();
+        request.setWriteEnabled(true);
+        MetaTableAdminServiceImpl guarded = serviceWith(new MockEnvironment(), new MetaTableValidator());
+
+        for (List<MetaColumn> columns : List.of(List.of(hidden), List.of(hidden, newColumn()))) {
+            assertThrows(MetaTableException.class, () -> guarded.update(TABLE_ID, request, columns, 1L, true));
+        }
+
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        org.mockito.Mockito.verifyNoInteractions(schemaDiffEngine, alterTableDdlGenerator, migrationService, jdbcOperations);
+        verify(metaTableRepository, never()).saveAndFlush(any(MetaTable.class));
+    }
+
+    @Test
+    void putDisablingManagedWritesValidatesTheRequestedReadOnlyState() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(true);
+        MetaColumn hidden = existingColumn();
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        when(schemaDiffEngine.diff(any(), any(), any())).thenReturn(List.of());
+        MetaTable request = incoming();
+        request.setWriteEnabled(false);
+
+        serviceWith(new MockEnvironment(), new MetaTableValidator()).update(TABLE_ID, request, List.of(hidden), 1L, true);
+
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        verify(metaTableRepository).saveAndFlush(existing);
     }
 
     @Test
@@ -157,6 +222,33 @@ class MetaTableAdminServiceImplTest {
     }
 
     @Test
+    void typeChangeWithoutForceIsRejectedBeforePreflightOrDdl() {
+        stubDiff(List.of(typeChange()), "SELECT COUNT(*) LOSS", List.of("ALTER TABLE DROP"));
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+
+        assertEquals(MetaTableErrorCode.META_TABLE_EVOLUTION_INVALID.getCode(), e.getErrorInfo().getCode());
+        verify(jdbcOperations, never()).execute(anyString());
+        verify(migrationService, never()).saveAll(anyList());
+    }
+
+    @Test
+    void managedTableDeleteUnregistersWithoutDroppingPhysicalTable() {
+        existing.setTablePrefix("");
+        MetaColumn col = existingColumn();
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(col));
+
+        service.delete(TABLE_ID, false);
+
+        verify(jdbcOperations, never()).execute(anyString());
+        assertEquals(true, existing.getDeleted());
+        assertEquals(true, col.getDeleted());
+        verify(metaColumnRepository).saveAll(List.of(col));
+        verify(metaTableRepository).saveAndFlush(existing);
+    }
+
+    @Test
     void castFailureDuringTypePreflightMappedToBusinessError() {
         SchemaChange change = typeChange();
         stubDiff(List.of(change), "SELECT COUNT(*) LOSS", List.of());
@@ -164,7 +256,7 @@ class MetaTableAdminServiceImplTest {
                 .thenThrow(new BadSqlGrammarException("q", "sql", new SQLException("invalid input syntax for integer")));
 
         assertThrows(MetaTableException.class,
-                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true));
 
         verify(jdbcOperations, never()).execute(anyString());
     }
@@ -176,7 +268,7 @@ class MetaTableAdminServiceImplTest {
         when(jdbcOperations.queryForObject("SELECT COUNT(*) LOSS", Long.class)).thenReturn(4L);
 
         assertThrows(MetaTableException.class,
-                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L));
+                () -> service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true));
 
         verify(jdbcOperations, never()).execute(anyString());
     }
@@ -188,7 +280,7 @@ class MetaTableAdminServiceImplTest {
         stubDiff(List.of(change), "SELECT COUNT(*) LOSS", List.of(alterSql));
         when(jdbcOperations.queryForObject("SELECT COUNT(*) LOSS", Long.class)).thenReturn(0L);
 
-        service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L);
+        service.update(TABLE_ID, incoming(), List.of(newColumn()), 1L, true);
 
         verify(jdbcOperations).execute(alterSql);
     }
@@ -228,7 +320,7 @@ class MetaTableAdminServiceImplTest {
         drop.setOldColumn(old);
         stubDiff(List.of(drop), null, List.of("ALTER TABLE \"meta_orders\" DROP COLUMN \"name\""));
 
-        service.update(TABLE_ID, incoming(), List.of(newColumn()), 42L);
+        service.update(TABLE_ID, incoming(), List.of(newColumn()), 42L, true);
 
         InOrder order = inOrder(metaColumnRepository);
         order.verify(metaColumnRepository).save(old);

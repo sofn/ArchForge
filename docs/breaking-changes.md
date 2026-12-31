@@ -4,6 +4,45 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **Automatic index backfill:** creation and evolution create BTREE indexes for ungrouped owner, department and
+  REFERENCE fields even with the explicit index checkbox off; unchecking it retains the automatic index.
+  Unchanged legacy tables are not rebuilt at startup. Identify those columns from their definitions and add a
+  reviewed Flyway migration, for example `CREATE INDEX IF NOT EXISTS idx_meta_orders_owner_id ON meta_orders
+  (owner_id);` (repeat for department/reference fields; respect PostgreSQL's 63-byte index-name limit).
+  `archforge meta ddl` shows the effective indexes for self-created tables and skips managed tables, whose DDL
+  remains with the owning module.
+
+- **Upgrade ordering:** backend #26 must merge before #29 so V31/V32 are available before V33 reaches a retained
+  database. The combined main artifact applies the migrations in order; standalone #29 artifacts are for
+  disposable databases. See [Flyway ordering](specs/flyway.md). Ship the designer confirmation fix in
+  [ArchForgeAdmin #7](https://github.com/sofn/ArchForgeAdmin/pull/7) before or together with backend #29: confirmed
+  schema previews submit `force: true`.
+
+- **Designer operations require `meta-table:design`.** Grant this permission to roles that manage definitions,
+  inspect physical tables, or export migrations. Code generation retains `meta-table:generate`. Runtime row
+  permissions and the old global `meta-table:list/add/edit/remove` grants do not authorize designer operations.
+
+- **Deleting a managed table unregisters its definition and preserves the physical table and data.** Managed
+  tables (empty `tablePrefix`) are read-only through generic data APIs by default; explicitly set `writeEnabled: true`
+  only when bypassing the owning module's business rules is intended. Designer-created tables retain the row-count
+  guard before physical deletion. Schema updates match omitted column IDs by `columnCode`; destructive changes
+  require `force: true` after reviewing the schema preview.
+
+- **File mode requires physical tables at startup.** Generate reviewed SQL with `./archforge meta ddl`, place it
+  in a module's Flyway migration directory, and apply it before starting with `arch-forge.meta.source=file`.
+  Missing physical tables now abort startup. Disabled definitions are unavailable to runtime data APIs.
+
+- **Hidden fields are enforced by the server.** `hidden: true` removes values from lists and all exports and
+  rejects writes, filtering, and sorting on those fields. Unknown row/filter keys now fail validation. Reference
+  targets must be visible within the caller's data scope and not soft-deleted; REFERENCE codes are limited to
+  55 characters to leave room for the `_display` suffix.
+
+- **Data export defaults to CSV.** Pass `format=EXCEL` for the previous format. CSV uses raw enum values, boolean
+  values, and reference IDs for re-import; numeric negatives remain unchanged. The optional `filters` query
+  parameter accepts a JSON object with the same filters as the list endpoint. Failed export preparation returns
+  the standard error response before download headers are committed; failed import batches roll back together.
+  Unspecified string search modes use LIKE, with literal `%` and `_` escaped. Existing explicit search modes remain.
+
 - **Runtime definitions remain readable when the designer is disabled.** `POST /admin/meta-table` and
   `GET /admin/meta-table/{tableCode}` now return enabled, nondeleted runtime definitions through the registry.
   Definition writes still require `arch-forge.designer.enabled=true`. The dedicated designer read paths are

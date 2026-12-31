@@ -10,7 +10,9 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.domain.OptionItem;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
+import com.lesofn.archforge.common.error.manager.ErrorInfo;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableRowDefaults;
 import com.lesofn.archforge.meta.table.internal.util.DisplayExpression;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
 import java.math.BigDecimal;
@@ -29,14 +31,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PGobject;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -46,17 +47,22 @@ import org.springframework.stereotype.Component;
 public class MetaTableValidator {
 
     private DictionaryProvider dictionaryProvider;
-    private NamedParameterJdbcTemplate jdbcTemplate;
     private MetaTableRepository metaTableRepository;
     private MetaColumnRepository metaColumnRepository;
+    private final @Nullable MetaTableReferencePolicy referencePolicy;
+
+    /** Offline definition validation does not access row data. */
+    public MetaTableValidator() {
+        this.referencePolicy = null;
+    }
+
+    @Autowired
+    public MetaTableValidator(MetaTableReferencePolicy referencePolicy) {
+        this.referencePolicy = referencePolicy;
+    }
 
     @Autowired(required = false)
     public void setDictionaryProvider(DictionaryProvider dictionaryProvider) { this.dictionaryProvider = dictionaryProvider; }
-
-    @Autowired(required = false)
-    public void setJdbcTemplate(@Qualifier("metaTableJdbcTemplate") NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     @Autowired(required = false)
     public void setMetaTableRepository(MetaTableRepository metaTableRepository) {
@@ -69,6 +75,13 @@ public class MetaTableValidator {
     }
 
     private static final int MAX_DEFAULT_DECIMAL_DIGITS = 100;
+
+    /** PostgreSQL identifiers are capped at 63 bytes; REFERENCE queries add an 8-char {@code _display} alias. */
+    public static final int MAX_REFERENCE_CODE_LENGTH = 63 - "_display".length();
+
+    /** System/audit keys that SQL builders never bind from caller input and silently ignore. */
+    public static final Set<String> IGNORED_SYSTEM_KEYS = Set.of(
+            "id", "creator_id", "create_time", "updater_id", "update_time", "deleted");
 
     /** PostgreSQL limits: {@code varchar(n)} ≤ 10485760, {@code numeric(p, s)} p ≤ 1000. The DDL defaults apply ≤ 0. */
     private static final int MAX_VARCHAR_LENGTH = 10_485_760;
@@ -118,11 +131,61 @@ public class MetaTableValidator {
             validateIndexGroup(column, columns, groupNames);
         }
         validateReferenceTargets(table, columns);
+        if (!table.isManagedTable() || table.isWriteEnabledColumn()) {
+            validateWritableHiddenColumns(columns);
+        }
     }
 
-    /** 校验数据行值。 */
-    public void validateValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
+    /** Writable rows must be able to omit hidden fields; only the effective owner is filled by the server. */
+    public void validateWritableHiddenColumns(List<MetaColumn> columns) {
+        String ownerCode = MetaTableRowDefaults.ownerColumn(columns).map(MetaColumn::getColumnCode).orElse(null);
         for (MetaColumn column : columns) {
+            String defaultValue = column.getDefaultValue();
+            if (column.isHiddenColumn() && (Boolean.TRUE.equals(column.getRequired()) || !column.isNullableColumn()) &&
+                    (defaultValue == null || defaultValue.isEmpty()) && !Objects.equals(ownerCode, column.getColumnCode())) {
+                throw typeInvalid("隐藏字段 " + column.getColumnCode() + " 必须允许为空或设置默认值");
+            }
+        }
+    }
+
+    /** 校验数据行值：未知键与隐藏字段拒绝，系统审计键和关联显示别名静默忽略。 */
+    public void validateValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
+        validateInputKeys(row, columns);
+        validateFieldValues(row, columns, insert);
+    }
+
+    /** Validates caller keys before checking the effective row, which may contain trusted owner defaults. */
+    public void validateInsertWithDefaults(Map<String, Object> input, Map<String, Object> effectiveRow,
+            List<MetaColumn> columns) {
+        validateInputKeys(input, columns);
+        validateFieldValues(effectiveRow, columns, true);
+    }
+
+    private void validateInputKeys(Map<String, Object> row, List<MetaColumn> columns) {
+        Set<String> knownCodes = columns.stream().map(MetaColumn::getColumnCode).collect(Collectors.toSet());
+        for (String key : row.keySet()) {
+            if (IGNORED_SYSTEM_KEYS.contains(key)) {
+                continue;
+            }
+            MetaColumn target = columns.stream().filter(c -> c.getColumnCode().equals(key)).findFirst().orElse(null);
+            if (target == null && key.endsWith("_display") && knownCodes.contains(key.substring(0, key.length() - "_display"
+                    .length()))) {
+                continue;
+            }
+            if (target == null) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "未知字段 " + key);
+            }
+            if (target.isHiddenColumn()) {
+                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, "字段 " + key + " 已隐藏，不允许写入");
+            }
+        }
+    }
+
+    private void validateFieldValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
+        for (MetaColumn column : columns) {
+            if (column.isHiddenColumn() && !row.containsKey(column.getColumnCode())) {
+                continue;
+            }
             Object value = row.get(column.getColumnCode());
             boolean provided = row.containsKey(column.getColumnCode());
             if (Boolean.TRUE.equals(column.getRequired()) && (insert || provided) && isEmpty(value)) {
@@ -151,40 +214,43 @@ public class MetaTableValidator {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "枚举类型必须选择字典");
         }
         if (type == MetaColumnType.REFERENCE) {
+            if (column.getColumnCode() != null && column.getColumnCode().length() > MAX_REFERENCE_CODE_LENGTH) {
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "字段 " + column.getColumnCode() +
+                        " 编码长度不能超过 " + MAX_REFERENCE_CODE_LENGTH +
+                        " 个字符（需预留 _display 后缀）");
+            }
             if (column.getReferenceTable() == null || column.getReferenceTable().isEmpty()) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联类型必须填写被关联表");
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "关联类型必须填写被关联表");
             }
             if (column.getReferenceColumn() == null || column.getReferenceColumn().isEmpty()) {
                 column.setReferenceColumn("id");
             }
             if (column.getDisplayExpression() == null || column.getDisplayExpression().isEmpty()) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联类型必须填写显示表达式");
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "关联类型必须填写显示表达式");
             }
             validateDisplayExpression(column.getDisplayExpression());
         }
         if (type == MetaColumnType.ARRAY && (column.getArrayElementType() == null || column.getArrayElementType().isEmpty())) {
-            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "ARRAY 类型必须配置元素类型");
+            throw typeInvalid("ARRAY 类型必须配置元素类型");
         }
         if (elementType != null && !ARRAY_ELEMENT_TYPES.contains(elementType)) {
-            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "ARRAY 元素类型只能是 " +
+            throw typeInvalid("ARRAY 元素类型只能是 " +
                     ARRAY_ELEMENT_TYPES.stream().sorted().toList() + "：" + column.getArrayElementType());
         }
         if (column.getSearchType() != null && !column.getSearchType().isEmpty()) {
             Set<String> validSearchTypes = Set.of("EXACT", "LIKE", "RANGE");
             if (!validSearchTypes.contains(column.getSearchType().toUpperCase(Locale.ROOT))) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "不支持的搜索方式: " + column
-                        .getSearchType());
+                throw typeInvalid("不支持的搜索方式: " + column.getSearchType());
             }
         }
         if (column.getIndexType() != null && !column.getIndexType().isEmpty()) {
             Set<String> validTypes = Set.of("BTREE", "GIN", "GIST", "FULLTEXT");
             String normalizedIndexType = column.getIndexType().toUpperCase(Locale.ROOT);
             if (!validTypes.contains(normalizedIndexType)) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "不支持的索引类型: " + column.getIndexType());
+                throw typeInvalid("不支持的索引类型: " + column.getIndexType());
             }
             if (Boolean.TRUE.equals(column.getUnique()) && !"BTREE".equals(normalizedIndexType)) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "唯一索引仅支持 BTREE，不能与 " +
-                        normalizedIndexType + " 组合");
+                throw typeInvalid("唯一索引仅支持 BTREE，不能与 " + normalizedIndexType + " 组合");
             }
         }
     }
@@ -272,8 +338,7 @@ public class MetaTableValidator {
                             .findFirst()
                             .orElse(null);
             if (!selfReference && referenced == null) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联表必须是本表或已登记的元表格: " +
-                        refTable);
+                throw typeInvalid("关联表必须是本表或已登记的元表格: " + refTable);
             }
             MetaColumn target;
             if (selfReference) {
@@ -290,15 +355,15 @@ public class MetaTableValidator {
             }
             boolean primaryKeyRef = "id".equals(refColumn);
             if (target == null && !primaryKeyRef) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联字段不存在于被关联表元数据中: " + refTable +
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "关联字段不存在于被关联表元数据中: " + refTable +
                         "." + refColumn);
             }
             if (target != null && !Boolean.TRUE.equals(target.getUnique())) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联字段必须唯一，否则关联查询会产生重复行: " + refTable +
-                        "." + refColumn);
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "关联字段必须唯一，否则关联查询会产生重复行: " +
+                        refTable + "." + refColumn);
             }
             if (target != null && !REFERENCE_COMPATIBLE_TYPES.contains(target.getDataType())) {
-                throw new MetaTableException(MetaTableErrorCode.META_COLUMN_TYPE_INVALID, "关联目标列必须为整数兼容类型（BIGINT）: " +
+                throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, "关联目标列必须为整数兼容类型（BIGINT）: " +
                         refTable + "." + refColumn);
             }
         }
@@ -346,7 +411,7 @@ public class MetaTableValidator {
                 case MULTI_IMAGE -> validateMultiImage(value);
                 case ENUM -> validateEnum(column, value);
                 case INTEGER -> parseLong(value);
-                case REFERENCE -> validateReference(column, value);
+                case REFERENCE -> validateReferenceValue(column, value);
                 case DECIMAL -> new BigDecimal(value.toString());
                 case BOOLEAN -> parseBoolean(value);
                 case DATE -> LocalDate.parse(value.toString());
@@ -430,24 +495,31 @@ public class MetaTableValidator {
         }
     }
 
-    private void validateReference(MetaColumn column, Object value) {
-        long id = parseLong(value);
-        if (jdbcTemplate == null) {
-            return;
+    /**
+     * Validates a REFERENCE value: target row must exist, not be soft-deleted, and be visible under the
+     * caller's data scope on the target meta table. Shared by row CRUD and import.
+     */
+    public void validateReferenceValue(MetaColumn column, Object value) {
+        validateReferenceValue(column, value, referencePolicy == null ? Optional.empty() : referencePolicy.resolve(column));
+    }
+
+    public void validateReferenceValue(MetaColumn column, Object value,
+            Optional<MetaTableReferencePolicy.ReferenceTarget> target) {
+        long id;
+        try {
+            id = parseLong(value);
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() +
+                    " 引用值必须是整数 id: " + value);
         }
-        String table = column.getReferenceTable();
-        String refColumn = column.getReferenceColumn();
-        if (table == null || table.isEmpty() || refColumn == null || refColumn.isEmpty()) {
-            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 关联配置不完整");
+        if (referencePolicy != null) {
+            referencePolicy.validate(column, id, target);
         }
-        String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(table) + " WHERE " + SqlIdentifier.quote(refColumn) +
-                " = :id AND deleted = 0";
-        Map<String, Object> params = Map.of("id", id);
-        Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
-        if (count == null || count == 0) {
-            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() + " 引用的记录不存在: " +
-                    id);
-        }
+    }
+
+    private static MetaTableException typeInvalid(String detail) {
+        return new MetaTableException(new ErrorInfo(MetaTableErrorCode.META_COLUMN_TYPE_INVALID
+                .getCode(), MetaTableErrorCode.META_COLUMN_TYPE_INVALID.getMsg() + "：" + detail));
     }
 
     private List<OptionItem> findDictItems(MetaColumn column) {

@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({
         "tableCode", "tableName", "description", "tablePrefix", "status",
-        "schemaVersion", "columns", "removedColumns"
+        "writeEnabled", "schemaVersion", "columns", "removedColumns"
 })
 public class TableDefinition {
 
@@ -30,6 +30,9 @@ public class TableDefinition {
     private @Nullable String tablePrefix;
 
     private @Nullable Integer status;
+
+    /** Managed tables only: absent = unmanaged (DB default false), true = allow generic runtime writes. */
+    private @Nullable Boolean writeEnabled;
 
     private @Nullable Integer schemaVersion;
 

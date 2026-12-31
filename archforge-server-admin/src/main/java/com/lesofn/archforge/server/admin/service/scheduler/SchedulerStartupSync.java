@@ -2,6 +2,7 @@ package com.lesofn.archforge.server.admin.service.scheduler;
 
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceCurrentlyExecutingException;
 import com.lesofn.archforge.user.api.service.SysScheduledJobService;
 import com.lesofn.archforge.user.api.scheduler.SchedulerJobRuntime;
 import com.lesofn.archforge.user.api.domain.SysScheduledJob;
@@ -44,12 +45,19 @@ public class SchedulerStartupSync {
     @EventListener(ApplicationReadyEvent.class)
     public void syncAll() {
         int synced = 0;
+        int deferred = 0;
         for (SysScheduledJob job : jobService.listAll()) {
             if (Boolean.TRUE.equals(job.getDeleted())) {
                 continue;
             }
-            jobRuntime.syncSchedule(job);
-            synced++;
+            try {
+                jobRuntime.syncSchedule(job);
+                synced++;
+            } catch (TaskInstanceCurrentlyExecutingException e) {
+                // Another node owns this execution. Startup must not interrupt or overwrite it.
+                deferred++;
+                log.info("Scheduler startup sync: job {} is executing on another node; retaining its schedule", job.getId());
+            }
         }
 
         List<ScheduledExecution<Object>> instances = schedulerClient.getScheduledExecutionsForTask(
@@ -63,6 +71,7 @@ public class SchedulerStartupSync {
                 cancelled++;
             }
         }
-        log.info("Scheduler startup sync: {} jobs reconciled, {} orphan instances cancelled", synced, cancelled);
+        log.info("Scheduler startup sync: {} jobs reconciled, {} orphan instances cancelled, {} executing instances deferred",
+                synced, cancelled, deferred);
     }
 }

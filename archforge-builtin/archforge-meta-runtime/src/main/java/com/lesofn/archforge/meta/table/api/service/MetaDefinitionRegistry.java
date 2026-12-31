@@ -20,13 +20,17 @@ import org.springframework.data.domain.Pageable;
 public interface MetaDefinitionRegistry {
 
     /**
-     * A live table with its live columns in sort order. Pinned snapshots are
-     * shared across requests — callers must treat both as read-only.
+     * A live, enabled table with its live columns in sort order. Pinned snapshots are
+     * shared across requests — callers must treat both as read-only. Disabled tables
+     * are treated as non-existent on the runtime read path.
      */
     record TableSnapshot(MetaTable table, List<MetaColumn> columns) {
     }
 
     Optional<TableSnapshot> find(String tableCode);
+
+    /** Enabled, non-deleted definition whose physical table name (prefix + code) matches. */
+    Optional<TableSnapshot> findByPhysicalTable(String physicalName);
 
     /** Runtime discovery includes only enabled definitions, using the same pinned view as data requests. */
     Page<MetaTable> listEnabled(@Nullable String keyword, Pageable pageable);

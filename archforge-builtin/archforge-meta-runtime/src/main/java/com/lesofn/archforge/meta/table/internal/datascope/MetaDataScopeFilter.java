@@ -46,16 +46,30 @@ public class MetaDataScopeFilter {
      * referenced named parameters on {@code params}.
      */
     public String buildClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params) {
+        return buildClause(columns, mainAlias, params, "");
+    }
+
+    /**
+     * Same predicate with namespaced parameter names ({@code paramPrefix + dsUid} / {@code dsDeptIds}),
+     * so a main query and multiple joined reference scopes can share one {@link MapSqlParameterSource}.
+     */
+    public String buildClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
+            String paramPrefix) {
         MetaDataScopeProvider provider = scopeProvider.getIfAvailable();
         MetaDataScope scope = provider == null ? MetaDataScope.all() : provider.current();
-        return buildClause(columns, mainAlias, params, scope);
+        return buildClause(columns, mainAlias, params, scope, paramPrefix);
     }
 
     static String buildClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
             MetaDataScope scope) {
+        return buildClause(columns, mainAlias, params, scope, "");
+    }
+
+    private static String buildClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
+            MetaDataScope scope, String paramPrefix) {
         return switch (scope.scope()) {
-            case ONLY_SELF -> selfClause(columns, mainAlias, params, scope.userId());
-            case SINGLE_DEPT, DEPT_TREE, CUSTOM_DEFINE -> deptClause(columns, mainAlias, params, scope);
+            case ONLY_SELF -> selfClause(columns, mainAlias, params, scope.userId(), paramPrefix);
+            case SINGLE_DEPT, DEPT_TREE, CUSTOM_DEFINE -> deptClause(columns, mainAlias, params, scope, paramPrefix);
             case ALL -> "";
         };
     }
@@ -137,28 +151,30 @@ public class MetaDataScopeFilter {
     }
 
     private static String deptClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
-            MetaDataScope scope) {
+            MetaDataScope scope, String paramPrefix) {
         Optional<MetaColumn> tenantColumn = markedColumn(columns, MetaColumn::isTenantColumn);
         if (tenantColumn.isEmpty()) {
-            return selfClause(columns, mainAlias, params, scope.userId());
+            return selfClause(columns, mainAlias, params, scope.userId(), paramPrefix);
         }
         if (scope.deptIds().isEmpty()) {
             return DENY_ALL;
         }
-        params.addValue(DEPT_IDS_PARAM, scope.deptIds());
+        String deptParam = paramPrefix + DEPT_IDS_PARAM;
+        params.addValue(deptParam, scope.deptIds());
         return " AND " + mainAlias + "." + SqlIdentifier.quote(tenantColumn.get().getColumnCode()) + " IN (:" +
-                DEPT_IDS_PARAM + ")";
+                deptParam + ")";
     }
 
     private static String selfClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
-            @Nullable Long userId) {
+            @Nullable Long userId, String paramPrefix) {
         if (userId == null) {
             return DENY_ALL;
         }
         String column = markedColumn(columns, MetaColumn::isOwnerColumn).map(MetaColumn::getColumnCode)
                 .orElse(CREATOR_COLUMN);
-        params.addValue(UID_PARAM, userId);
-        return " AND " + mainAlias + "." + SqlIdentifier.quote(column) + " = :" + UID_PARAM;
+        String uidParam = paramPrefix + UID_PARAM;
+        params.addValue(uidParam, userId);
+        return " AND " + mainAlias + "." + SqlIdentifier.quote(column) + " = :" + uidParam;
     }
 
     private static Optional<MetaColumn> markedColumn(List<MetaColumn> columns, Predicate<MetaColumn> mark) {

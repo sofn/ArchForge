@@ -27,6 +27,8 @@ public class MetaTableResponse {
 
     private @Nullable Integer status;
 
+    private @Nullable Boolean writeEnabled;
+
     private @Nullable Long creatorId;
 
     private @Nullable String creatorName;
@@ -49,6 +51,7 @@ public class MetaTableResponse {
         response.setDescription(table.getDescription());
         response.setTablePrefix(table.getTablePrefix());
         response.setStatus(table.getStatus());
+        response.setWriteEnabled(table.getWriteEnabled());
         response.setCreatorId(table.getCreatorId());
         response.setCreateTime(table.getCreateTime());
         response.setUpdaterId(table.getUpdaterId());

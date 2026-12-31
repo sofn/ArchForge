@@ -84,7 +84,7 @@ public class MetaTableDdlGenerator {
         // 复合索引：按 indexGroup 分组
         Map<String, List<MetaColumn>> grouped = columns.stream()
                 .filter(c -> c.getIndexGroup() != null && !c.getIndexGroup().isEmpty())
-                .filter(this::isIndexEnabled)
+                .filter(MetaTableIndexRules::enabled)
                 .collect(Collectors.groupingBy(MetaColumn::getIndexGroup, LinkedHashMap::new, Collectors.toList()));
 
         for (Map.Entry<String, List<MetaColumn>> entry : grouped.entrySet()) {
@@ -92,10 +92,7 @@ public class MetaTableDdlGenerator {
                     .sorted(Comparator.comparingInt(c -> c.getSort() == null ? 0 : c.getSort()))
                     .toList();
             boolean unique = groupColumns.stream().anyMatch(c -> Boolean.TRUE.equals(c.getUnique()));
-            String indexType = groupColumns.get(0).getIndexType();
-            if (indexType == null || indexType.isEmpty()) {
-                indexType = "BTREE";
-            }
+            String indexType = MetaTableIndexRules.type(groupColumns.getFirst());
             statements.add(buildCreateIndex(physicalTableCode, entry.getKey(), groupColumns, indexType, unique));
         }
 
@@ -104,22 +101,16 @@ public class MetaTableDdlGenerator {
             if (column.getIndexGroup() != null && !column.getIndexGroup().isEmpty()) {
                 continue;
             }
-            if (!isIndexEnabled(column)) {
+            if (!MetaTableIndexRules.enabled(column)) {
                 continue;
             }
             boolean unique = Boolean.TRUE.equals(column.getUnique());
-            String indexType = column.getIndexType();
-            if (indexType == null || indexType.isEmpty()) {
-                indexType = "BTREE";
-            }
+            String indexType = MetaTableIndexRules.type(column);
             statements.add(buildCreateIndex(physicalTableCode, column.getColumnCode(), List.of(column), indexType, unique));
         }
 
+        statements.removeIf(String::isEmpty);
         return statements;
-    }
-
-    private boolean isIndexEnabled(MetaColumn column) {
-        return Boolean.TRUE.equals(column.getUnique()) || Boolean.TRUE.equals(column.getIndex());
     }
 
     private String buildCreateIndex(String physicalTableCode, String indexKey, List<MetaColumn> columns, String indexType,

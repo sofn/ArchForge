@@ -29,7 +29,8 @@ import picocli.CommandLine.Spec;
                 MetaCommand.Export.class,
                 MetaCommand.Import.class,
                 MetaCommand.Check.class,
-                MetaCommand.Generate.class
+                MetaCommand.Generate.class,
+                MetaCommand.Ddl.class
         })
 public class MetaCommand implements Callable<Integer> {
 
@@ -172,6 +173,56 @@ public class MetaCommand implements Callable<Integer> {
         }
     }
 
+    @Command(
+            mixinStandardHelpOptions = true,
+            name = "ddl",
+            description = "Print complete CREATE TABLE and index DDL from definition YAML (offline, for a Flyway migration)")
+    static class Ddl implements Callable<Integer> {
+
+        @picocli.CommandLine.Mixin
+        SyncOptions options = new SyncOptions();
+
+        @Override
+        public Integer call() {
+            Path root = ProjectPaths.repoRoot();
+            if (!Files.isDirectory(root.resolve("archforge-builtin/archforge-meta-designer"))) {
+                System.err.println("meta ddl needs the designer module — available in the ArchForge repository.");
+                return 1;
+            }
+            String defaultDir = defaultDefinitionDir(root);
+            Path dir = root.resolve(options.dir != null ? options.dir : defaultDir).normalize();
+            List<String> args;
+            try {
+                args = ddlArgs(dir, options);
+            } catch (IllegalArgumentException e) {
+                System.err.println(e.getMessage());
+                return 2;
+            }
+            return new ProcessRunner().run(
+                    List.of("./gradlew", "-q", ":archforge-builtin:archforge-meta-designer:metaDdl",
+                            "--args=" + formatBootRunArgs(args)),
+                    root, Map.of(), true);
+        }
+    }
+
+    /** Arguments of the offline DDL printer (package-private for tests). */
+    static List<String> ddlArgs(Path dir, SyncOptions options) {
+        List<String> args = new ArrayList<>(List.of("--definition-dir", dir.toAbsolutePath().normalize().toString()));
+        if (options.table != null) {
+            if (!TABLE_CODE_PATTERN.matcher(options.table).matches()) {
+                throw new IllegalArgumentException("Invalid --table value '" + options.table +
+                        "' — use letters, digits, underscores, or dashes.");
+            }
+            args.add("--table");
+            args.add(options.table);
+        }
+        return args;
+    }
+
+    static String defaultDefinitionDir(Path root) {
+        return Files.isDirectory(root.resolve("archforge")) ? "archforge/meta" : "project-definition/meta";
+    }
+
     /** Arguments of the offline generator (package-private for tests). */
     static List<String> generateArgs(Generate options) {
         if (!TABLE_CODE_PATTERN.matcher(options.table).matches()) {
@@ -215,6 +266,7 @@ public class MetaCommand implements Callable<Integer> {
         // file-materialize before the requested mode runs (that would mask drift).
         List<String> args = new ArrayList<>(List.of(
                 "--spring.main.web-application-type=none",
+                "--spring.devtools.restart.enabled=false",
                 "--arch-forge.meta.source=db",
                 // not a db-scheduler node: it would pick up due jobs and wait for them on shutdown
                 "--arch-forge.scheduler.enabled=false",
@@ -255,7 +307,7 @@ public class MetaCommand implements Callable<Integer> {
         // the project root. Generated projects use archforge/meta (scaffolded
         // placeholder); this repo can't — its root `archforge` is a script
         // file, so the dogfood dir is project-definition/meta instead.
-        String defaultDir = Files.isDirectory(root.resolve("archforge")) ? "archforge/meta" : "project-definition/meta";
+        String defaultDir = defaultDefinitionDir(root);
         Path dir = root.resolve(options.dir != null ? options.dir : defaultDir).normalize();
 
         // The sync runner lives in server-admin (designer module on classpath).
@@ -278,7 +330,22 @@ public class MetaCommand implements Callable<Integer> {
                                 "./gradlew", ":archforge-server-admin:bootRun",
                                 "--args=" + formatBootRunArgs(args)),
                         root,
-                        Map.of("DB_USERNAME", username, "DB_PASSWORD", password.value()),
+                        syncEnvironment(username, password.value(), System.getenv("JAVA_TOOL_OPTIONS")),
                         true);
+    }
+
+    /**
+     * Environment for one-shot sync boots. DevTools restarts the app on a separate thread whose failure otherwise
+     * leaves bootRun exit code 0; disabling restart makes startup failures exit the JVM with code 1.
+     */
+    static Map<String, String> syncEnvironment(String username, String password, @Nullable String existingJavaToolOptions) {
+        Map<String, String> env = new java.util.LinkedHashMap<>();
+        env.put("DB_USERNAME", username);
+        env.put("DB_PASSWORD", password);
+        String flag = "-Dspring.devtools.restart.enabled=false";
+        env.put("JAVA_TOOL_OPTIONS", existingJavaToolOptions == null || existingJavaToolOptions.isBlank()
+                ? flag
+                : existingJavaToolOptions + " " + flag);
+        return env;
     }
 }

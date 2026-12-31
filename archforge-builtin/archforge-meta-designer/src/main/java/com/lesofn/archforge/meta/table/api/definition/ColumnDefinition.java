@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 @JsonPropertyOrder({
         "columnCode", "columnName", "dataType", "length", "precision", "scale",
         "nullable", "defaultValue", "unique", "required", "searchable", "listVisible",
-        "index", "sort", "options", "referenceTable", "referenceColumn",
+        "hidden", "index", "sort", "options", "referenceTable", "referenceColumn",
         "displayExpression", "tenantColumn", "ownerColumn", "indexType",
         "indexGroup", "arrayElementType", "searchType", "dictCode"
 })
@@ -47,6 +47,8 @@ public class ColumnDefinition {
     private @Nullable Boolean searchable;
 
     private @Nullable Boolean listVisible;
+
+    private @Nullable Boolean hidden;
 
     private @Nullable Boolean index;
 

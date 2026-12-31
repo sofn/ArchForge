@@ -14,6 +14,18 @@ import org.junit.jupiter.api.Test;
 class ReferenceDisplayBuilderTest {
 
     @Test
+    void hiddenTargetColumnsCannotBeDisclosedByDisplayExpressions() {
+        MetaColumn hidden = new MetaColumn();
+        hidden.setColumnCode("secret");
+        hidden.setHidden(true);
+        List<MetaColumn> target = List.of(hidden);
+
+        assertTrue(ReferenceDisplayBuilder.referencesHiddenColumn(reference("owner_id", "ref.secret || ' / '"), target));
+        assertFalse(ReferenceDisplayBuilder.referencesHiddenColumn(reference("owner_id", "ref.name || 'ref.secret'"), target));
+        assertTrue(ReferenceDisplayBuilder.referencesHiddenColumn(reference("owner_id", "ref.secret || pg_sleep(1)"), target));
+    }
+
+    @Test
     void rendersRefColumnsAgainstTheJoinAlias() {
         MetaColumn column = reference("owner_id", "ref.username || ' - ' || ref.email");
 

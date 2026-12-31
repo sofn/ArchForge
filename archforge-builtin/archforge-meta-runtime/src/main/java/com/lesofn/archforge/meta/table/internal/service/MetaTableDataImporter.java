@@ -17,7 +17,11 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableS
 import com.lesofn.archforge.meta.table.internal.config.MetaTableTransferProperties;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableRowDefaults;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableCsvCells;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy.ReferenceTarget;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -57,8 +62,10 @@ public class MetaTableDataImporter {
     private final MetaTableValidator validator;
     private final MetaTableTransferProperties transferProperties;
     private final MetaDataScopeFilter dataScopeFilter;
+    private final MetaTableReferencePolicy referencePolicy;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @org.springframework.transaction.annotation.Transactional
     public ImportResponse importData(String tableCode, MetaDataFormat format, InputStream in, Long currentUid) {
         byte[] payload = readPayload(in);
         if (format == MetaDataFormat.CSV) {
@@ -105,7 +112,12 @@ public class MetaTableDataImporter {
                     }
                     String value = record.get(header);
                     if (value != null && !value.isEmpty()) {
-                        row.put(column.getColumnCode(), value.trim());
+                        String decoded = MetaTableCsvCells.decode(value);
+                        String converted = switch (column.getDataType()) {
+                            case STRING, TEXT, ENUM -> decoded;
+                            default -> decoded.trim();
+                        };
+                        row.put(column.getColumnCode(), converted);
                     }
                 }
                 processRow(ctx, row, rowNum);
@@ -145,20 +157,30 @@ public class MetaTableDataImporter {
 
     private ImportContext newContext(String tableCode, Long currentUid) {
         TableSnapshot definition = registry.find(tableCode)
+                .filter(s -> s.table().isEnabled())
                 .orElseThrow(() -> new MetaTableException(META_TABLE_NOT_EXISTS));
-        return new ImportContext(definition.table(), definition.columns(), currentUid, transferProperties);
+        MetaTable table = definition.table();
+        if (table.isManagedTable() && !table.isWriteEnabledColumn()) {
+            throw new MetaTableException(MetaTableErrorCode.META_TABLE_READ_ONLY, "纳管的已有业务表默认只读；确需导入写入请先在定义中开启 writeEnabled");
+        }
+        ImportContext ctx = new ImportContext(table, definition.columns(), currentUid, transferProperties);
+        for (MetaColumn column : ctx.referenceColumns) {
+            ctx.referenceTargets.put(column.getColumnCode(), referencePolicy.resolve(column));
+        }
+        return ctx;
     }
 
     private void processRow(ImportContext ctx, Map<String, Object> row, int rowNum) {
         ctx.total++;
         if (ctx.total > ctx.maxRows) {
-            throw new MetaTableException("导入行数超过上限 " + ctx.maxRows + "，已处理 " + ctx.maxRows + " 行，请拆分文件后重试");
+            throw new MetaTableException("导入行数超过上限 " + ctx.maxRows + "（读到第 " + ctx.total + " 行），未导入任何数据，请拆分文件后重试");
         }
         try {
-            validator.validateValues(row, ctx.columns, true);
-            checkReferences(ctx, row);
-            dataScopeFilter.checkRowInScope(ctx.columns, row);
-            ctx.pending.add(row);
+            Map<String, Object> effectiveRow = MetaTableRowDefaults.apply(ctx.columns, row, ctx.currentUid);
+            validator.validateInsertWithDefaults(row, effectiveRow, ctx.columns);
+            checkReferences(ctx, effectiveRow);
+            dataScopeFilter.checkRowInScope(ctx.columns, effectiveRow);
+            ctx.pending.add(effectiveRow);
         } catch (MetaTableException e) {
             recordError(ctx, rowNum, e.getMessage());
         } catch (Exception e) {
@@ -172,28 +194,16 @@ public class MetaTableDataImporter {
             if (value == null) {
                 continue;
             }
-            long id = Long.parseLong(value.toString());
-            String cacheKey = column.getColumnCode() + ':' + id;
-            Boolean known = ctx.referenceCache.get(cacheKey);
-            if (known == null) {
-                known = referenceExists(column, id);
-                ctx.referenceCache.put(cacheKey, known);
+            String cacheKey = column.getColumnCode() + ':' + value;
+            // Only successful validations are cached — failures rethrow with their specific reason per row.
+            // Cache lives on this ImportContext (one import call = one caller's data scope), never across users.
+            if (ctx.referenceCache.containsKey(cacheKey)) {
+                continue;
             }
-            if (!Boolean.TRUE.equals(known)) {
-                throw new MetaTableException(column.getColumnName() + " 引用的记录不存在: " + id);
-            }
+            validator.validateReferenceValue(column, value, ctx.referenceTargets.getOrDefault(column.getColumnCode(), Optional
+                    .empty()));
+            ctx.referenceCache.put(cacheKey, Boolean.TRUE);
         }
-    }
-
-    private boolean referenceExists(MetaColumn column, long id) {
-        if (column.getReferenceTable() == null || column.getReferenceTable().isEmpty() || column.getReferenceColumn() == null ||
-                column.getReferenceColumn().isEmpty()) {
-            throw new MetaTableException(column.getColumnName() + " 关联配置不完整");
-        }
-        String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(column.getReferenceTable()) + " WHERE " + SqlIdentifier
-                .quote(column.getReferenceColumn()) + " = :id";
-        Integer count = jdbcTemplate.queryForObject(sql, Map.of("id", id), Integer.class);
-        return count != null && count > 0;
     }
 
     private void recordError(ImportContext ctx, int rowNum, @Nullable String message) {
@@ -339,6 +349,7 @@ public class MetaTableDataImporter {
         final List<String> errors = new ArrayList<>();
         final List<Map<String, Object>> pending = new ArrayList<>();
         final Map<String, Boolean> referenceCache = new HashMap<>();
+        final Map<String, Optional<ReferenceTarget>> referenceTargets = new HashMap<>();
 
         ImportContext(MetaTable table, List<MetaColumn> columns, Long currentUid,
                 MetaTableTransferProperties properties) {

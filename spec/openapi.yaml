@@ -1415,6 +1415,10 @@ components:
           type: "string"
         displayExpression:
           type: "string"
+        hidden:
+          type: "boolean"
+        hiddenColumn:
+          type: "boolean"
         id:
           format: "int64"
           type: "integer"
@@ -1499,6 +1503,8 @@ components:
           type: "string"
         displayExpression:
           type: "string"
+        hidden:
+          type: "boolean"
         id:
           format: "int64"
           type: "integer"
@@ -1763,6 +1769,8 @@ components:
           type: "integer"
         updaterName:
           type: "string"
+        writeEnabled:
+          type: "boolean"
       type: "object"
     MetaTableUpdateRequest:
       properties:
@@ -1780,6 +1788,8 @@ components:
         tableName:
           minLength: 1
           type: "string"
+        writeEnabled:
+          type: "boolean"
       required:
       - "tableName"
       type: "object"
@@ -4468,7 +4478,12 @@ paths:
         name: "format"
         required: false
         schema:
-          default: "EXCEL"
+          default: "CSV"
+          type: "string"
+      - in: "query"
+        name: "filters"
+        required: false
+        schema:
           type: "string"
       responses:
         "200":

@@ -15,6 +15,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +36,7 @@ import com.lesofn.archforge.user.api.domain.SysUser;
 import com.lesofn.archforge.user.api.service.SysUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.lesofn.archforge.server.admin.service.metatable.MetaTablePermission;
@@ -137,7 +141,7 @@ public class MetaTableController {
         return AdminPageResponse.of(result.getList(), result.getTotal(), result.getPageSize(), result.getCurrentPage());
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "新增元表格数据")
     @MetaTablePermission(MetaTablePermission.Action.ADD)
     @DataPermission
@@ -146,7 +150,7 @@ public class MetaTableController {
         return metaTableCrudService.insert(tableCode, row, LoginContext.getAdminUserId());
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "修改元表格数据")
     @MetaTablePermission(MetaTablePermission.Action.EDIT)
     @DataPermission
@@ -158,7 +162,7 @@ public class MetaTableController {
         return metaTableCrudService.update(tableCode, dataId, row, LoginContext.getAdminUserId());
     }
 
-    @Log
+    @Log(includeTarget = true)
     @Operation(summary = "删除元表格数据")
     @MetaTablePermission(MetaTablePermission.Action.REMOVE)
     @DataPermission
@@ -167,15 +171,18 @@ public class MetaTableController {
         return metaTableCrudService.softDelete(tableCode, dataId, LoginContext.getAdminUserId());
     }
 
+    @Log(includeTarget = true)
     @Operation(summary = "导出元表格数据")
     @MetaTablePermission(MetaTablePermission.Action.EXPORT)
     @DataPermission
     @GetMapping("/{tableCode}/export")
     public void export(
             @PathVariable String tableCode,
-            @RequestParam(defaultValue = "EXCEL") String format,
+            @RequestParam(defaultValue = "CSV") String format,
+            @RequestParam(required = false) Optional<String> filters,
             HttpServletResponse response) throws IOException {
         MetaDataFormat dataFormat = MetaDataFormat.of(format);
+        Map<String, Object> filterMap = parseExportFilters(filters.orElse(null));
         String suffix = switch (dataFormat) {
             case CSV -> ".csv";
             case JSON -> ".json";
@@ -186,15 +193,49 @@ public class MetaTableController {
             case JSON -> "application/json";
             default -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         };
-        // tableCode is a raw path segment: only identifier chars may reach the header (no quote/CRLF splitting).
-        String fileName = "meta_table_" + tableCode.replaceAll("[^A-Za-z0-9_]", "_") + suffix;
-        response.setContentType(contentType);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build()
-                .toString());
-        metaTableCrudService.export(tableCode, dataFormat, response.getOutputStream());
+        // Export fully into a temp file before touching response headers/body: a mid-export failure must
+        // surface as the standard error envelope, never as HTTP 200 with a truncated/corrupt download.
+        Path tempFile = Files.createTempFile("meta-export-", suffix,
+                java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+        try {
+            try (OutputStream out = Files.newOutputStream(tempFile)) {
+                metaTableCrudService.export(tableCode, dataFormat, filterMap, out);
+            }
+            // tableCode is a raw path segment: only identifier chars may reach the header (no quote/CRLF splitting).
+            String fileName = "meta_table_" + tableCode.replaceAll("[^A-Za-z0-9_]", "_") + suffix;
+            response.setContentType(contentType);
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                    ContentDisposition.attachment().filename(fileName).build().toString());
+            Files.copy(tempFile, response.getOutputStream());
+            response.getOutputStream().flush();
+        } finally {
+            Files.deleteIfExists(tempFile);
+        }
     }
 
-    @Log
+    private static @Nullable Map<String, Object> parseExportFilters(@Nullable String filters) {
+        if (filters == null || filters.isBlank()) {
+            return null;
+        }
+        try {
+            tools.jackson.databind.JsonNode node = FILTERS_JSON.readTree(filters);
+            if (!node.isObject()) {
+                throw new MetaTableException(MetaTableErrorCode.META_QUERY_PARAM_INVALID, "filters 必须是 JSON 对象");
+            }
+            return FILTERS_JSON.convertValue(node, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {
+            });
+        } catch (MetaTableException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new MetaTableException(MetaTableErrorCode.META_QUERY_PARAM_INVALID, "filters JSON 解析失败: " + e.getMessage());
+        }
+    }
+
+    private static final tools.jackson.databind.json.JsonMapper FILTERS_JSON = tools.jackson.databind.json.JsonMapper.builder()
+            .build();
+
+    @Log(includeTarget = true)
     @Operation(summary = "导入元表格数据")
     @MetaTablePermission(MetaTablePermission.Action.IMPORT)
     @DataPermission

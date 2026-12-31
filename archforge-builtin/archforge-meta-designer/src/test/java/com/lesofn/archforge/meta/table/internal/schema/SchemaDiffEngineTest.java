@@ -17,6 +17,23 @@ class SchemaDiffEngineTest {
     private final SchemaDiffEngine engine = new SchemaDiffEngine(resolver);
 
     @Test
+    void idLessExistingColumnsMatchByCodeWithoutDropOrAdd() {
+        MetaColumn oldCol = column("title", MetaColumnType.STRING, 50);
+        oldCol.setId(101L);
+        MetaColumn detached = column("title", MetaColumnType.STRING, 50);
+        detached.setId(null);
+        detached.setColumnName("新标题");
+        MetaColumn added = column("extra", MetaColumnType.STRING, 50);
+        added.setId(null);
+
+        List<SchemaChange> changes = engine.diff(table(), List.of(oldCol), List.of(detached, added));
+
+        assertEquals(1, changes.size(), changes.toString());
+        assertEquals(SchemaChangeType.ADD_COLUMN, changes.get(0).getType());
+        assertEquals(Long.valueOf(101L), detached.getId());
+    }
+
+    @Test
     void shouldDetectAddedColumn() {
         MetaColumn oldCol = column("old", MetaColumnType.STRING, 50);
         MetaColumn newCol = column("new", MetaColumnType.STRING, 50);
@@ -27,6 +44,45 @@ class SchemaDiffEngineTest {
         assertEquals(1, changes.size());
         assertEquals(SchemaChangeType.ADD_COLUMN, changes.get(0).getType());
         assertEquals("new", changes.get(0).getNewColumn().getColumnCode());
+    }
+
+    @Test
+    void addingScopeAndReferenceColumnsCreatesAutomaticIndexes() {
+        MetaColumn owner = column("owner_id", MetaColumnType.INTEGER, null);
+        owner.setOwnerColumn(true);
+        MetaColumn dept = column("dept_id", MetaColumnType.INTEGER, null);
+        dept.setTenantColumn(true);
+        MetaColumn ref = column("ref_id", MetaColumnType.REFERENCE, null);
+        List<MetaColumn> added = List.of(owner, dept, ref);
+        added.forEach(c -> c.setId(null));
+
+        List<SchemaChange> changes = engine.diff(table(), List.of(), added);
+
+        assertEquals(3, changes.stream().filter(c -> c.getType() == SchemaChangeType.ALTER_INDEX).count());
+        String sql = new com.lesofn.archforge.meta.table.internal.ddl.AlterTableDdlGenerator(resolver)
+                .generate(table(), changes).stream().flatMap(c -> c.sqls().stream())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        for (MetaColumn c : added) {
+            assertTrue(sql.contains("CREATE INDEX IF NOT EXISTS \"idx_meta_demo_" + c.getColumnCode() + "\""), sql);
+        }
+    }
+
+    @Test
+    void uncheckingExplicitIndexRetainsAnAutomaticIndex() {
+        for (String flag : List.of("owner", "dept", "reference")) {
+            MetaColumn old = column("anchor", MetaColumnType.INTEGER, null);
+            old.setOwnerColumn("owner".equals(flag));
+            old.setTenantColumn("dept".equals(flag));
+            if ("reference".equals(flag)) {
+                old.setDataType(MetaColumnType.REFERENCE);
+            }
+            old.setIndex(true);
+            MetaColumn next = new MetaColumn();
+            org.springframework.beans.BeanUtils.copyProperties(old, next);
+            next.setIndex(false);
+
+            assertTrue(engine.diff(table(), List.of(old), List.of(next)).isEmpty(), flag);
+        }
     }
 
     @Test

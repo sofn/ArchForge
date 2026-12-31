@@ -6,6 +6,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.ddl.ColumnTypeResolver;
+import com.lesofn.archforge.meta.table.internal.ddl.MetaTableIndexRules;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +35,7 @@ public class SchemaDiffEngine {
      * 执行顺序：RENAME → DROP → ADD → ALTER（type/default/null/index）。
      */
     public List<SchemaChange> diff(MetaTable table, List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
+        resolveColumnIds(oldColumns, newColumns);
         validate(oldColumns, newColumns);
 
         Map<Long, MetaColumn> oldById = new HashMap<>();
@@ -92,6 +94,32 @@ public class SchemaDiffEngine {
         changes.addAll(computeIndexChanges(oldColumns, newColumns));
 
         return changes;
+    }
+
+    /**
+     * Incoming columns without a database id adopt the id of the live column with the same {@code columnCode}.
+     * Without this, a caller omitting ids turns every field into DROP + ADD and wipes column data.
+     * Returns the same list instance for chaining.
+     */
+    public static List<MetaColumn> resolveColumnIds(List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
+        if (newColumns == null) {
+            return List.of();
+        }
+        Map<String, MetaColumn> oldByCode = new HashMap<>();
+        for (MetaColumn old : oldColumns) {
+            if (old.getId() != null) {
+                oldByCode.put(old.getColumnCode(), old);
+            }
+        }
+        for (MetaColumn next : newColumns) {
+            if (next.getId() == null) {
+                MetaColumn match = oldByCode.get(next.getColumnCode());
+                if (match != null) {
+                    next.setId(match.getId());
+                }
+            }
+        }
+        return newColumns;
     }
 
     private void validate(List<MetaColumn> oldColumns, List<MetaColumn> newColumns) {
@@ -214,7 +242,7 @@ public class SchemaDiffEngine {
     private Map<String, IndexDef> buildIndexMap(List<MetaColumn> columns) {
         Map<String, List<MetaColumn>> grouped = new HashMap<>();
         for (MetaColumn column : columns) {
-            if (!isIndexEnabled(column)) {
+            if (!MetaTableIndexRules.enabled(column)) {
                 continue;
             }
             String group = column.getIndexGroup();
@@ -230,17 +258,10 @@ public class SchemaDiffEngine {
             List<MetaColumn> members = new ArrayList<>(entry.getValue());
             members.sort(Comparator.comparingInt(c -> c.getSort() == null ? 0 : c.getSort()));
             boolean unique = members.stream().anyMatch(c -> Boolean.TRUE.equals(c.getUnique()));
-            String indexType = members.get(0).getIndexType();
-            if (indexType == null || indexType.isEmpty()) {
-                indexType = "BTREE";
-            }
+            String indexType = MetaTableIndexRules.type(members.getFirst());
             result.put(entry.getKey(), new IndexDef(entry.getKey(), members, unique, indexType));
         }
         return result;
-    }
-
-    private boolean isIndexEnabled(MetaColumn column) {
-        return Boolean.TRUE.equals(column.getUnique()) || Boolean.TRUE.equals(column.getIndex());
     }
 
     private SchemaChange buildIndexChange(@Nullable IndexDef oldDef, @Nullable IndexDef newDef) {
@@ -250,7 +271,7 @@ public class SchemaDiffEngine {
             MetaColumn representative = oldDef.members.get(0);
             change.setOldColumn(representative);
             change.setOldUnique(oldDef.unique);
-            change.setOldIndex(representative.getIndex());
+            change.setOldIndex(true);
             change.setOldIndexType(oldDef.indexType);
             change.setOldIndexGroup(oldDef.name);
             change.setOldGroupColumns(oldDef.members);
@@ -259,7 +280,7 @@ public class SchemaDiffEngine {
             MetaColumn representative = newDef.members.get(0);
             change.setNewColumn(representative);
             change.setNewUnique(newDef.unique);
-            change.setNewIndex(representative.getIndex());
+            change.setNewIndex(true);
             change.setNewIndexType(newDef.indexType);
             change.setNewIndexGroup(newDef.name);
             change.setNewGroupColumns(newDef.members);

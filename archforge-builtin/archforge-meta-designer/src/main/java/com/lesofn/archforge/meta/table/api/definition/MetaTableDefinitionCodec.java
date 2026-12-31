@@ -41,6 +41,7 @@ public final class MetaTableDefinitionCodec {
         def.setDescription(table.getDescription());
         def.setTablePrefix(table.getTablePrefix());
         def.setStatus(table.getStatus());
+        def.setWriteEnabled(table.getWriteEnabled());
         def.setSchemaVersion(table.getSchemaVersion());
         List<ColumnDefinition> defs = new ArrayList<>(columns.size());
         for (MetaColumn column : columns) {
@@ -64,6 +65,7 @@ public final class MetaTableDefinitionCodec {
         def.setRequired(column.getRequired());
         def.setSearchable(column.getSearchable());
         def.setListVisible(column.getListVisible());
+        def.setHidden(column.getHidden());
         def.setIndex(column.getIndex());
         def.setSort(column.getSort());
         def.setOptions(column.getOptions());
@@ -132,6 +134,7 @@ public final class MetaTableDefinitionCodec {
         setIfPresent(definition.getDescription(), target::setDescription);
         setIfPresent(definition.getTablePrefix(), target::setTablePrefix);
         setIfPresent(definition.getStatus(), target::setStatus);
+        setIfPresent(definition.getWriteEnabled(), target::setWriteEnabled);
         setIfPresent(definition.getSchemaVersion(), target::setSchemaVersion);
     }
 
@@ -149,6 +152,7 @@ public final class MetaTableDefinitionCodec {
         setIfPresent(def.getRequired(), column::setRequired);
         setIfPresent(def.getSearchable(), column::setSearchable);
         setIfPresent(def.getListVisible(), column::setListVisible);
+        setIfPresent(def.getHidden(), column::setHidden);
         setIfPresent(def.getIndex(), column::setIndex);
         setIfPresent(def.getSort(), column::setSort);
         setIfPresent(def.getOptions(), column::setOptions);

@@ -14,6 +14,14 @@ import org.junit.jupiter.api.Test;
 class DisplayExpressionTest {
 
     @Test
+    void referencedColumnsComeFromParsedTermsAndExcludeLiteralContent() {
+        assertEquals(java.util.Set.of("name", "email"), DisplayExpression.referencedColumns(
+                " REF.Name::TEXT || 'ref.secret and it''s inert' || ref.email"));
+        assertEquals(java.util.Set.of(), DisplayExpression.referencedColumns("'ref.secret'"));
+        assertThrows(MetaTableException.class, () -> DisplayExpression.referencedColumns("ref.name || pg_sleep(1)"));
+    }
+
+    @Test
     void rendersRefColumnsLiteralsAndConcatenation() {
         assertEquals("ref_owner.\"username\"", DisplayExpression.render("ref.username", "ref_owner"));
         assertEquals("ref_owner.\"username\" || ' - ' || ref_owner.\"email\"",

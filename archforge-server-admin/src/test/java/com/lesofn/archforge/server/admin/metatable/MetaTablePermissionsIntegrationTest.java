@@ -63,7 +63,7 @@ class MetaTablePermissionsIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("UPDATE sys_meta_table SET status=0 WHERE id=?", disabledId);
         String viewer = loginUser("meta.permission.viewer", List.of(ALLOWED + ":list", ALLOWED + ":add", ALLOWED + ":edit",
                 ALLOWED + ":remove", ALLOWED + ":import", ALLOWED + ":export"));
-        String designerToken = loginUser("meta.permission.designer", List.of("meta-table:*"));
+        String designerToken = loginUser("meta.permission.designer", List.of("meta-table:design"));
         String platform = loginUser("meta.permission.platform", List.of("*"));
         String importer = loginUser("meta.permission.importer", List.of(ALLOWED + ":list", ALLOWED + ":import"));
 

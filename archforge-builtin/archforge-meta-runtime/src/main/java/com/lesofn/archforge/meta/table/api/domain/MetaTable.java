@@ -42,6 +42,9 @@ public class MetaTable extends BasePO {
     @Column(name = "status")
     private Integer status;
 
+    @Column(name = "write_enabled")
+    private Boolean writeEnabled;
+
     @Column(name = "schema_version")
     private Integer schemaVersion = 1;
 
@@ -55,4 +58,11 @@ public class MetaTable extends BasePO {
     }
 
     public boolean isEnabled() { return status != null && status == 1; }
+
+    /** Managed tables ({@code tablePrefix} empty) are read-only unless {@code writeEnabled} is explicitly true. */
+    public boolean isManagedTable() {
+        return tablePrefix == null || tablePrefix.isEmpty();
+    }
+
+    public boolean isWriteEnabledColumn() { return Boolean.TRUE.equals(writeEnabled); }
 }

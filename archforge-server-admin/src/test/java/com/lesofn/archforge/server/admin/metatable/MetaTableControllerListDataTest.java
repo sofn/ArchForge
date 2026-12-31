@@ -45,11 +45,33 @@ class MetaTableControllerListDataTest {
         // tableCode is a user-controlled path segment since F3 — the header must stay one well-formed value.
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.export("x\"\r\nX-Injected: 1", "CSV", response);
+        controller.export("x\"\r\nX-Injected: 1", "CSV", java.util.Optional.empty(), response);
 
         String header = String.valueOf(response.getHeader("Content-Disposition"));
         assertFalse(header.contains("\r") || header.contains("\n"), header);
         assertTrue(header.startsWith("attachment;"), header);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exportFiltersJsonIsParsedAndPassedToCrudService() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        controller.export("orders", "CSV", java.util.Optional.of("{\"name\":\"a\"}"), response);
+
+        ArgumentCaptor<java.util.Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(java.util.Map.class);
+        verify(metaTableCrudService).export(eq("orders"),
+                eq(com.lesofn.archforge.meta.table.api.enums.MetaDataFormat.CSV), filtersCaptor.capture(), any());
+        assertEquals("a", filtersCaptor.getValue().get("name"));
+    }
+
+    @Test
+    void malformedExportFiltersAreRejectedBeforeWritingResponse() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThrows(MetaTableException.class,
+                () -> controller.export("orders", "CSV", java.util.Optional.of("[1,2]"), response));
+        org.junit.jupiter.api.Assertions.assertNull(response.getContentType());
     }
 
     @Test

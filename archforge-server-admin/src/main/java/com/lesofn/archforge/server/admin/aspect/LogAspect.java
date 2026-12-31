@@ -6,6 +6,8 @@ import com.lesofn.archforge.infrastructure.annotation.Log;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
 import com.lesofn.archforge.infrastructure.frame.context.ScopedValueContext;
 import com.lesofn.archforge.server.admin.event.LogEvent;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.MetaTableImportRequest;
 import com.lesofn.archforge.user.api.domain.SysOperLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,7 +49,7 @@ public class LogAspect {
         SysOperLog operLog = new SysOperLog();
         operLog.setUsername(getCurrentUsername());
         operLog.setModule(resolveModule(logAnnotation, signature));
-        operLog.setSummary(resolveSummary(logAnnotation, signature));
+        operLog.setSummary(resolveSummary(logAnnotation, signature, point.getArgs()));
         operLog.setIp(ip);
         operLog.setAddress(IpRegionUtil.getBriefLocationByIp(ip));
         operLog.setSystemName(userAgent.operatingSystem());
@@ -84,14 +86,37 @@ public class LogAspect {
         return "";
     }
 
-    private String resolveSummary(Log annotation, MethodSignature signature) {
+    static String resolveSummary(Log annotation, MethodSignature signature, Object[] args) {
+        String summary;
         if (annotation != null && !annotation.summary().isBlank()) {
-            return annotation.summary();
+            summary = annotation.summary();
+        } else {
+            Operation operation = signature.getMethod().getAnnotation(Operation.class);
+            summary = operation != null ? operation.summary() : "";
         }
-        Operation operation = signature.getMethod().getAnnotation(Operation.class);
-        if (operation != null) {
-            return operation.summary();
+        if (annotation != null && annotation.includeTarget() && args != null) {
+            java.util.List<String> targets = new java.util.ArrayList<>();
+            for (Object arg : args) {
+                String target = switch (arg) {
+                    case String text -> text;
+                    case Long number -> number.toString();
+                    case Integer number -> number.toString();
+                    case MetaTableCreateRequest request -> request.getTableCode();
+                    case MetaTableImportRequest request -> request.getTableName();
+                    case null, default -> null;
+                };
+                if (target != null && !target.isBlank()) {
+                    targets.add(target);
+                    if (targets.size() >= 4) {
+                        break;
+                    }
+                }
+            }
+            if (!targets.isEmpty()) {
+                summary = summary + " [" + String.join(", ", targets) + "]";
+            }
         }
-        return "";
+        // sys_oper_log.summary is VARCHAR(256)
+        return summary.length() > 250 ? summary.substring(0, 250) : summary;
     }
 }

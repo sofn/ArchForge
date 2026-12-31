@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
+import com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.dto.MetaDataQuery;
 import com.lesofn.archforge.meta.table.api.dto.MetaPageResponse;
@@ -22,6 +23,7 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -47,10 +49,11 @@ class MetaTableCrudServiceImplTest {
         registry = mock(MetaDefinitionRegistry.class);
         MetaDataScopeFilter dataScopeFilter = mock(MetaDataScopeFilter.class);
         when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class))).thenReturn("");
+        when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class), anyString())).thenReturn("");
         service = new MetaTableCrudServiceImpl(jdbcTemplate, registry, mock(
                 MetaTableValidator.class), mock(
                         MetaTableDataInserter.class), mock(MetaTableDataExporter.class), mock(
-                                MetaTableDataImporter.class), dataScopeFilter);
+                                MetaTableDataImporter.class), dataScopeFilter, new MetaTableReferencePolicy(registry, jdbcTemplate, dataScopeFilter));
     }
 
     @Test
@@ -213,10 +216,88 @@ class MetaTableCrudServiceImplTest {
         return sqlCaptor.getValue();
     }
 
+    @Test
+    void unknownFilterKeyIsRejectedInsteadOfIgnored() {
+        stubTableWithJsonColumn();
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("phnoe", "138");
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> service.list("testtable", new MetaDataQuery(filters, 1, 10, null, null, true)));
+
+        assertEquals(MetaTableErrorCode.META_QUERY_PARAM_INVALID.getCode(), e.getErrorInfo().getCode());
+        verify(jdbcTemplate, org.mockito.Mockito.never()).queryForList(anyString(), any(MapSqlParameterSource.class));
+    }
+
+    @Test
+    void likeFilterEscapesWildcards() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("t_like");
+        table.setTablePrefix("meta_");
+        table.setStatus(1);
+        MetaColumn name = new MetaColumn();
+        name.setColumnCode("name");
+        name.setDataType(MetaColumnType.STRING);
+        name.setSearchable(true);
+        when(registry.find("t_like")).thenReturn(Optional.of(new TableSnapshot(table, List.of(name))));
+        when(jdbcTemplate.queryForList(anyString(), any(MapSqlParameterSource.class))).thenReturn(List.of());
+
+        service.list("t_like", new MetaDataQuery(Map.of("name", "50%_!"), 1, 10, null, null, true));
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<MapSqlParameterSource> params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbcTemplate).queryForList(sql.capture(), params.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(sql.getValue().contains("LIKE :filter_0 ESCAPE '!'"), sql.getValue());
+        assertEquals("%50!%!_!!%", params.getValue().getValue("filter_0"));
+    }
+
+    @Test
+    void managedTableWithoutWriteEnabledRejectsMutations() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("task");
+        table.setTablePrefix("");
+        table.setStatus(1);
+        when(registry.find("task")).thenReturn(Optional.of(new TableSnapshot(table, List.of())));
+
+        MetaTableException e = assertThrows(MetaTableException.class,
+                () -> service.insert("task", Map.of(), 9L));
+        assertEquals(MetaTableErrorCode.META_TABLE_READ_ONLY.getCode(), e.getErrorInfo().getCode());
+        assertThrows(MetaTableException.class, () -> service.update("task", 1L, Map.of(), 9L));
+        assertThrows(MetaTableException.class, () -> service.softDelete("task", 1L, 9L));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void ownerColumnDefaultsToCurrentUserOnInsert() {
+        MetaTable table = new MetaTable();
+        table.setTableCode("t_own");
+        table.setTablePrefix("meta_");
+        table.setStatus(1);
+        MetaColumn owner = new MetaColumn();
+        owner.setColumnCode("owner_id");
+        owner.setDataType(MetaColumnType.INTEGER);
+        owner.setOwnerColumn(true);
+        when(registry.find("t_own")).thenReturn(Optional.of(new TableSnapshot(table, List.of(owner))));
+        MetaTableDataInserter inserter = org.mockito.Mockito.mock(MetaTableDataInserter.class);
+        MetaTableCrudServiceImpl svc = new MetaTableCrudServiceImpl(jdbcTemplate, registry, mock(
+                MetaTableValidator.class), inserter, mock(MetaTableDataExporter.class), mock(MetaTableDataImporter.class), mock(
+                        MetaDataScopeFilter.class), mock(MetaTableReferencePolicy.class));
+        when(inserter.insert(org.mockito.ArgumentMatchers.eq(table), any(), org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.eq(9L))).thenReturn(1L);
+
+        svc.insert("t_own", new LinkedHashMap<>(Map.of("name", "x")), 9L);
+
+        org.mockito.ArgumentCaptor<Map<String, Object>> rowCaptor = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(inserter).insert(org.mockito.ArgumentMatchers.eq(table), any(), rowCaptor.capture(),
+                org.mockito.ArgumentMatchers.eq(9L));
+        assertEquals(9L, rowCaptor.getValue().get("owner_id"));
+    }
+
     private void stubTableWithJsonColumn() {
         MetaTable table = new MetaTable();
         table.setTableCode("testtable");
         table.setTablePrefix("meta_");
+        table.setStatus(1);
         MetaColumn column = new MetaColumn();
         column.setColumnCode("extra");
         column.setDataType(MetaColumnType.JSON);

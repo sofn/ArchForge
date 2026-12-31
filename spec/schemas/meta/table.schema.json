@@ -21,15 +21,20 @@
     },
     "tablePrefix": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*_$",
+      "pattern": "^$|^[a-z][a-z0-9_]*_$",
       "default": "meta_",
-      "description": "Physical table prefix; physical name = tablePrefix + tableCode."
+      "description": "Physical table prefix; physical name = tablePrefix + tableCode. Empty string \"\" denotes an imported (managed) physical table."
     },
     "status": {
       "type": "integer",
       "enum": [0, 1],
       "default": 1,
       "description": "1 = enabled, 0 = disabled."
+    },
+    "writeEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Managed tables only: true allows generic runtime writes; default/absent is read-only."
     },
     "schemaVersion": {
       "type": "integer",
@@ -93,6 +98,7 @@
         "required": { "type": "boolean", "default": false },
         "searchable": { "type": "boolean", "default": false },
         "listVisible": { "type": "boolean", "default": false },
+        "hidden": { "type": "boolean", "default": false, "description": "Server-side hidden from runtime list/export values, filters, sort and writes." },
         "index": { "type": "boolean", "default": false },
         "sort": { "type": "integer" },
         "options": {
