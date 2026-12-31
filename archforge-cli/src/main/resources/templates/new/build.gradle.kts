@@ -14,8 +14,10 @@ java {
 
 allprojects {
     repositories {
-        // SNAPSHOT builds of the ArchForge release set resolve here first.
-        mavenLocal()
+        // Explicit override is for a prepared release repository / private mirror.
+        providers.gradleProperty("archforgeRepository").orNull?.let { repositoryUrl ->
+            maven { url = uri(repositoryUrl) }
+        }
         mavenCentral()
     }
 }
@@ -46,6 +48,7 @@ dependencies {
     implementation(platform("com.lesofn.archforge:archforge-dependencies:${property("archforgeVersion")}"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
 
     // ArchForge release set — versions come from the BOM above.

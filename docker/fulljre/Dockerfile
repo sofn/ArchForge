@@ -8,13 +8,19 @@ FROM azul/zulu-openjdk-alpine:25-jre
 WORKDIR /app
 
 RUN addgroup -g 1001 archforge && adduser -u 1001 -G archforge -D archforge \
-    && mkdir -p /app/logs && chown archforge:archforge /app/logs
+    && mkdir -p /app/logs /app/uploads && chown archforge:archforge /app/logs /app/uploads
 USER archforge
 
 ARG JAR_FILE=archforge-server-admin/build/libs/archforge-server-admin.jar
+ARG APP_PORT=8080
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.version=$VERSION \
+      org.opencontainers.image.revision=$REVISION \
+      org.opencontainers.image.source="https://github.com/sofn/ArchForge"
 COPY ${JAR_FILE} app.jar
 
-EXPOSE 8080
+EXPOSE ${APP_PORT}
 
 ENV JAVA_OPTS="-XX:+UseZGC \
     -XX:MaxRAMPercentage=75.0 \
@@ -23,6 +29,7 @@ ENV JAVA_OPTS="-XX:+UseZGC \
     --enable-native-access=ALL-UNNAMED \
     -Djava.security.egd=file:/dev/./urandom"
 ENV SPRING_PROFILES_ACTIVE="prod"
+ENV ARCH_FORGE_FILE_STORAGE_LOCAL_DIR="/app/uploads"
 # the code takes "now" in the system zone; a container is UTC unless told otherwise
 ENV TZ=Asia/Shanghai
 

@@ -3,6 +3,8 @@ plugins {
     `maven-publish`
 }
 
+apply(from = rootProject.file("gradle/publish-conventions.gradle.kts"))
+
 group = "com.lesofn.archforge"
 version = property("archforgeVersion") as String
 

@@ -148,6 +148,15 @@ jobs:
             exit 1
           }
 
+      - name: Stage release and boot a clean generated project
+        run: |
+          ./gradlew stageRelease --no-daemon
+          python3 -m unittest discover -s scripts/release -p 'test_*.py'
+          VERSION="$(sed -n 's/^archforgeVersion=//p' gradle.properties)"
+          python3 scripts/release/publish-central.py --version "$VERSION"
+          scripts/ci/scaffold-smoke.sh
+          scripts/ci/installer-smoke.sh
+
       - name: Aggregate JaCoCo report
         if: always()
         run: ./gradlew jacocoAggregateReport --no-daemon -x test

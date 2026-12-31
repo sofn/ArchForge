@@ -31,6 +31,11 @@ RUN jlink \
 # ---- Runtime Stage (minimal JRE from jlink) ----
 FROM debian:trixie-slim
 WORKDIR /app
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.version=$VERSION \
+      org.opencontainers.image.revision=$REVISION \
+      org.opencontainers.image.source="https://github.com/sofn/ArchForge"
 
 RUN groupadd -g 1001 archforge && useradd -u 1001 -g archforge -m archforge \
     && mkdir -p /app/logs && chown archforge:archforge /app/logs

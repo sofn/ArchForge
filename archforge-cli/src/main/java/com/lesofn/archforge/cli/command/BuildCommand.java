@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -32,21 +33,28 @@ public class BuildCommand implements Callable<Integer> {
                     "instead of the per-service images")
     boolean allinone;
 
+    @Option(names = "--platform", defaultValue = "", description = "Target linux/amd64 or linux/arm64 (default: Docker host)")
+    String platform = "";
+
     @Override
     public Integer call() {
+        if (!platform.isEmpty() && !List.of("linux/amd64", "linux/arm64").contains(platform)) {
+            System.err.println("Unsupported platform: " + platform + "; use linux/amd64 or linux/arm64");
+            return 1;
+        }
         Path root = ProjectPaths.repoRoot();
         ProcessRunner runner = new ProcessRunner();
         if (allinone) {
             return buildAllinone(root, runner);
         }
         int admin = runner.run(
-                List.of("./gradlew", ":archforge-server-admin:bootBuildImage", "-x", "test"),
+                backendBuildCommand("admin", platform),
                 root, Map.of(), true);
         if (admin != 0) {
             return admin;
         }
         int web = runner.run(
-                List.of("./gradlew", ":archforge-server-web:bootBuildImage", "-x", "test"),
+                backendBuildCommand("web", platform),
                 root, Map.of(), true);
         if (web != 0) {
             return web;
@@ -60,8 +68,7 @@ public class BuildCommand implements Callable<Integer> {
                 return 1;
             }
             int code = runner.run(
-                    List.of("docker", "build", "-f", adminDockerfile.toString(), "-t", "archforge-admin:" + profile,
-                            "."),
+                    dockerBuildCommand(adminDockerfile, "archforge-admin:" + profile, platform),
                     adminRepo, Map.of(), true);
             if (code != 0) {
                 return code;
@@ -74,7 +81,7 @@ public class BuildCommand implements Callable<Integer> {
                 return 1;
             }
             int code = runner.run(
-                    List.of("docker", "build", "-f", webDockerfile.toString(), "-t", "archforge-web-ui:" + profile, "."),
+                    dockerBuildCommand(webDockerfile, "archforge-web-ui:" + profile, platform),
                     webRepo, Map.of(), true);
             if (code != 0) {
                 return code;
@@ -118,8 +125,26 @@ public class BuildCommand implements Callable<Integer> {
             return 1;
         }
         return runner.run(
-                List.of("docker", "build", "-t", "archforge:allinone", "."),
+                dockerBuildCommand(root.resolve("docker/allinone/Dockerfile"), "archforge:allinone", platform),
                 root.resolve("docker/allinone"), Map.of(), true);
+    }
+
+    static List<String> backendBuildCommand(String module, String platform) {
+        List<String> command = new ArrayList<>(List.of("./gradlew", ":archforge-server-" + module + ":bootBuildImage", "-x",
+                "test"));
+        if (!platform.isEmpty()) {
+            command.add("--imagePlatform=" + platform);
+        }
+        return command;
+    }
+
+    static List<String> dockerBuildCommand(Path dockerfile, String image, String platform) {
+        List<String> command = new ArrayList<>(List.of("docker", "build", "-f", dockerfile.toString(), "-t", image));
+        if (!platform.isEmpty()) {
+            command.addAll(List.of("--platform", platform));
+        }
+        command.add(".");
+        return command;
     }
 
     private int pnpmBuild(ProcessRunner runner, Path repo) {
