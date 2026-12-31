@@ -42,6 +42,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.BeanUtils;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -128,7 +129,12 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
 
         List<MetaColumn> oldColumns = findColumns(id);
         SchemaDiffEngine.resolveColumnIds(oldColumns, columns);
-        validator.validate(existing, columns);
+        MetaTable effectiveDefinition = new MetaTable();
+        BeanUtils.copyProperties(existing, effectiveDefinition);
+        if (table.getWriteEnabled() != null) {
+            effectiveDefinition.setWriteEnabled(table.getWriteEnabled());
+        }
+        validator.validate(effectiveDefinition, columns);
 
         List<SchemaChange> changes = schemaDiffEngine.diff(existing, oldColumns, columns);
         if (changes.isEmpty()) {
@@ -267,7 +273,12 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         }
         List<MetaColumn> oldColumns = findColumns(id);
         SchemaDiffEngine.resolveColumnIds(oldColumns, columns);
-        validator.validate(existing, columns);
+        MetaTable effectiveDefinition = new MetaTable();
+        BeanUtils.copyProperties(existing, effectiveDefinition);
+        if (table.getWriteEnabled() != null) {
+            effectiveDefinition.setWriteEnabled(table.getWriteEnabled());
+        }
+        validator.validate(effectiveDefinition, columns);
         List<SchemaChange> changes = schemaDiffEngine.diff(existing, oldColumns, columns);
         List<SchemaDdl> ddlStatements = alterTableDdlGenerator.generate(existing, changes);
 

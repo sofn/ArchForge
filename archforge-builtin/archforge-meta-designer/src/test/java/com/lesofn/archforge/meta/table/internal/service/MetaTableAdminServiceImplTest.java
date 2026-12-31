@@ -109,6 +109,47 @@ class MetaTableAdminServiceImplTest {
     }
 
     @Test
+    void putEnablingManagedWritesRejectsHiddenFieldsBeforeEitherUpdateBranch() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(false);
+        MetaColumn hidden = existingColumn();
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        MetaTable request = incoming();
+        request.setWriteEnabled(true);
+        MetaTableAdminServiceImpl guarded = serviceWith(new MockEnvironment(), new MetaTableValidator());
+
+        for (List<MetaColumn> columns : List.of(List.of(hidden), List.of(hidden, newColumn()))) {
+            assertThrows(MetaTableException.class, () -> guarded.update(TABLE_ID, request, columns, 1L, true));
+        }
+
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        org.mockito.Mockito.verifyNoInteractions(schemaDiffEngine, alterTableDdlGenerator, migrationService, jdbcOperations);
+        verify(metaTableRepository, never()).saveAndFlush(any(MetaTable.class));
+    }
+
+    @Test
+    void putDisablingManagedWritesValidatesTheRequestedReadOnlyState() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(true);
+        MetaColumn hidden = existingColumn();
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        when(schemaDiffEngine.diff(any(), any(), any())).thenReturn(List.of());
+        MetaTable request = incoming();
+        request.setWriteEnabled(false);
+
+        serviceWith(new MockEnvironment(), new MetaTableValidator()).update(TABLE_ID, request, List.of(hidden), 1L, true);
+
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        verify(metaTableRepository).saveAndFlush(existing);
+    }
+
+    @Test
     void fileSourceRejectsEveryDefinitionWrite() {
         MetaTableAdminServiceImpl guarded = serviceWith(
                 new MockEnvironment().withProperty("arch-forge.meta.source", "file"));

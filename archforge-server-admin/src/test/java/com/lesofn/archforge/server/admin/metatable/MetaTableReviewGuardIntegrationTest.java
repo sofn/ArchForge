@@ -523,6 +523,30 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void putValidatesManagedHiddenFieldsAgainstTheRequestedWriteStateBeforeDdl() {
+        execPhysicalTable("rv_hidden_managed");
+        jdbc.execute("ALTER TABLE rv_hidden_managed ALTER COLUMN label SET NOT NULL");
+        Long id = importService.importTable("rv_hidden_managed", "纳管隐藏字段", null, 1L);
+        String token = loginUser("rv_hidden_put", 1, List.of("meta-table:design"));
+        Map<String, Object> hidden = columnPayload("label", "label", "STRING");
+        hidden.put("hidden", true);
+        hidden.put("nullable", false);
+        assertSuccess(put("/admin/meta-table/rv_hidden_managed", token,
+                Map.of("tableName", "managed", "writeEnabled", false, "columns", List.of(hidden))));
+
+        for (List<Map<String, Object>> columns : List.of(List.of(hidden), List.of(hidden, columnPayload("extra", "extra",
+                "STRING")))) {
+            Answer answer = put("/admin/meta-table/rv_hidden_managed", token,
+                    Map.of("tableName", "managed", "writeEnabled", true, "columns", columns));
+            assertBusinessError(answer);
+            assertTrue(messageOf(answer).contains("label"), answer.body());
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT write_enabled FROM sys_meta_table WHERE id = ?", Integer.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns " +
+                "WHERE table_name = 'rv_hidden_managed' AND column_name = 'extra'", Integer.class));
+    }
+
+    @Test
     void csvHttpRoundTripPreservesFormulaPrefixesLiteralApostrophesAndWhitespace() {
         createTable("rv_csv_text", List.of(stringCol("name", 64)));
         String token = loginUser("rv_csv_text_user", 1, List.of("rv_csv_text:export", "rv_csv_text:import"));
@@ -657,7 +681,7 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
 
     private static Long assertCreated(Answer answer) {
         assertSuccess(answer);
-        return Long.valueOf(answer.body().replaceAll("(?s).*\"data\"\\s*:\\s*(\\d+).*", "$1"));
+        return JSON.readTree(answer.body()).path("data").asLong();
     }
 
     private static void assertSuccess(Answer answer) {
