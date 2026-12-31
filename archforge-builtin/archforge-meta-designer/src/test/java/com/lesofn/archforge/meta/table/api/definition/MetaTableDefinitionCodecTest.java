@@ -280,15 +280,8 @@ class MetaTableDefinitionCodecTest {
     }
 
     private static String departmentYaml(String fields) {
-        return """
-                tableCode: inventory
-                tableName: Inventory
-                columns:
-                  - columnCode: dept_id
-                    columnName: Department
-                    dataType: INTEGER
-                    %s
-                """.formatted(fields);
+        return "tableCode: inventory\n" + "tableName: Inventory\n" + "columns:\n" + "  - columnCode: dept_id\n" +
+                "    columnName: Department\n" + "    dataType: INTEGER\n" + "    " + fields + "\n";
     }
 
 }
