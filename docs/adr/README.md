@@ -54,3 +54,4 @@ test additions.
 | 0022 | [Shared pagination and bounded agent tooling](0022-shared-pagination-and-agent-tooling.md) | accepted |
 | 0023 | [Account safety boundaries and capability scope](0023-capability-scope-and-account-safety.md) | accepted |
 | 0024 | [Client contract references during review](0024-client-contract-review-refs.md) | accepted |
+| 0025 | [Remove unused capabilities and clarify department metadata](0025-remove-unused-capabilities-and-department-naming.md) | accepted |

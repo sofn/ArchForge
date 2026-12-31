@@ -1,6 +1,15 @@
 package com.lesofn.archforge.server.admin.dto.request;
 
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import java.util.Objects;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -104,9 +113,40 @@ public class MetaTableCreateRequest {
 
         private String displayExpression;
 
-        private Boolean tenantColumn = false;
+        private @Nullable Boolean departmentColumn = false;
+
+        @JsonIgnore
+        @Getter(AccessLevel.NONE)
+        @Setter(AccessLevel.NONE)
+        @ToString.Exclude
+        private transient boolean departmentColumnRead;
+
+        @JsonIgnore
+        @Getter(AccessLevel.NONE)
+        @Setter(AccessLevel.NONE)
+        @ToString.Exclude
+        private transient boolean tenantColumnRead;
 
         private Boolean ownerColumn = false;
+
+        @JsonSetter("departmentColumn")
+        public void readDepartmentColumn(@Nullable Boolean value) {
+            if (tenantColumnRead && !Objects.equals(departmentColumn, value)) {
+                throw new IllegalArgumentException("departmentColumn conflicts with tenantColumn");
+            }
+            departmentColumnRead = true;
+            departmentColumn = value;
+        }
+
+        @JsonSetter("tenantColumn")
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        public void readTenantColumn(@Nullable Boolean value) {
+            if (departmentColumnRead && !Objects.equals(departmentColumn, value)) {
+                throw new IllegalArgumentException("tenantColumn conflicts with departmentColumn");
+            }
+            tenantColumnRead = true;
+            departmentColumn = value;
+        }
 
         public com.lesofn.archforge.meta.table.api.domain.MetaColumn toColumn() {
             com.lesofn.archforge.meta.table.api.domain.MetaColumn column = new com.lesofn.archforge.meta.table.api.domain.MetaColumn();
@@ -131,7 +171,7 @@ public class MetaTableCreateRequest {
             column.setReferenceTable(referenceTable);
             column.setReferenceColumn(referenceColumn == null || referenceColumn.isEmpty() ? "id" : referenceColumn);
             column.setDisplayExpression(displayExpression);
-            column.setTenantColumn(tenantColumn);
+            column.setDepartmentColumn(departmentColumn);
             column.setOwnerColumn(ownerColumn);
             column.setArrayElementType(arrayElementType);
             column.setSearchType(searchType);

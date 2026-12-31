@@ -132,6 +132,16 @@ password later does not change theirs; set `ARCH_FORGE_DEMO_DATA=false` on share
 - XSS filter sanitizes query/header values and **skips multipart** uploads.
 - Production must inject `DB_PASSWORD`, `ARCH_FORGE_RSA_PRIVATE_KEY`, and storage keys; missing RSA in `prod` fails fast.
 
+## Capability scope
+
+Metadata JSON/YAML uses `departmentColumn` for department row scope. Existing `tenantColumn` input remains
+compatible; conflicting aliases are rejected and the database mapping is unchanged.
+
+Unused API-signing and generic AES helpers are removed ([ADR-0025](docs/adr/0025-remove-unused-capabilities-and-department-naming.md)).
+Admin TOTP uses its own standard encrypted storage. ChatAI is an example with incremental streaming and cancellation,
+not a production conversational service. CMS read endpoints use the configured `slave` route with primary fallback;
+integration tests record the active routing key and do not establish independent replicas, replication or failover.
+
 ## 📦 Modules
 
 | Module | Purpose |

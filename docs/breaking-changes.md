@@ -4,6 +4,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **The public department marker is `departmentColumn`** (was `tenantColumn`). JSON and YAML output use the new
+  name; legacy input remains accepted. Supplying both names with different values fails instead of depending on
+  property order. Regenerate client types. The physical `tenant_column` mapping and department row-scope behavior
+  remain unchanged; no database migration is needed. [ADR-0025](adr/0025-remove-unused-capabilities-and-department-naming.md).
+
 - **Runtime definitions remain readable when the designer is disabled.** `POST /admin/meta-table` and
   `GET /admin/meta-table/{tableCode}` now return enabled, nondeleted runtime definitions through the registry.
   Definition writes still require `arch-forge.designer.enabled=true`. The dedicated designer read paths are
@@ -39,7 +44,8 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   node. Redis keys are `archforge:<cache>::<key>`; two deployments sharing one Redis must override the prefix.
 - **`spring.datasource.dynamic.strict` is `false`** (was `true`): `GET /web/articles` and `GET /web/categories`
   carry `@DS("slave")` and fall back to the primary when no `slave` data source is configured. A misspelt data
-  source name now falls back too instead of failing the request.
+  source name now falls back too instead of failing the request. The integration test verifies data-source
+  routing keys during actual HTTP calls, not independent replicas, replication, lag handling or failover.
 
 ## Code generation and tooling
 
@@ -102,7 +108,10 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   false; enable both to allow registration. A missing parameter preserves the deployment switch. Password-reset
   mail is independent of this registration policy.
 
-- **`AESEncrypter.getInstance()` is gone** — use `AESEncrypter.of(base64Key)` (AES-GCM, no built-in key).
+- **The unused `AESEncrypter` helper and `ApiSign` capability are removed** — including signing automatic
+  configuration and dedicated tests. Third-party callers must provide their own exercised implementation; there
+  is no replacement platform setting. Admin TOTP uses separate standard encrypted storage.
+  [ADR-0025](adr/0025-remove-unused-capabilities-and-department-naming.md).
 - **The admin login password is RSA-OAEP / SHA-256** (WebCrypto `RSA-OAEP`), not PKCS#1 v1.5; clients take the key
   from `GET /admin/auth/getConfig` → `rsaPublicKey`. In prod an undecryptable password is a wrong password (10101).
 - **`IpUtil.getRealIpAddr` is gone** — the request filter resolves the client IP once (trusted proxies only); read it
@@ -122,8 +131,6 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   `UserSessionRevoker`); `POST /web/user/change-password` therefore logs the caller out too.
 - **`/admin/idempotent/token` and `/web/idempotent/token` now require an authenticated session** and are rate-limited
   (30/min per user).
-- **`ApiSignInterceptor` verifies HMAC before claiming the nonce** and binds HTTP method + URI (+ query string) into the
-  signed payload (`METHOD\nTARGET\nAPP_KEY\nTIMESTAMP\nNONCE\nBODY`).
 - **`staging` rejects plaintext admin login password fallback**, matching `prod` (10101 on undecryptable ciphertext).
 
 ## Deployment and configuration

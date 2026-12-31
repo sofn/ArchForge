@@ -30,10 +30,6 @@
 
     <!-- DC_DOUBLECHECK: only verified lazy-init sites, not a repo-wide mute -->
     <Match>
-        <Class name="com.lesofn.archforge.common.encrypt.AESEncrypter"/>
-        <Bug pattern="DC_DOUBLECHECK"/>
-    </Match>
-    <Match>
         <Class name="com.lesofn.archforge.common.profile.DefaultProfileLoader"/>
         <Bug pattern="DC_DOUBLECHECK"/>
     </Match>

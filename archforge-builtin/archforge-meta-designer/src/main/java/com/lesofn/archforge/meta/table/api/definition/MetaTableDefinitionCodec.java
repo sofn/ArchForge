@@ -70,7 +70,7 @@ public final class MetaTableDefinitionCodec {
         def.setReferenceTable(column.getReferenceTable());
         def.setReferenceColumn(column.getReferenceColumn());
         def.setDisplayExpression(column.getDisplayExpression());
-        def.setTenantColumn(column.getTenantColumn());
+        def.setDepartmentColumn(column.getDepartmentColumn());
         def.setOwnerColumn(column.getOwnerColumn());
         def.setIndexType(column.getIndexType());
         def.setIndexGroup(column.getIndexGroup());
@@ -155,7 +155,7 @@ public final class MetaTableDefinitionCodec {
         setIfPresent(def.getReferenceTable(), column::setReferenceTable);
         setIfPresent(def.getReferenceColumn(), column::setReferenceColumn);
         setIfPresent(def.getDisplayExpression(), column::setDisplayExpression);
-        setIfPresent(def.getTenantColumn(), column::setTenantColumn);
+        setIfPresent(def.getDepartmentColumn(), column::setDepartmentColumn);
         setIfPresent(def.getOwnerColumn(), column::setOwnerColumn);
         setIfPresent(def.getIndexType(), column::setIndexType);
         setIfPresent(def.getIndexGroup(), column::setIndexGroup);

@@ -62,6 +62,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["columnCode", "columnName", "dataType"],
+      "not": {
+        "anyOf": [
+          { "required": ["departmentColumn", "tenantColumn"], "properties": { "departmentColumn": { "const": true }, "tenantColumn": { "const": false } } },
+          { "required": ["departmentColumn", "tenantColumn"], "properties": { "departmentColumn": { "const": false }, "tenantColumn": { "const": true } } }
+        ]
+      },
       "properties": {
         "columnCode": {
           "type": "string",
@@ -103,7 +109,8 @@
         "referenceTable": { "type": "string" },
         "referenceColumn": { "type": "string" },
         "displayExpression": { "type": "string" },
-        "tenantColumn": { "type": "boolean", "default": false },
+        "departmentColumn": { "type": "boolean", "default": false, "description": "Department column used by row scope." },
+        "tenantColumn": { "type": "boolean", "deprecated": true, "description": "Legacy input alias for departmentColumn; differing aliases are rejected." },
         "ownerColumn": { "type": "boolean", "default": false },
         "indexType": { "type": "string" },
         "indexGroup": { "type": "string" },

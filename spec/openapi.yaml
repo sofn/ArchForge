@@ -1419,6 +1419,8 @@ components:
           type: "string"
         deleted:
           type: "boolean"
+        departmentColumn:
+          type: "boolean"
         dictCode:
           type: "string"
         displayExpression:
@@ -1477,6 +1479,7 @@ components:
           type: "integer"
         tenantColumn:
           type: "boolean"
+          writeOnly: true
         unique:
           type: "boolean"
         uniqueColumn:
@@ -1503,6 +1506,8 @@ components:
           type: "string"
         defaultValue:
           type: "string"
+        departmentColumn:
+          type: "boolean"
         dictCode:
           type: "string"
         displayExpression:
@@ -1550,6 +1555,7 @@ components:
           type: "integer"
         tenantColumn:
           type: "boolean"
+          writeOnly: true
         unique:
           type: "boolean"
       required:

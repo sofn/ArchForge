@@ -227,7 +227,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         target.setReferenceTable(source.getReferenceTable());
         target.setReferenceColumn(source.getReferenceColumn());
         target.setDisplayExpression(source.getDisplayExpression());
-        target.setTenantColumn(source.getTenantColumn());
+        target.setDepartmentColumn(source.getDepartmentColumn());
         target.setOwnerColumn(source.getOwnerColumn());
         target.setIndexType(source.getIndexType());
         target.setIndexGroup(source.getIndexGroup());
@@ -468,7 +468,7 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
         copy.setReferenceTable(source.getReferenceTable());
         copy.setReferenceColumn(source.getReferenceColumn());
         copy.setDisplayExpression(source.getDisplayExpression());
-        copy.setTenantColumn(source.getTenantColumn());
+        copy.setDepartmentColumn(source.getDepartmentColumn());
         copy.setOwnerColumn(source.getOwnerColumn());
         return copy;
     }

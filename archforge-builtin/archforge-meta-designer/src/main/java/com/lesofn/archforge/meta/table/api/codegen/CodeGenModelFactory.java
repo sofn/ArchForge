@@ -79,11 +79,11 @@ public final class CodeGenModelFactory {
                 Comparator.nullsLast(Comparator.naturalOrder()));
         String ownerField = columns.stream().filter(MetaColumn::isOwnerColumn).min(scopeOrder)
                 .map(column -> toCamelCase(column.getColumnCode())).orElse("creatorId");
-        String departmentField = columns.stream().filter(MetaColumn::isTenantColumn).min(scopeOrder)
+        String departmentField = columns.stream().filter(MetaColumn::isDepartmentColumn).min(scopeOrder)
                 .map(column -> toCamelCase(column.getColumnCode())).orElse(ownerField);
         model.put("ownerField", ownerField);
         model.put("departmentField", departmentField);
-        model.put("hasDepartmentColumn", columns.stream().anyMatch(MetaColumn::isTenantColumn));
+        model.put("hasDepartmentColumn", columns.stream().anyMatch(MetaColumn::isDepartmentColumn));
 
         List<MetaColumn> workingColumns = new ArrayList<>(columns);
         extensionRegistry.beforeBuildModel(table, workingColumns, options, model);

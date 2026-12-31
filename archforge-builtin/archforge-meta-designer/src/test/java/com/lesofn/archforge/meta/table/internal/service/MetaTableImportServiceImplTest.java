@@ -257,7 +257,7 @@ class MetaTableImportServiceImplTest {
         assertEquals("name", savedCols.get(0).getColumnCode());
         assertEquals("amount", savedCols.get(1).getColumnCode());
         assertTrue(savedCols.get(1).getRequired());
-        assertNull(savedCols.get(0).getTenantColumn());
+        assertNull(savedCols.get(0).getDepartmentColumn());
     }
 
     @Test

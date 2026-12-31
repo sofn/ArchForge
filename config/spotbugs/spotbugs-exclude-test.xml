@@ -14,10 +14,6 @@
     <Match><Bug pattern="SE_BAD_FIELD,SE_TRANSIENT_FIELD_NOT_RESTORED"/></Match>
     <Match><Bug pattern="DM_EXIT"/></Match>
     <Match>
-        <Class name="com.lesofn.archforge.common.encrypt.AESEncrypter"/>
-        <Bug pattern="DC_DOUBLECHECK"/>
-    </Match>
-    <Match>
         <Class name="com.lesofn.archforge.common.profile.DefaultProfileLoader"/>
         <Bug pattern="DC_DOUBLECHECK"/>
     </Match>

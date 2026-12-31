@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>
  * Column mapping is flag-driven on {@link MetaColumn}: dept-scoped variants filter the first
- * {@code tenantColumn}-marked column; {@code ONLY_SELF} filters the first {@code ownerColumn}-
+ * {@code departmentColumn}-marked column; {@code ONLY_SELF} filters the first {@code ownerColumn}-
  * marked column, falling back to {@code creator_id}. A dept-scoped request against a table
  * with no tenant column degrades to {@code creator_id = current user} — never widens.
  */
@@ -96,7 +96,7 @@ public class MetaDataScopeFilter {
             boolean providedOnly) {
         Optional<MetaColumn> anchor = switch (scope.scope()) {
             case ONLY_SELF -> markedColumn(columns, MetaColumn::isOwnerColumn);
-            case SINGLE_DEPT, DEPT_TREE, CUSTOM_DEFINE -> markedColumn(columns, MetaColumn::isTenantColumn);
+            case SINGLE_DEPT, DEPT_TREE, CUSTOM_DEFINE -> markedColumn(columns, MetaColumn::isDepartmentColumn);
             case ALL -> Optional.empty();
         };
         // No marked column: scopes degrade to creator_id, which the server binds to the writer.
@@ -138,15 +138,15 @@ public class MetaDataScopeFilter {
 
     private static String deptClause(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params,
             MetaDataScope scope) {
-        Optional<MetaColumn> tenantColumn = markedColumn(columns, MetaColumn::isTenantColumn);
-        if (tenantColumn.isEmpty()) {
+        Optional<MetaColumn> departmentColumn = markedColumn(columns, MetaColumn::isDepartmentColumn);
+        if (departmentColumn.isEmpty()) {
             return selfClause(columns, mainAlias, params, scope.userId());
         }
         if (scope.deptIds().isEmpty()) {
             return DENY_ALL;
         }
         params.addValue(DEPT_IDS_PARAM, scope.deptIds());
-        return " AND " + mainAlias + "." + SqlIdentifier.quote(tenantColumn.get().getColumnCode()) + " IN (:" +
+        return " AND " + mainAlias + "." + SqlIdentifier.quote(departmentColumn.get().getColumnCode()) + " IN (:" +
                 DEPT_IDS_PARAM + ")";
     }
 

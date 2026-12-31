@@ -371,10 +371,10 @@ class MetaTableCodeGeneratorTest {
         ownerZ.setOwnerColumn(true);
         ownerZ.setSort(1);
         MetaColumn departmentA = column("department_a", "Department A", MetaColumnType.INTEGER, true, true);
-        departmentA.setTenantColumn(true);
+        departmentA.setDepartmentColumn(true);
         departmentA.setSort(20);
         MetaColumn departmentZ = column("department_z", "Department Z", MetaColumnType.INTEGER, true, true);
-        departmentZ.setTenantColumn(true);
+        departmentZ.setDepartmentColumn(true);
         departmentZ.setSort(1);
         CodeGenOptions options = new CodeGenOptions();
         options.setProjectRoot(tempDir);

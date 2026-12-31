@@ -64,7 +64,7 @@ class MetaDataScopeFilterTest {
     }
 
     @Test
-    void singleDeptFiltersTenantColumn() {
+    void singleDeptFiltersDepartmentColumn() {
         List<MetaColumn> columns = List.of(
                 column("name", 1),
                 column("dept_id", 2, true, false));
@@ -77,7 +77,7 @@ class MetaDataScopeFilterTest {
     }
 
     @Test
-    void deptTreeFiltersTenantColumn() {
+    void deptTreeFiltersDepartmentColumn() {
         List<MetaColumn> columns = List.of(column("dept_id", 1, true, false));
 
         String clause = MetaDataScopeFilter.buildClause(columns, "main", params,
@@ -88,7 +88,7 @@ class MetaDataScopeFilterTest {
     }
 
     @Test
-    void customDefineFiltersTenantColumn() {
+    void customDefineFiltersDepartmentColumn() {
         List<MetaColumn> columns = List.of(column("dept_id", 1, true, false));
 
         String clause = MetaDataScopeFilter.buildClause(columns, "main", params,
@@ -98,7 +98,7 @@ class MetaDataScopeFilterTest {
     }
 
     @Test
-    void deptScopeWithoutTenantColumnDegradesToCreator() {
+    void deptScopeWithoutDepartmentColumnDegradesToCreator() {
         List<MetaColumn> columns = List.of(column("name", 1));
 
         String clause = MetaDataScopeFilter.buildClause(columns, "main", params,
@@ -119,7 +119,7 @@ class MetaDataScopeFilterTest {
     }
 
     @Test
-    void multipleTenantColumnsPickLowestSort() {
+    void multipleDepartmentColumnsPickLowestSort() {
         List<MetaColumn> columns = List.of(
                 column("dept_b", 5, true, false),
                 column("dept_a", 2, true, false));
@@ -238,7 +238,7 @@ class MetaDataScopeFilterTest {
     // ---- checkUpdatedRow (update: only provided marked values are checked) ----
 
     @Test
-    void updateSkipsUntouchedTenantColumn() {
+    void updateSkipsUntouchedDepartmentColumn() {
         List<MetaColumn> columns = List.of(column("dept_id", 1, true, false), column("name", 2));
         MetaDataScope scope = new MetaDataScope(DataScopeEnum.SINGLE_DEPT, 1L, Set.of(10L));
 
@@ -272,7 +272,7 @@ class MetaDataScopeFilterTest {
         MetaColumn column = new MetaColumn();
         column.setColumnCode(code);
         column.setSort(sort);
-        column.setTenantColumn(tenant);
+        column.setDepartmentColumn(tenant);
         column.setOwnerColumn(owner);
         return column;
     }

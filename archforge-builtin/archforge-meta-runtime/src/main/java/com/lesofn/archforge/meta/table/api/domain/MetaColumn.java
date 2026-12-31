@@ -1,6 +1,12 @@
 package com.lesofn.archforge.meta.table.api.domain;
 
 import com.lesofn.archforge.common.persistence.BasePO;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import java.util.Objects;
+import lombok.AccessLevel;
+import jakarta.persistence.Transient;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.meta.table.api.domain.convert.OptionListConverter;
 import jakarta.persistence.Column;
@@ -92,7 +98,21 @@ public class MetaColumn extends BasePO {
     private String displayExpression;
 
     @Column(name = "tenant_column")
-    private Boolean tenantColumn;
+    private @Nullable Boolean departmentColumn;
+
+    @Transient
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private transient boolean departmentColumnRead;
+
+    @Transient
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private transient boolean tenantColumnRead;
 
     @Column(name = "owner_column")
     private Boolean ownerColumn;
@@ -129,7 +149,26 @@ public class MetaColumn extends BasePO {
 
     public boolean isSearchableColumn() { return Boolean.TRUE.equals(searchable); }
 
-    public boolean isTenantColumn() { return Boolean.TRUE.equals(tenantColumn); }
+    @JsonSetter("departmentColumn")
+    public void readDepartmentColumn(@Nullable Boolean value) {
+        if (tenantColumnRead && !Objects.equals(departmentColumn, value)) {
+            throw new IllegalArgumentException("departmentColumn conflicts with tenantColumn");
+        }
+        departmentColumnRead = true;
+        departmentColumn = value;
+    }
+
+    @JsonSetter("tenantColumn")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public void readTenantColumn(@Nullable Boolean value) {
+        if (departmentColumnRead && !Objects.equals(departmentColumn, value)) {
+            throw new IllegalArgumentException("tenantColumn conflicts with departmentColumn");
+        }
+        tenantColumnRead = true;
+        departmentColumn = value;
+    }
+
+    public boolean isDepartmentColumn() { return Boolean.TRUE.equals(departmentColumn); }
 
     public boolean isOwnerColumn() { return Boolean.TRUE.equals(ownerColumn); }
 }

@@ -1,6 +1,14 @@
 package com.lesofn.archforge.meta.table.api.definition;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import java.util.Objects;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.lesofn.archforge.meta.table.api.domain.OptionItem;
 import java.util.List;
@@ -19,7 +27,7 @@ import org.jspecify.annotations.Nullable;
         "columnCode", "columnName", "dataType", "length", "precision", "scale",
         "nullable", "defaultValue", "unique", "required", "searchable", "listVisible",
         "index", "sort", "options", "referenceTable", "referenceColumn",
-        "displayExpression", "tenantColumn", "ownerColumn", "indexType",
+        "displayExpression", "departmentColumn", "ownerColumn", "indexType",
         "indexGroup", "arrayElementType", "searchType", "dictCode"
 })
 public class ColumnDefinition {
@@ -60,7 +68,19 @@ public class ColumnDefinition {
 
     private @Nullable String displayExpression;
 
-    private @Nullable Boolean tenantColumn;
+    private @Nullable Boolean departmentColumn;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private transient boolean departmentColumnRead;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private transient boolean tenantColumnRead;
 
     private @Nullable Boolean ownerColumn;
 
@@ -73,4 +93,23 @@ public class ColumnDefinition {
     private @Nullable String searchType;
 
     private @Nullable String dictCode;
+
+    @JsonSetter("departmentColumn")
+    public void readDepartmentColumn(@Nullable Boolean value) {
+        if (tenantColumnRead && !Objects.equals(departmentColumn, value)) {
+            throw new IllegalArgumentException("departmentColumn conflicts with tenantColumn");
+        }
+        departmentColumnRead = true;
+        departmentColumn = value;
+    }
+
+    @JsonSetter("tenantColumn")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public void readTenantColumn(@Nullable Boolean value) {
+        if (departmentColumnRead && !Objects.equals(departmentColumn, value)) {
+            throw new IllegalArgumentException("tenantColumn conflicts with departmentColumn");
+        }
+        tenantColumnRead = true;
+        departmentColumn = value;
+    }
 }

@@ -13,6 +13,7 @@ import jakarta.persistence.Column;
 import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +48,7 @@ class MetaTableDefinitionCodecTest {
         column.setReferenceTable("author");
         column.setReferenceColumn("id");
         column.setDisplayExpression("{name}");
-        column.setTenantColumn(true);
+        column.setDepartmentColumn(true);
         column.setOwnerColumn(true);
         column.setIndexType("btree");
         column.setIndexGroup("idx_title");
@@ -70,7 +71,7 @@ class MetaTableDefinitionCodecTest {
         assertEquals("title", columnBack.getColumnCode());
         assertEquals(MetaColumnType.ENUM, columnBack.getDataType());
         assertEquals(Integer.valueOf(200), columnBack.getLength());
-        assertEquals(true, columnBack.getTenantColumn());
+        assertEquals(true, columnBack.getDepartmentColumn());
         assertEquals(List.of(new OptionItem("草稿", "draft")), columnBack.getOptions());
         assertEquals("article_status", columnBack.getDictCode());
     }
@@ -249,4 +250,45 @@ class MetaTableDefinitionCodecTest {
         assertTrue(first.indexOf("tableCode") < first.indexOf("columns"),
                 "tableCode should precede columns");
     }
+
+    @Test
+    void legacyDepartmentAliasLoadsAndExportsOnlyTheCanonicalName() {
+        TableDefinition definition = MetaTableDefinitionCodec.fromYaml(departmentYaml("tenantColumn: true"));
+        assertEquals(true, definition.getColumns().get(0).getDepartmentColumn());
+        String yaml = MetaTableDefinitionCodec.toYaml(definition);
+        assertTrue(yaml.contains("departmentColumn: true"));
+        assertFalse(yaml.contains("tenantColumn:"));
+        assertFalse(yaml.contains("departmentColumnRead:"));
+        assertFalse(yaml.contains("tenantColumnRead:"));
+        assertTrue(MetaTableDefinitionCodec.toColumnEntities(definition).get(0).isDepartmentColumn());
+    }
+
+    @Test
+    void matchingDepartmentAliasesLoadAndConflictsFailInEitherOrder() {
+        assertEquals(true, MetaTableDefinitionCodec.fromYaml(
+                departmentYaml("departmentColumn: true\n    tenantColumn: true"))
+                .getColumns().get(0).getDepartmentColumn());
+        assertEquals(false, MetaTableDefinitionCodec.fromYaml(
+                departmentYaml("tenantColumn: false\n    departmentColumn: false"))
+                .getColumns().get(0).getDepartmentColumn());
+        RuntimeException first = assertThrows(RuntimeException.class, () -> MetaTableDefinitionCodec.fromYaml(
+                departmentYaml("departmentColumn: true\n    tenantColumn: false")));
+        assertTrue(Objects.requireNonNull(first.getMessage()).contains("conflicts"));
+        RuntimeException second = assertThrows(RuntimeException.class, () -> MetaTableDefinitionCodec.fromYaml(
+                departmentYaml("tenantColumn: false\n    departmentColumn: true")));
+        assertTrue(Objects.requireNonNull(second.getMessage()).contains("conflicts"));
+    }
+
+    private static String departmentYaml(String fields) {
+        return """
+                tableCode: inventory
+                tableName: Inventory
+                columns:
+                  - columnCode: dept_id
+                    columnName: Department
+                    dataType: INTEGER
+                    %s
+                """.formatted(fields);
+    }
+
 }
