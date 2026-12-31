@@ -78,14 +78,15 @@ class MetaTableCodeGeneratorTest {
 
         String serviceContent = Files.readString(tempDir.resolve(
                 "backend/src/main/java/com/lesofn/archforge/demoproject/internal/service/DemoProjectService.java"));
-        assertThat(serviceContent).contains("cb.equal(root.get(\"uuidCol\"), request.getUuidCol())");
-        assertThat(serviceContent).contains("cb.equal(root.get(\"tags\"), request.getTags())");
-        assertThat(serviceContent).contains("StringUtils.hasText(request.getKeyword())");
+        assertThat(serviceContent).contains("QueryHelp.getPredicate(root, criteria, cb)");
+        assertThat(serviceContent).contains("DemoProjectQuery.from(request)");
         assertThat(serviceContent).contains("Math.min(request.getPageSize(), 100)");
-        assertThat(serviceContent).contains("escapeLike(");
-        assertThat(serviceContent).doesNotContain("import com.lesofn.archforge.demoproject.api.dto.*;");
-        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"metadata\")");
-        assertThat(serviceContent).doesNotContain("cb.like(root.get(\"location\")");
+        assertThat(serviceContent).doesNotContain("escapeLike(", "List<Predicate>");
+        String queryContent = Files.readString(tempDir.resolve(
+                "backend/src/main/java/com/lesofn/archforge/demoproject/internal/dao/DemoProjectQuery.java"));
+        assertThat(queryContent).contains("private @Nullable UUID uuidCol", "private @Nullable String[] tags",
+                "private @Nullable LocalDate birthday", "private @Nullable String status", "private Boolean deleted = false",
+                "@Query(type = Query.Type.INNER_LIKE)", "@Query(blurry = ");
 
         String controllerContent = Files.readString(controllerFile);
         assertThat(controllerContent).doesNotContain("import org.springframework.web.bind.annotation.*;");

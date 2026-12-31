@@ -309,6 +309,7 @@ public class MetaTableCodeGenerator {
         templateToPath.put("entity.java.ftl", "src/main/java/" + packagePath + "/api/domain/" + entityName + ".java");
         templateToPath.put("dao.java.ftl", "src/main/java/" + packagePath + "/internal/dao/" + entityName +
                 "Repository.java");
+        templateToPath.put("query.java.ftl", "src/main/java/" + packagePath + "/internal/dao/" + entityName + "Query.java");
         templateToPath.put("create-request.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +
                 "CreateRequest.java");
         templateToPath.put("update-request.java.ftl", "src/main/java/" + packagePath + "/api/dto/" + entityName +

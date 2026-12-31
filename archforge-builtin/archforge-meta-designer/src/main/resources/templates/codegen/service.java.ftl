@@ -9,20 +9,18 @@ import ${packageBase}.api.domain.${entityName};
 import ${packageBase}.api.errors.${entityName}ErrorCode;
 import ${packageBase}.api.errors.${entityName}Exception;
 import ${packageBase}.internal.dao.${entityName}Repository;
-import jakarta.persistence.criteria.Predicate;
+import ${packageBase}.internal.dao.${entityName}Query;
+import com.lesofn.archforge.common.utils.query.QueryHelp;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -75,25 +73,8 @@ public class ${entityName}Service {
                 : 10;
         Pageable pageable = PageRequest.of(currentPage - 1, pageSize);
 
-        Specification<${entityName}> spec = (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("deleted"), false));
-<#list searchableColumns as col>
-            if (${col.searchCondition}) {
-                predicates.add(${col.searchPredicate});
-            }
-</#list>
-<#if keywordColumns?? && keywordColumns?size gt 0>
-            if (StringUtils.hasText(request.getKeyword())) {
-                List<Predicate> keywordPredicates = new ArrayList<>();
-<#list keywordColumns as col>
-                keywordPredicates.add(${col.keywordPredicate});
-</#list>
-                predicates.add(cb.or(keywordPredicates.toArray(new Predicate[0])));
-            }
-</#if>
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
+        ${entityName}Query criteria = ${entityName}Query.from(request);
+        Specification<${entityName}> spec = (root, query, cb) -> QueryHelp.getPredicate(root, criteria, cb);
 
         Page<${entityName}> page = ${entityName?uncap_first}Repository.findAll(spec, pageable);
         List<${entityName}Response> list = page.getContent().stream()
@@ -112,10 +93,4 @@ public class ${entityName}Service {
         return response;
     }
 
-    private static String escapeLike(@Nullable String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-    }
 }
