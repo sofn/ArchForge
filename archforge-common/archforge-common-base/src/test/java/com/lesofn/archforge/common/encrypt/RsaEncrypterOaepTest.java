@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigInteger;
 import java.security.KeyFactory;
+import java.security.SecureRandom;
+import java.security.interfaces.RSAPublicKey;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
@@ -48,12 +51,29 @@ class RsaEncrypterOaepTest {
     @Test
     void rejectsLegacyPkcs1Ciphertexts() throws Exception {
         Map<String, String> keys = RsaEncrypter.generateKeyPair();
-        Cipher legacy = Cipher.getInstance("RSA/ECB/PKCS1Padding");
-        legacy.init(Cipher.ENCRYPT_MODE,
-                KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(
-                        Objects.requireNonNull(keys.get("publicKey"))))));
-        String ciphertext = Base64.getEncoder().encodeToString(legacy.doFinal("admin123".getBytes(StandardCharsets.UTF_8)));
+        String ciphertext = legacyCiphertext(Objects.requireNonNull(keys.get("publicKey")), "admin123");
         assertThrows(Exception.class, () -> RsaEncrypter.decrypt(ciphertext, Objects.requireNonNull(keys.get("privateKey"))));
+    }
+
+    /** Builds a legacy negative-input fixture without enabling an insecure cipher implementation. */
+    static String legacyCiphertext(String encodedPublicKey, String message) throws Exception {
+        RSAPublicKey key = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(
+                new X509EncodedKeySpec(Base64.getDecoder().decode(encodedPublicKey)));
+        int length = (key.getModulus().bitLength() + 7) / 8;
+        byte[] plaintext = message.getBytes(StandardCharsets.UTF_8);
+        byte[] block = new byte[length];
+        block[1] = 2;
+        SecureRandom random = new SecureRandom();
+        int separator = length - plaintext.length - 1;
+        for (int index = 2; index < separator; index++) {
+            block[index] = (byte) (random.nextInt(255) + 1);
+        }
+        System.arraycopy(plaintext, 0, block, separator + 1, plaintext.length);
+        byte[] raw = new BigInteger(1, block).modPow(key.getPublicExponent(), key.getModulus()).toByteArray();
+        byte[] ciphertext = new byte[length];
+        int copied = Math.min(raw.length, length);
+        System.arraycopy(raw, raw.length - copied, ciphertext, length - copied, copied);
+        return Base64.getEncoder().encodeToString(ciphertext);
     }
 
     @Test

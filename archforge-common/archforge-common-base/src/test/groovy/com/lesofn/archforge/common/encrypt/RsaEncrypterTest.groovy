@@ -164,10 +164,7 @@ class RsaEncrypterTest extends Specification {
         String publicKeyStr = freshKeys.get("publicKey")
         String privateKeyStr = freshKeys.get("privateKey")
         String originalData = "admin123"
-        javax.crypto.Cipher legacyCipher = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding")
-        legacyCipher.init(javax.crypto.Cipher.ENCRYPT_MODE, RsaEncrypter.getPublicKey(publicKeyStr))
-        String encryptedData1 = java.util.Base64.encoder.encodeToString(legacyCipher.doFinal(
-                originalData.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+        String encryptedData1 = RsaEncrypterOaepTest.legacyCiphertext(publicKeyStr, originalData)
 
         when:
         def encryptedData = RsaEncrypter.encrypt(originalData, publicKeyStr)
