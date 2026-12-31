@@ -23,11 +23,10 @@ path (`/admin/<table-code>`) and the permission prefix (`<table_code>:list|add|e
 
 ```bash
 ./archforge meta generate --table <table_code> --dry-run          # the file plan and the follow-ups; writes nothing
-./archforge meta generate --table <table_code> --error-module-code <free number 1..49>
+./archforge meta generate --table <table_code> --apply --error-module-code <free number 1..49>
 ```
 
-Pick the error-module number from the free rows in `docs/specs/error-codes.md`. Over MCP the preview is the
-`codegen_plan` tool. Admin pages are generated only with `--frontend-dir`; normally write the page by hand with the
+Pick the error-module number from the free rows in `docs/specs/error-codes.md`. Over MCP `codegen_plan` previews, and `codegen_generate` previews by default; only explicit `apply: true` writes. Admin pages are generated only with `--frontend-dir`; normally write the page by hand with the
 `frontend-page-dev` skill — the types come from `pnpm gen:api`.
 
 ## 4. Wire it in — the generator prints this list; do every line
