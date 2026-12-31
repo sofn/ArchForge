@@ -169,7 +169,7 @@ public class MetaTableValidator {
 
     private void validateFieldValues(Map<String, Object> row, List<MetaColumn> columns, boolean insert) {
         for (MetaColumn column : columns) {
-            if (column.isHiddenColumn()) {
+            if (column.isHiddenColumn() && !row.containsKey(column.getColumnCode())) {
                 continue;
             }
             Object value = row.get(column.getColumnCode());

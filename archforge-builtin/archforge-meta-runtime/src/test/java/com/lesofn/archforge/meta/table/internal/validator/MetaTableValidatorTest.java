@@ -570,16 +570,26 @@ class MetaTableValidatorTest {
         MapSqlParameterSource captured = (MapSqlParameterSource) params.getValue();
         assertEquals(42L, captured.getValue("refds_dsUid"));
 
+        ref.setHidden(true);
+        ref.setOwnerColumn(true);
+        Map<String, Object> effective = Map.of("customer_id", 7L);
+        assertDoesNotThrow(() -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
+
         when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), any(SqlParameterSource.class),
                 org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(0);
         MetaTableException denied = assertThrows(MetaTableException.class,
                 () -> validator.validateReferenceValue(ref, 7L));
         org.junit.jupiter.api.Assertions.assertTrue(denied.getErrorInfo().getMsg().contains("不在数据范围内"));
+        MetaTableException hiddenDefaultDenied = assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
+        org.junit.jupiter.api.Assertions.assertTrue(hiddenDefaultDenied.getErrorInfo().getMsg().contains("不在数据范围内"));
 
         target.setStatus(0);
         MetaTableException disabled = assertThrows(MetaTableException.class,
                 () -> validator.validateReferenceValue(ref, 7L));
         org.junit.jupiter.api.Assertions.assertTrue(disabled.getErrorInfo().getMsg().contains("未启用"));
+        assertThrows(MetaTableException.class,
+                () -> validator.validateInsertWithDefaults(Map.of(), effective, List.of(ref)));
     }
 
     @Test
