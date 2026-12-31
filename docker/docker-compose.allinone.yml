@@ -51,6 +51,8 @@ services:
       - "${ADMIN_PORT:-8088}:8088"
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      # This stack has no collector. Opt in when an OTLP collector is configured.
+      SAMPLING_PROBABILITY: ${SAMPLING_PROBABILITY:-0}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1}
       TZ: ${TZ:-Asia/Shanghai}
       REDIS_HOST: redis

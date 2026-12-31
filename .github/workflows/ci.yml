@@ -11,6 +11,48 @@ permissions:
   contents: read
 
 jobs:
+  allinone-smoke:
+    name: All-in-one Product Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ArchForge
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ArchForgeAdmin
+          ref: eb577d6b4f95142b0890b42c7c902cc3b2050db2
+          path: ArchForgeAdmin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ArchForgeWeb
+          ref: 24a4a8bc8e0b0c9c2c2161840b13dc989d528c90
+          path: ArchForgeWeb
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ArchForgeWeb/package.json
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build and start the product
+        working-directory: ArchForge
+        run: scripts/ci/allinone-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: allinone-smoke-reports
+          path: ArchForge/build/reports/allinone-smoke/
+          retention-days: 7
+
   contract-lint:
     name: Contract & Spec Lint
     runs-on: ubuntu-latest
