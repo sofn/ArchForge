@@ -5,9 +5,12 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
 
 @SpringBootConfiguration
 @EnableAutoConfiguration
+@Import(DataScopeSpecification.class)
 @ComponentScan(
         basePackages = "${packageBase}",
         excludeFilters = @ComponentScan.Filter(

@@ -74,6 +74,13 @@ public final class CodeGenModelFactory {
         model.put("moduleSlug", toModuleSlug(tableCode));
         model.put("moduleId", toModuleSlug(tableCode));
         model.put("physicalTableName", table.physicalTableName());
+        String ownerField = columns.stream().filter(MetaColumn::isOwnerColumn)
+                .map(column -> toCamelCase(column.getColumnCode())).sorted().findFirst().orElse("creatorId");
+        String departmentField = columns.stream().filter(MetaColumn::isTenantColumn)
+                .map(column -> toCamelCase(column.getColumnCode())).sorted().findFirst().orElse(ownerField);
+        model.put("ownerField", ownerField);
+        model.put("departmentField", departmentField);
+        model.put("hasDepartmentColumn", columns.stream().anyMatch(MetaColumn::isTenantColumn));
 
         List<MetaColumn> workingColumns = new ArrayList<>(columns);
         extensionRegistry.beforeBuildModel(table, workingColumns, options, model);

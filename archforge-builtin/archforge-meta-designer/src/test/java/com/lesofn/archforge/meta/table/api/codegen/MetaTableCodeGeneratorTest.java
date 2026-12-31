@@ -80,6 +80,9 @@ class MetaTableCodeGeneratorTest {
                 "backend/src/main/java/com/lesofn/archforge/demoproject/internal/service/DemoProjectService.java"));
         assertThat(serviceContent).contains("QueryHelp.getPredicate(root, criteria, cb)");
         assertThat(serviceContent).contains("DemoProjectQuery.from(request)");
+        assertThat(serviceContent).contains("findOne(scoped(byId))", "findAll(scoped(spec), pageable)",
+                "dataScopeSpecification.apply(spec, mapped)", "DataScopeEnum.ONLY_SELF",
+                "userAlias = \"creatorId\", deptAlias = \"creatorId\"");
         assertThat(serviceContent).contains("Math.min(request.getPageSize(), 100)");
         assertThat(serviceContent).doesNotContain("escapeLike(", "List<Predicate>");
         String queryContent = Files.readString(tempDir.resolve(

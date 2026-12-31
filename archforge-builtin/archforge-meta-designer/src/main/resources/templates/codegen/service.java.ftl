@@ -11,6 +11,12 @@ import ${packageBase}.api.errors.${entityName}Exception;
 import ${packageBase}.internal.dao.${entityName}Repository;
 import ${packageBase}.internal.dao.${entityName}Query;
 import com.lesofn.archforge.common.utils.query.QueryHelp;
+import com.lesofn.archforge.common.auth.DataScopeEnum;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContext;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
+import com.lesofn.archforge.infrastructure.security.datascope.DataScopeSpecification;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -27,36 +33,47 @@ import org.springframework.transaction.annotation.Transactional;
 public class ${entityName}Service {
 
     private final ${entityName}Repository ${entityName?uncap_first}Repository;
+    private final DataScopeSpecification dataScopeSpecification;
 
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public Optional<${entityName}> getById(Long id) {
-        return ${entityName?uncap_first}Repository.findById(id)
-                .filter(it -> !Boolean.TRUE.equals(it.getDeleted()));
+        Specification<${entityName}> byId = (root, query, cb) -> cb.and(cb.equal(root.get("id"), id),
+                cb.isFalse(root.get("deleted")));
+        return ${entityName?uncap_first}Repository.findOne(scoped(byId));
     }
 
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public ${entityName} findById(Long id) {
         return getById(id).orElseThrow(() -> new ${entityName}Exception(${entityName}ErrorCode.${entityName?upper_case}_NOT_EXISTS));
     }
 
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public ${entityName}Response detail(Long id) {
         return toResponse(findById(id));
     }
 
     @Transactional
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public Long create(${entityName}CreateRequest request) {
         ${entityName} entity = ${entityName}.create(request);
-        ${entityName} saved = ${entityName?uncap_first}Repository.save(entity);
+        LoginContext.findAdminUser().ifPresent(user -> entity.setCreatorId(user.getUserId()));
+        ${entityName} saved = ${entityName?uncap_first}Repository.saveAndFlush(entity);
+        findById(saved.getId());
         return saved.getId();
     }
 
     @Transactional
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public Boolean update(${entityName}UpdateRequest request) {
         ${entityName} entity = findById(request.getId());
         entity.updateFrom(request);
-        ${entityName?uncap_first}Repository.save(entity);
+        ${entityName?uncap_first}Repository.saveAndFlush(entity);
+        findById(entity.getId());
         return true;
     }
 
     @Transactional
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public Boolean delete(Long id) {
         ${entityName} entity = findById(id);
         entity.softDelete();
@@ -64,6 +81,7 @@ public class ${entityName}Service {
         return true;
     }
 
+    @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
     public ${entityName}PageResult<${entityName}Response> list(${entityName}ListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0
                 ? request.getCurrentPage()
@@ -76,7 +94,7 @@ public class ${entityName}Service {
         ${entityName}Query criteria = ${entityName}Query.from(request);
         Specification<${entityName}> spec = (root, query, cb) -> QueryHelp.getPredicate(root, criteria, cb);
 
-        Page<${entityName}> page = ${entityName?uncap_first}Repository.findAll(spec, pageable);
+        Page<${entityName}> page = ${entityName?uncap_first}Repository.findAll(scoped(spec), pageable);
         List<${entityName}Response> list = page.getContent().stream()
                 .map(this::toResponse)
                 .toList();
@@ -93,4 +111,20 @@ public class ${entityName}Service {
         return response;
     }
 
+
+    private Specification<${entityName}> scoped(Specification<${entityName}> spec) {
+        DataScopeContext context = DataScopeContextHolder.get();
+        if (context == null || context.getDataScope() == null || context.getDataScope() == DataScopeEnum.ALL) {
+            return spec;
+        }
+        DataScopeContext mapped = DataScopeContext.builder()
+                .dataScope(<#if hasDepartmentColumn>context.getDataScope()<#else>DataScopeEnum.ONLY_SELF</#if>)
+                .userId(context.getUserId())
+                .deptId(context.getDeptId())
+                .customDeptIds(context.getCustomDeptIds())
+                .userAlias("${ownerField}")
+                .deptAlias("${departmentField}")
+                .build();
+        return dataScopeSpecification.apply(spec, mapped);
+    }
 }
