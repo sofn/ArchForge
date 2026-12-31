@@ -1,17 +1,21 @@
 package com.lesofn.archforge.server.admin.service.login;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.common.persistence.testsupport.AbstractIntegrationTest;
 import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
 import com.lesofn.archforge.server.admin.Application;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +34,43 @@ class SessionTokenCoordinatorIntegrationTest extends AbstractIntegrationTest {
     private UserSessionRevoker revoker;
     @Autowired
     private StringRedisTemplate redis;
+
+    @Test
+    void realRefreshWaitingBehindRevocationCannotMintReplacementTokens() throws Exception {
+        Long userId = 800_000L + Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000L);
+        SystemLoginUser user = new SystemLoginUser(userId, false, "refresh-fixture", null, null, null);
+        String refresh = tokens.createRefreshToken(user);
+        CountDownLatch attempted = new CountDownLatch(1);
+        CountDownLatch completed = new CountDownLatch(1);
+        try (ExecutorService workers = Executors.newSingleThreadExecutor()) {
+            Future<TokenService.TokenPair> rotation = coordinator.withUserLock(userId, () -> {
+                Future<TokenService.TokenPair> result = workers.submit(() -> {
+                    attempted.countDown();
+                    try {
+                        return tokens.rotateRefreshToken(refresh);
+                    } finally {
+                        completed.countDown();
+                    }
+                });
+                await(attempted);
+                try {
+                    assertFalse(completed.await(300, TimeUnit.MILLISECONDS));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertNotNull(redis.opsForValue().get(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refresh));
+                revoker.revokeAll(userId);
+                return result;
+            });
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> rotation.get(10, TimeUnit.SECONDS));
+            assertTrue(failure.getCause() instanceof AdminAuthException);
+            assertNull(redis.opsForValue().get(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refresh));
+            assertFalse(Boolean.TRUE.equals(redis.hasKey(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId)));
+        } finally {
+            revoker.revokeAll(userId);
+        }
+    }
 
     @Test
     void revocationWaitsForAnInFlightIssuerAndRemovesItsRefreshToken() throws Exception {

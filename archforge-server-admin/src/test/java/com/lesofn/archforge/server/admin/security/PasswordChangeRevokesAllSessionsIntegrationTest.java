@@ -14,13 +14,15 @@ import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.infrastructure.auth.stp.StpWebUtil;
 import com.lesofn.archforge.server.admin.Application;
 import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
+import com.lesofn.archforge.server.admin.dto.request.UserPasswordRequest;
 import com.lesofn.archforge.server.admin.service.login.TokenService;
 import com.lesofn.archforge.server.admin.service.user.AdminUserService;
 import com.lesofn.archforge.user.api.domain.SysUser;
 import com.lesofn.archforge.user.api.service.SysUserService;
 import java.time.Duration;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -39,8 +41,11 @@ class PasswordChangeRevokesAllSessionsIntegrationTest extends AbstractIntegratio
     @Autowired
     private PasswordEncoder encoder;
 
-    @Test
-    void verifiedSelfPasswordChangeRevokesBothRealmsAndAllIndexedRefreshTokens() {
+    @ParameterizedTest
+    @ValueSource(booleans = {
+            false, true
+    })
+    void passwordChangeAndAdministratorResetRevokeBothRealmsAndAllIndexedRefreshTokens(boolean administratorReset) {
         String username = "revoke." + UUID.randomUUID().toString().substring(0, 8);
         SysUser user = new SysUser();
         user.setUsername(username);
@@ -68,7 +73,15 @@ class PasswordChangeRevokesAllSessionsIntegrationTest extends AbstractIntegratio
             assertThrows(AdminAuthException.class, () -> admin.changeOwnPassword(change));
             assertNotNull(StpAdminUtil.STP_LOGIC.getLoginIdByToken(adminAccess));
             change.setOldPassword("Old-Passw0rd");
-            assertTrue(admin.changeOwnPassword(change));
+            if (administratorReset) {
+                tokens.createTokenAndPutUserInCache(new SystemLoginUser(1L, true, "admin", null, null, null));
+                UserPasswordRequest reset = new UserPasswordRequest();
+                reset.setId(user.getUserId());
+                reset.setNewPwd("New-Passw0rd");
+                assertTrue(admin.resetPassword(reset));
+            } else {
+                assertTrue(admin.changeOwnPassword(change));
+            }
             assertTrue(encoder.matches("New-Passw0rd", users.findById(user.getUserId()).orElseThrow().getPassword()));
             assertNull(StpAdminUtil.STP_LOGIC.getLoginIdByToken(adminAccess));
             assertNull(StpWebUtil.STP_LOGIC.getLoginIdByToken(webAccess));
