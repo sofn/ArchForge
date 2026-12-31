@@ -33,6 +33,7 @@ import com.lesofn.archforge.user.api.service.SysLoginLogService;
 import java.awt.image.BufferedImage;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -90,6 +91,10 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(tokenService.withUserLock(any(), any())).thenAnswer(invocation -> {
+            Supplier<?> action = invocation.getArgument(1);
+            return action.get();
+        });
         ReflectionTestUtils.setField(loginService, "captchaProducer", captchaProducer);
         ReflectionTestUtils.setField(loginService, "captchaProducerMath", captchaProducerMath);
         when(environment.matchesProfiles("prod")).thenReturn(false);
@@ -109,6 +114,7 @@ class LoginServiceTest {
         when(adminLoginUserFactory.load("admin")).thenReturn(loginUser);
         when(passwordEncoder.matches("plain", "encoded")).thenReturn(true);
         when(tokenService.createTokenAndPutUserInCache(loginUser)).thenReturn("token");
+        when(tokenService.createRefreshToken(loginUser)).thenReturn("refresh");
 
         LoginService.LoginResult result = loginService.login(command);
 

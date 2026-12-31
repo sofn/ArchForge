@@ -9,6 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.Comparator;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -32,6 +38,30 @@ public class MetaDefinitionRegistryImpl implements MetaDefinitionRegistry {
             return Optional.ofNullable(view.get(tableCode));
         }
         return tableRepository.findByTableCodeAndDeletedFalse(tableCode).map(this::snapshot);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<MetaTable> listEnabled(@Nullable String keyword, Pageable pageable) {
+        String needle = Objects.requireNonNullElse(keyword, "").trim().toLowerCase(Locale.ROOT);
+        Map<String, TableSnapshot> view = pinned;
+        if (view != null) {
+            List<MetaTable> tables = view.values().stream().map(TableSnapshot::table)
+                    .filter(table -> !Boolean.TRUE.equals(table.getDeleted()))
+                    .filter(MetaTable::isEnabled)
+                    .filter(table -> needle.isEmpty() || table.getTableCode().toLowerCase(Locale.ROOT).contains(needle) ||
+                            Objects.requireNonNullElse(table.getTableName(), "").toLowerCase(Locale.ROOT).contains(needle))
+                    .sorted(Comparator.comparing(MetaTable::getTableCode)).toList();
+            int from = (int) Math.min(pageable.getOffset(), tables.size());
+            int to = (int) Math.min((long) from + pageable.getPageSize(), tables.size());
+            return new PageImpl<>(tables.subList(from, to), pageable, tables.size());
+        }
+        String pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        Specification<MetaTable> spec = (root, query, cb) -> cb.and(
+                cb.isFalse(root.get("deleted")), cb.equal(root.get("status"), 1),
+                cb.or(cb.like(cb.lower(root.get("tableCode")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("tableName")), pattern, '\\')));
+        return tableRepository.findAll(spec, pageable);
     }
 
     @Override

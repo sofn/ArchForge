@@ -33,7 +33,9 @@ class MetaTableControllerListDataTest {
     @BeforeEach
     void setUp() {
         metaTableCrudService = mock(MetaTableCrudService.class);
-        controller = new MetaTableController(metaTableCrudService, new ArchForgeProperties());
+        controller = new MetaTableController(metaTableCrudService, new ArchForgeProperties(), mock(
+                com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.class), mock(
+                        com.lesofn.archforge.user.api.service.SysUserService.class));
         when(metaTableCrudService.list(any(), any()))
                 .thenReturn(MetaPageResponse.of(List.of(), 0, 10, 1));
     }

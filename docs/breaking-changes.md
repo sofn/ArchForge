@@ -4,6 +4,11 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **Runtime definitions remain readable when the designer is disabled.** `POST /admin/meta-table` and
+  `GET /admin/meta-table/{tableCode}` now return enabled, nondeleted runtime definitions through the registry.
+  Definition writes still require `arch-forge.designer.enabled=true`. The dedicated designer read paths are
+  introduced by the subsequent production-meta authorization change.
+
 - **Meta tables are addressed by `tableCode`**, never by database id: every
   `/admin/meta-table/{tableCode}` path, generated code, and the `copy` response
   (string). Old `?id=` admin links show a notice — [ADR-0008](adr/0008-meta-runtime-registry-tablecode-identity.md).
@@ -71,6 +76,16 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Auth and sessions
 
+- **Admin refresh tokens now rotate in an indexed namespace.** Existing `refresh_token:*` tokens are rejected
+  after upgrading; sign in again. Password changes revoke Admin and Web access and refresh tokens under a shared
+  per-user distributed lock, so an in-flight refresh cannot issue a surviving replacement after revocation.
+- **`POST /admin/user/change-password` changes only the logged-in account.** Send the old password, new password
+  and confirmation with the same RSA-OAEP transport as admin login. A successful change signs out every session.
+- **The registration parameter now takes effect.** C-end registration and registration-code mail require both
+  `arch-forge.register.enabled` and `sys.account.registerUser=true`. Existing seed data sets the parameter to
+  false; enable both to allow registration. A missing parameter preserves the deployment switch. Password-reset
+  mail is independent of this registration policy.
+
 - **`AESEncrypter.getInstance()` is gone** — use `AESEncrypter.of(base64Key)` (AES-GCM, no built-in key).
 - **The admin login password is RSA-OAEP / SHA-256** (WebCrypto `RSA-OAEP`), not PKCS#1 v1.5; clients take the key
   from `GET /admin/auth/getConfig` → `rsaPublicKey`. In prod an undecryptable password is a wrong password (10101).
@@ -96,6 +111,10 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 - **`staging` rejects plaintext admin login password fallback**, matching `prod` (10101 on undecryptable ciphertext).
 
 ## Deployment and configuration
+
+- **Scheduler execution logs are retained for 30 days by default.** Set
+  `arch-forge.scheduler.log-retention-days` to a positive number to choose the retention period. A daily
+  cluster-coordinated task deletes logs strictly older than that boundary and does not log its own cleanup.
 
 - **Admin container image now listens on port `8080` (non-root nginx) and is built from `ArchForgeAdmin/Dockerfile`**:
   the duplicate `docker/Dockerfile.frontend` is removed; `archforge build` and `scripts/{prod,staging}/deploy.sh` now

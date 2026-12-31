@@ -34,7 +34,7 @@ This repository is the **backend** of the four-repo ArchForge project. It builds
 
 ## 🏛 Architecture
 
-System context — how the five sibling repositories fit together:
+System context — the backend and its clients (four core repositories, plus the separate ArchForgeDemo deployment repository):
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ flowchart TD
 
   ADMIN --> domain & INFRA & STARTERS
   WEB --> domain & INFRA & STARTERS
-  USER --> JPA & INFRA
+  USER --> JPA
   BLOG --> JPA
   META --> JPA
   JPA --> BASE & ERR
@@ -92,6 +92,13 @@ flowchart TD
 Layering is enforced by tests: controllers never touch repositories, domain modules never depend on server packages, and every rule fails if it accidentally matches zero classes. See [`ArchitectureTest`](archforge-server-admin/src/test/java/com/lesofn/archforge/server/admin/architecture/ArchitectureTest.java).
 
 The full story lives in the [architecture guide](https://archforge.lesofn.com/guide/architecture).
+
+## Public demo and feedback
+
+Try the [web demo](https://demo.lesofn.com) and [admin demo](https://admin-demo.lesofn.com).
+Public accounts: `demo`, `demo.lead`, `demo.dev`, and `demo.market`; password: `demo123`.
+Data resets daily; shared accounts have limited permissions and restricted account settings and uploads.
+Report a reproducible problem or a use case through [GitHub issues](https://github.com/sofn/ArchForge/issues/new/choose).
 
 ## 🚀 Quick start
 

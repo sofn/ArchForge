@@ -2,8 +2,6 @@ package com.lesofn.archforge.server.admin.controller.auth;
 
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
-import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
-import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.server.admin.dto.CaptchaResponse;
@@ -89,7 +87,7 @@ public class LoginController {
         CurrentLoginUserResponse currentUserResponse = userService.getLoginUserInfo(loginUser);
 
         // 生成刷新令牌
-        String refreshToken = tokenService.createRefreshToken(loginUser);
+        String refreshToken = loginResult.getRefreshToken();
 
         // 构建前端期望的响应格式
         return buildLoginResponse(loginResult.getToken(), refreshToken, loginUser, currentUserResponse);
@@ -115,17 +113,9 @@ public class LoginController {
     @Operation(summary = "刷新令牌")
     @PostMapping("/refresh-token")
     public RefreshTokenResponse refreshToken(@RequestBody @Valid RefreshTokenRequest command) {
-        SystemLoginUser loginUser = tokenService.getLoginUserByRefreshToken(command.getRefreshToken());
-        if (loginUser == null) {
-            throw new AdminAuthException(AdminAuthErrorCode.TOKEN_INVALID);
-        }
-
-        // 移除旧的刷新令牌
-        tokenService.removeRefreshToken(command.getRefreshToken());
-
-        // 生成新的访问令牌和刷新令牌
-        String newAccessToken = tokenService.createTokenAndPutUserInCache(loginUser);
-        String newRefreshToken = tokenService.createRefreshToken(loginUser);
+        TokenService.TokenPair tokens = tokenService.rotateRefreshToken(command.getRefreshToken());
+        String newAccessToken = tokens.accessToken();
+        String newRefreshToken = tokens.refreshToken();
 
         RefreshTokenResponse responseDTO = new RefreshTokenResponse();
         responseDTO.setAccessToken(newAccessToken);

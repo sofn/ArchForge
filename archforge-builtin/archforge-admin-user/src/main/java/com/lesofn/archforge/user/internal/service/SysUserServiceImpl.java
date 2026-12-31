@@ -206,6 +206,16 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Transactional
     @Override
+    public void updateOwnProfile(Long userId, String nickname, String avatar) {
+        SysUser user = userRepository.findById(userId).filter(SysUser::canLogin)
+                .orElseThrow(() -> new AdminUserException(AdminUserErrorCode.USER_NON_EXIST));
+        user.setNickname(nickname);
+        user.setAvatar(avatar);
+        userRepository.save(user);
+    }
+
+    @Transactional
+    @Override
     public void assignRole(Long userId, Long roleId) {
         if (roleId == null) {
             return;

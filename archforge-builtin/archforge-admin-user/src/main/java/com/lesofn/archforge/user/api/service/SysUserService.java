@@ -53,6 +53,9 @@ public interface SysUserService {
             @Nullable String phoneNumber, @Nullable String email, @Nullable Integer sex,
             @Nullable String remark, @Nullable Long deptId);
 
+    /** Updates only the public self-service fields; callers resolve the user from the authenticated session. */
+    void updateOwnProfile(Long userId, String nickname, String avatar);
+
     void assignRole(Long userId, Long roleId);
 
     List<SysUser> findActiveUsers();

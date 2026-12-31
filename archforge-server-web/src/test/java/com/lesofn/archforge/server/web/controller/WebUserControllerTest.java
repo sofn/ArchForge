@@ -1,6 +1,11 @@
 package com.lesofn.archforge.server.web.controller;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,7 +38,8 @@ class WebUserControllerTest {
     @BeforeEach
     void setUp() {
         WebUserController controller = new WebUserController(sysUserService, passwordEncoderPort, org.mockito.Mockito.mock(
-                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.class));
+                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.class), org.mockito.Mockito.mock(
+                        com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         LoginContext.setWebUser(7L, "alice");
     }
@@ -57,4 +63,21 @@ class WebUserControllerTest {
                 .andExpect(jsonPath("$.username").value("alice"))
                 .andExpect(jsonPath("$.nickname").value("Alice"));
     }
+
+    @Test
+    void profileUpdateTargetsOnlyCaller() throws Exception {
+        mockMvc.perform(put("/web/user/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"New name\",\"avatar\":\"/web/file/42\"}"))
+                .andExpect(status().isOk());
+        verify(sysUserService).updateOwnProfile(7L, "New name", "/web/file/42");
+    }
+
+    @Test
+    void profileUpdateRejectsDangerousAvatarProtocol() throws Exception {
+        mockMvc.perform(put("/web/user/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"New name\",\"avatar\":\"javascript:alert(1)\"}"))
+                .andExpect(status().isBadRequest());
+        verify(sysUserService, never()).updateOwnProfile(any(), any(), any());
+    }
+
 }

@@ -3,6 +3,7 @@ package com.lesofn.archforge.server.admin.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import java.lang.reflect.Method;
@@ -34,7 +35,7 @@ class AdminPermissionCoverageTest {
             "LoginController#refreshToken",
             // any logged-in account, about itself (@SaCheckLogin)
             "LoginController#logout", "LoginController#getLoginUserInfo", "LoginController#getRouters",
-            "LoginController#getAsyncRoutes",
+            "LoginController#getAsyncRoutes", "UserController#changeOwnPassword",
             // any logged-in account (protected by AdminSaTokenConfig / WebAuthInterceptor)
             "IdempotentTokenController#token");
 
@@ -56,6 +57,25 @@ class AdminPermissionCoverageTest {
         }
 
         assertEquals(List.of(), List.copyOf(unguarded), "handlers without an admin @SaCheckPermission");
+    }
+
+    @Test
+    void selfServiceExceptionsAlwaysRequireAdminLogin() throws ClassNotFoundException {
+        Set<String> missing = new TreeSet<>();
+        Set<String> loggedIn = Set.of("LoginController#logout", "LoginController#getLoginUserInfo",
+                "LoginController#getRouters", "LoginController#getAsyncRoutes", "UserController#changeOwnPassword");
+        for (Class<?> controller : controllers()) {
+            for (Method method : controller.getDeclaredMethods()) {
+                String name = controller.getSimpleName() + "#" + method.getName();
+                if (loggedIn.contains(name)) {
+                    SaCheckLogin login = AnnotatedElementUtils.findMergedAnnotation(method, SaCheckLogin.class);
+                    if (login == null || !StpAdminUtil.TYPE.equals(login.type())) {
+                        missing.add(name);
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), List.copyOf(missing), "self-service handlers without explicit admin login");
     }
 
     @Test

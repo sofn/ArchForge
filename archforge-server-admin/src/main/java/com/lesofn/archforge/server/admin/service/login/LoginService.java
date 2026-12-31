@@ -88,17 +88,19 @@ public class LoginService {
                 throw undecryptable;
             }
             SystemLoginUser loginUser = adminLoginUserFactory.load(loginCommand.getUsername());
-            if (!passwordEncoder.matches(decryptedPassword, loginUser.getPassword())) {
-                loginAttemptService.recordFailure(loginCommand.getUsername());
-                throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
-            }
-            // 登录成功，清除失败计数
-            loginAttemptService.clearAttempts(loginCommand.getUsername());
-            // 生成token
-            String token = tokenService.createTokenAndPutUserInCache(loginUser);
-
-            recordLoginLog(loginUser, 1, "登录成功");
-            return new LoginResult(token, loginUser);
+            return tokenService.withUserLock(loginUser.getUserId(), () -> {
+                // Re-read credentials under the shared lock: a reset may have completed after the first lookup.
+                SystemLoginUser currentUser = adminLoginUserFactory.load(loginCommand.getUsername());
+                if (!passwordEncoder.matches(decryptedPassword, currentUser.getPassword())) {
+                    loginAttemptService.recordFailure(loginCommand.getUsername());
+                    throw new AdminAuthException(USERNAME_PASSWORD_ERROR);
+                }
+                loginAttemptService.clearAttempts(loginCommand.getUsername());
+                String token = tokenService.createTokenAndPutUserInCache(currentUser);
+                String refreshToken = tokenService.createRefreshToken(currentUser);
+                recordLoginLog(currentUser, 1, "登录成功");
+                return new LoginResult(token, currentUser, refreshToken);
+            });
         } catch (AdminAuthException e) {
             log.info("用户[{}]登录失败：{}", loginCommand.getUsername(), e.getMessage());
             recordLoginLog(loginCommand.getUsername(), 0, "登录失败");
@@ -121,13 +123,17 @@ public class LoginService {
     public static class LoginResult {
         private final String token;
         private final SystemLoginUser loginUser;
+        private final String refreshToken;
 
-        public LoginResult(String token, SystemLoginUser loginUser) {
+        public LoginResult(String token, SystemLoginUser loginUser, String refreshToken) {
             this.token = token;
             this.loginUser = loginUser;
+            this.refreshToken = refreshToken;
         }
 
         public String getToken() { return token; }
+
+        public String getRefreshToken() { return refreshToken; }
 
         public SystemLoginUser getLoginUser() { return loginUser; }
     }

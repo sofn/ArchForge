@@ -8,6 +8,10 @@ import com.github.kagkarlsson.scheduler.task.helper.OneTimeTask;
 import com.github.kagkarlsson.scheduler.task.helper.RecurringTaskWithPersistentSchedule;
 import com.github.kagkarlsson.scheduler.task.helper.Tasks;
 import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,6 +57,7 @@ public class SchedulerConfig {
     public Scheduler dbScheduler(
             DataSource dataSource,
             ReflectionJobHandler handler,
+            JobLogRetention retention,
             @Value("${arch-forge.scheduler.threads:5}") int threads) {
 
         RecurringTaskWithPersistentSchedule<JobInvocationData> recurring = Tasks.recurringWithPersistentSchedule(ADMIN_JOB_TASK)
@@ -61,7 +66,11 @@ public class SchedulerConfig {
         OneTimeTask<JobInvocationData> once = Tasks.oneTime(ADMIN_JOB_ONCE_TASK)
                 .execute((inst, ctx) -> handler.run(inst.getData()));
 
+        RecurringTask<Void> cleanup = Tasks.recurring("admin-job-log-retention",
+                Schedules.daily(ZoneId.systemDefault(), LocalTime.of(3, 0)))
+                .execute((instance, context) -> retention.prune());
         Scheduler scheduler = Scheduler.create(dataSource, recurring, once)
+                .startTasks(cleanup)
                 .threads(threads)
                 .pollingInterval(Duration.ofSeconds(1))
                 // task_data is JSON going forward — classloader-immune (Java

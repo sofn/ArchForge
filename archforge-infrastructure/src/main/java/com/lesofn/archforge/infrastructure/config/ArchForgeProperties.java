@@ -76,6 +76,8 @@ public class ArchForgeProperties {
     /** 安全配置 */
     private Security security = new Security();
 
+    private Scheduler scheduler = new Scheduler();
+
     /** Admin ChatAI LLM (OpenAI / Anthropic compatible) */
     private Llm llm = new Llm();
 
@@ -132,6 +134,13 @@ public class ArchForgeProperties {
 
         /** 验证码邮件主题 */
         private String verificationSubject = "您的验证码";
+    }
+
+    @Setter
+    @Getter
+    public static class Scheduler {
+        /** Number of days to retain both successful and failed execution logs. Must be positive. */
+        private int logRetentionDays = 30;
     }
 
     @Setter

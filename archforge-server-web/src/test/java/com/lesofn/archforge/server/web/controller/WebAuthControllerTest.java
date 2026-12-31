@@ -12,7 +12,10 @@ import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
-import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
+import com.lesofn.archforge.server.web.service.RegistrationPolicy;
+import com.lesofn.archforge.server.web.errors.WebAuthException;
+import com.lesofn.archforge.server.web.errors.WebAuthErrorCode;
+import static org.mockito.Mockito.doThrow;
 import com.lesofn.archforge.server.web.dto.WebSendVerificationCodeRequest;
 import com.lesofn.archforge.server.web.dto.WebLoginRequest;
 import com.lesofn.archforge.server.web.service.VerificationCodeService;
@@ -24,6 +27,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.lang.reflect.Method;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import java.util.function.Supplier;
+import static org.mockito.Mockito.lenient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -47,12 +52,19 @@ class WebAuthControllerTest {
     @Mock
     private VerificationCodeService verificationCodeService;
 
+    @Mock
+    private RegistrationPolicy registrationPolicy;
+
     private WebAuthController controller;
 
     @BeforeEach
     void setUp() {
+        lenient().when(webRefreshTokenService.withUserLock(any(), any())).thenAnswer(invocation -> {
+            Supplier<?> action = invocation.getArgument(1);
+            return action.get();
+        });
         controller = new WebAuthController(sysUserService, passwordEncoderPort, webRefreshTokenService, mock(
-                UserSessionRevoker.class), verificationCodeService, new ArchForgeProperties());
+                UserSessionRevoker.class), verificationCodeService, registrationPolicy);
     }
 
     @Test
@@ -72,6 +84,7 @@ class WebAuthControllerTest {
         disabled.setUsername("bob");
         disabled.disable();
         when(sysUserService.findByUsername("bob")).thenReturn(Optional.of(disabled));
+        when(sysUserService.findById(1L)).thenReturn(Optional.of(disabled));
 
         AdminUserException ex = assertThrows(
                 AdminUserException.class, () -> controller.login(loginRequest("bob", "whatever")));
@@ -86,6 +99,7 @@ class WebAuthControllerTest {
         active.setUsername("bob");
         active.prepareForCreate("encoded");
         when(sysUserService.findByUsername("bob")).thenReturn(Optional.of(active));
+        when(sysUserService.findById(1L)).thenReturn(Optional.of(active));
         when(passwordEncoderPort.matches("wrong", "encoded")).thenReturn(false);
 
         AdminUserException ex = assertThrows(
@@ -129,4 +143,13 @@ class WebAuthControllerTest {
         request.setPassword(password);
         return request;
     }
+
+    @Test
+    void disabledRegistrationCannotSendVerificationMail() {
+        doThrow(new WebAuthException(WebAuthErrorCode.REGISTER_DISABLED)).when(registrationPolicy).requireEnabled();
+        WebSendVerificationCodeRequest request = new WebSendVerificationCodeRequest("new@example.com", "register");
+        assertThrows(WebAuthException.class, () -> controller.sendVerificationCode(request));
+        verify(verificationCodeService, never()).send(anyString(), any());
+    }
+
 }

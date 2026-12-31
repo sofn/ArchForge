@@ -4,6 +4,14 @@ import com.lesofn.archforge.common.utils.query.QueryHelp;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
+import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
+import com.lesofn.archforge.server.admin.service.login.LoginService;
+import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
 import com.lesofn.archforge.infrastructure.security.datascope.DataPermission;
 import com.lesofn.archforge.infrastructure.security.datascope.DataScopeContextHolder;
@@ -62,6 +70,9 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final RedisUtil redisUtil;
     private final DataScopeSpecification dataScopeSpecification;
     private final UserSessionRevoker userSessionRevoker;
+    private final LoginService loginService;
+    private final SessionTokenCoordinator coordinator;
+    private static final Pattern OWN_PASSWORD = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,64}$");
 
     @Override
     public CurrentLoginUserResponse getLoginUserInfo(SystemLoginUser loginUser) {
@@ -188,9 +199,33 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     public Boolean resetPassword(UserPasswordRequest request) {
-        sysUserService.resetPassword(request.getId(), passwordEncoder.encode(request.getNewPwd()));
-        userSessionRevoker.revokeAll(request.getId());
-        return true;
+        return coordinator.withUserLock(request.getId(), () -> {
+            sysUserService.resetPassword(request.getId(), passwordEncoder.encode(request.getNewPwd()));
+            userSessionRevoker.revokeAll(request.getId());
+            return true;
+        });
+    }
+
+    @Override
+    public Boolean changeOwnPassword(UserChangePasswordRequest request) {
+        Long userId = LoginContext.getAdminUserId();
+        return coordinator.withUserLock(userId, () -> {
+            SysUser user = sysUserService.findById(userId).orElseThrow(
+                    () -> new AdminAuthException(AdminAuthErrorCode.USERNAME_PASSWORD_ERROR));
+            String oldPassword = loginService.decryptPassword(request.getOldPassword());
+            String newPassword = loginService.decryptPassword(request.getNewPassword());
+            String confirmation = loginService.decryptPassword(request.getConfirmPassword());
+            if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+                throw new AdminAuthException(AdminAuthErrorCode.USERNAME_PASSWORD_ERROR);
+            }
+            if (!newPassword.equals(confirmation) || !OWN_PASSWORD.matcher(newPassword).matches() || newPassword.getBytes(
+                    StandardCharsets.UTF_8).length > 72) {
+                throw new AdminAuthException(AdminAuthErrorCode.E_PASSWORD_POLICY_VIOLATION);
+            }
+            sysUserService.updatePassword(userId, passwordEncoder.encode(newPassword));
+            userSessionRevoker.revokeAll(userId);
+            return true;
+        });
     }
 
     @Override

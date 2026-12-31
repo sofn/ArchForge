@@ -4,7 +4,7 @@ import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.annotation.RateLimit;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpWebUtil;
-import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
+import com.lesofn.archforge.server.web.service.RegistrationPolicy;
 import com.lesofn.archforge.server.web.dto.WebLoginRequest;
 import com.lesofn.archforge.server.web.dto.WebLoginResponse;
 import com.lesofn.archforge.server.web.dto.WebLogoutRequest;
@@ -52,7 +52,7 @@ public class WebAuthController {
     private final WebRefreshTokenService webRefreshTokenService;
     private final UserSessionRevoker userSessionRevoker;
     private final VerificationCodeService verificationCodeService;
-    private final ArchForgeProperties archForgeConfig;
+    private final RegistrationPolicy registrationPolicy;
 
     @PostMapping("/login")
     @RateLimit(key = "web-login", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
@@ -60,40 +60,32 @@ public class WebAuthController {
         SysUser user = sysUserService.findByUsername(request.getUsername())
                 .or(() -> sysUserService.findByEmail(request.getUsername()))
                 .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
-        if (!user.canLogin()) {
-            throw new AdminUserException(GENERIC_LOGIN_FAILURE);
-        }
-        if (!passwordEncoderPort.matches(request.getPassword(), user.getPassword())) {
-            throw new AdminUserException(GENERIC_LOGIN_FAILURE);
-        }
-
-        writeLoginSession(user);
-
-        String tokenValue = StpWebUtil.getTokenValue();
-        String tokenName = StpWebUtil.getTokenName();
-        long timeout = StpWebUtil.getTokenTimeout();
-        String refreshToken = webRefreshTokenService.createRefreshToken(user.getUserId());
-
-        return buildLoginResponse(user, tokenValue, tokenName, timeout, refreshToken);
+        return webRefreshTokenService.withUserLock(user.getUserId(), () -> {
+            SysUser current = sysUserService.findById(user.getUserId())
+                    .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
+            if (!current.canLogin() || !passwordEncoderPort.matches(request.getPassword(), current.getPassword())) {
+                throw new AdminUserException(GENERIC_LOGIN_FAILURE);
+            }
+            return issueTokens(current);
+        });
     }
 
     @PostMapping("/refresh-token")
     public WebLoginResponse refreshToken(@RequestBody @Valid WebRefreshTokenRequest request) {
-        Long userId = webRefreshTokenService.validateRefreshToken(request.getRefreshToken());
-        SysUser user = sysUserService.findById(userId)
-                .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
-        if (!user.canLogin()) {
-            throw new AdminUserException(GENERIC_LOGIN_FAILURE);
-        }
+        return webRefreshTokenService.withRefreshToken(request.getRefreshToken(), userId -> {
+            SysUser user = sysUserService.findById(userId)
+                    .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
+            if (!user.canLogin()) {
+                throw new AdminUserException(GENERIC_LOGIN_FAILURE);
+            }
+            return issueTokens(user);
+        });
+    }
 
+    private WebLoginResponse issueTokens(SysUser user) {
         writeLoginSession(user);
-
-        String tokenValue = StpWebUtil.getTokenValue();
-        String tokenName = StpWebUtil.getTokenName();
-        long timeout = StpWebUtil.getTokenTimeout();
-        String refreshToken = webRefreshTokenService.createRefreshToken(userId);
-
-        return buildLoginResponse(user, tokenValue, tokenName, timeout, refreshToken);
+        return buildLoginResponse(user, StpWebUtil.getTokenValue(), StpWebUtil.getTokenName(),
+                StpWebUtil.getTokenTimeout(), webRefreshTokenService.createRefreshToken(user.getUserId()));
     }
 
     @PostMapping("/logout")
@@ -109,6 +101,9 @@ public class WebAuthController {
     @RateLimit(key = "web-verification-code", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
     public Boolean sendVerificationCode(@RequestBody @Valid WebSendVerificationCodeRequest request) {
         VerificationCodePurpose purpose = parsePurpose(request.getPurpose());
+        if (purpose == VerificationCodePurpose.REGISTER) {
+            registrationPolicy.requireEnabled();
+        }
         if (purpose == VerificationCodePurpose.REGISTER && sysUserService.existsByEmail(request.getEmail())) {
             throw new WebAuthException(WebAuthErrorCode.EMAIL_ALREADY_REGISTERED);
         }
@@ -122,9 +117,7 @@ public class WebAuthController {
     @PostMapping("/register")
     @RateLimit(key = "web-register", time = 60, maxCount = 10, limitType = RateLimit.LimitType.IP)
     public WebLoginResponse register(@RequestBody @Valid WebRegisterRequest request) {
-        if (!archForgeConfig.getRegister().isEnabled()) {
-            throw new WebAuthException(WebAuthErrorCode.REGISTER_DISABLED);
-        }
+        registrationPolicy.requireEnabled();
         validatePassword(request.getPassword(), request.getConfirmPassword());
         verificationCodeService.verify(request.getEmail(), request.getCode(), VerificationCodePurpose.REGISTER);
 
@@ -135,14 +128,14 @@ public class WebAuthController {
         SysUser user = createUserFromRequest(request);
         SysUser savedUser = sysUserService.create(user);
 
-        writeLoginSession(savedUser);
-
-        String tokenValue = StpWebUtil.getTokenValue();
-        String tokenName = StpWebUtil.getTokenName();
-        long timeout = StpWebUtil.getTokenTimeout();
-        String refreshToken = webRefreshTokenService.createRefreshToken(savedUser.getUserId());
-
-        return buildLoginResponse(savedUser, tokenValue, tokenName, timeout, refreshToken);
+        return webRefreshTokenService.withUserLock(savedUser.getUserId(), () -> {
+            SysUser current = sysUserService.findById(savedUser.getUserId())
+                    .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
+            if (!current.canLogin() || !passwordEncoderPort.matches(request.getPassword(), current.getPassword())) {
+                throw new AdminUserException(GENERIC_LOGIN_FAILURE);
+            }
+            return issueTokens(current);
+        });
     }
 
     @PostMapping("/forgot-password")
@@ -162,10 +155,12 @@ public class WebAuthController {
 
         SysUser user = sysUserService.findByEmail(request.getEmail())
                 .orElseThrow(() -> new WebAuthException(WebAuthErrorCode.EMAIL_NOT_REGISTERED));
-        String encodedPassword = passwordEncoderPort.encode(request.getNewPassword());
-        sysUserService.updatePassword(user.getUserId(), encodedPassword);
-        userSessionRevoker.revokeAll(user.getUserId());
-        return true;
+        return webRefreshTokenService.withUserLock(user.getUserId(), () -> {
+            String encodedPassword = passwordEncoderPort.encode(request.getNewPassword());
+            sysUserService.updatePassword(user.getUserId(), encodedPassword);
+            userSessionRevoker.revokeAll(user.getUserId());
+            return true;
+        });
     }
 
     private VerificationCodePurpose parsePurpose(String purpose) {

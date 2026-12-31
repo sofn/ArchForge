@@ -10,6 +10,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lesofn.archforge.common.auth.SystemLoginUser;
+import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
+import com.lesofn.archforge.server.admin.service.login.LoginService;
+import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
+import org.mockito.MockedStatic;
+import static org.mockito.Mockito.mockStatic;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.lesofn.archforge.common.auth.RoleInfo;
 import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
 import com.lesofn.archforge.infrastructure.db.redis.RedisUtil;
@@ -31,6 +38,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.BeforeEach;
+import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import java.util.function.Supplier;
+import static org.mockito.Mockito.lenient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -60,9 +71,21 @@ class AdminUserServiceTest {
     private DataScopeSpecification dataScopeSpecification;
     @Mock
     private UserSessionRevoker userSessionRevoker;
+    @Mock
+    private LoginService loginService;
+    @Mock
+    private SessionTokenCoordinator coordinator;
 
     @InjectMocks
     private AdminUserServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(coordinator.withUserLock(any(), any())).thenAnswer(invocation -> {
+            Supplier<?> action = invocation.getArgument(1);
+            return action.get();
+        });
+    }
 
     // ===================== createUser =====================
 
@@ -219,4 +242,59 @@ class AdminUserServiceTest {
         assertEquals("", response.getRoleKey());
         assertTrue(response.getPermissions().isEmpty());
     }
+
+    @Test
+    void ownPasswordChangeUsesCallerAndRevokesSessions() {
+        UserChangePasswordRequest request = passwordRequest();
+        SysUser user = UserTestBuilder.aUser().withUserId(7L).withEncodedPassword("encoded-old").build();
+        when(sysUserService.findById(7L)).thenReturn(Optional.of(user));
+        when(loginService.decryptPassword("old-ciphertext")).thenReturn("Old-Passw0rd");
+        when(loginService.decryptPassword("new-ciphertext")).thenReturn("New-Passw0rd");
+        when(loginService.decryptPassword("confirm-ciphertext")).thenReturn("New-Passw0rd");
+        when(passwordEncoder.matches("Old-Passw0rd", "encoded-old")).thenReturn(true);
+        when(passwordEncoder.encode("New-Passw0rd")).thenReturn("encoded-new");
+        try (MockedStatic<LoginContext> context = mockStatic(LoginContext.class)) {
+            context.when(LoginContext::getAdminUserId).thenReturn(7L);
+            assertTrue(service.changeOwnPassword(request));
+        }
+        verify(sysUserService).updatePassword(7L, "encoded-new");
+        verify(userSessionRevoker).revokeAll(7L);
+    }
+
+    @Test
+    void wrongOldPasswordCannotWriteOrRevoke() {
+        UserChangePasswordRequest request = passwordRequest();
+        when(sysUserService.findById(7L)).thenReturn(Optional.of(UserTestBuilder.aUser().withEncodedPassword("old").build()));
+        when(loginService.decryptPassword(any())).thenReturn("Wrong-Passw0rd");
+        try (MockedStatic<LoginContext> context = mockStatic(LoginContext.class)) {
+            context.when(LoginContext::getAdminUserId).thenReturn(7L);
+            assertThrows(AdminAuthException.class, () -> service.changeOwnPassword(request));
+        }
+        verify(sysUserService, never()).updatePassword(any(), any());
+        verify(userSessionRevoker, never()).revokeAll(any());
+    }
+
+    @Test
+    void weakNewPasswordCannotWrite() {
+        UserChangePasswordRequest request = passwordRequest();
+        when(sysUserService.findById(7L)).thenReturn(Optional.of(UserTestBuilder.aUser().withEncodedPassword("old").build()));
+        when(loginService.decryptPassword("old-ciphertext")).thenReturn("Old-Passw0rd");
+        when(loginService.decryptPassword("new-ciphertext")).thenReturn("weak");
+        when(loginService.decryptPassword("confirm-ciphertext")).thenReturn("weak");
+        when(passwordEncoder.matches("Old-Passw0rd", "old")).thenReturn(true);
+        try (MockedStatic<LoginContext> context = mockStatic(LoginContext.class)) {
+            context.when(LoginContext::getAdminUserId).thenReturn(7L);
+            assertThrows(AdminAuthException.class, () -> service.changeOwnPassword(request));
+        }
+        verify(sysUserService, never()).updatePassword(any(), any());
+    }
+
+    private static UserChangePasswordRequest passwordRequest() {
+        UserChangePasswordRequest request = new UserChangePasswordRequest();
+        request.setOldPassword("old-ciphertext");
+        request.setNewPassword("new-ciphertext");
+        request.setConfirmPassword("confirm-ciphertext");
+        return request;
+    }
+
 }

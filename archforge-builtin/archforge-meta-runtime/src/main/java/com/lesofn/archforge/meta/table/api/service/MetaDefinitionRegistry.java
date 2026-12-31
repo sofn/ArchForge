@@ -4,6 +4,9 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Runtime read path for meta-table definitions, addressed by {@code tableCode}
@@ -24,6 +27,9 @@ public interface MetaDefinitionRegistry {
     }
 
     Optional<TableSnapshot> find(String tableCode);
+
+    /** Runtime discovery includes only enabled definitions, using the same pinned view as data requests. */
+    Page<MetaTable> listEnabled(@Nullable String keyword, Pageable pageable);
 
     /** Number of live tables. */
     long count();

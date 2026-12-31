@@ -17,6 +17,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -67,11 +68,30 @@ class MetaDefinitionRegistryImplTest {
         assertThrows(UnsupportedOperationException.class, () -> snapshot.columns().add(column("x")));
     }
 
+    @Test
+    void pinnedListFiltersDisabledTablesAndPaginatesInStableOrder() {
+        MetaTable alpha = table(2L, "alpha");
+        MetaTable disabled = table(3L, "disabled");
+        disabled.setStatus(0);
+        MetaTable deleted = table(4L, "deleted");
+        deleted.setDeleted(true);
+        when(tableRepository.findAllByDeletedFalse()).thenReturn(List.of(table(1L, "orders"), disabled, deleted, alpha));
+        registry.pin();
+        assertEquals(List.of("alpha"), registry.listEnabled(null, PageRequest.of(0, 1)).getContent().stream()
+                .map(MetaTable::getTableCode).toList());
+        assertEquals(2, registry.listEnabled(null, PageRequest.of(0, 1)).getTotalElements());
+        assertEquals(List.of("orders"), registry.listEnabled("ORD", PageRequest.of(0, 10)).getContent().stream()
+                .map(MetaTable::getTableCode).toList());
+        assertTrue(registry.listEnabled(null, PageRequest.of(9, 10)).isEmpty());
+        verify(tableRepository, never()).findByTableCodeAndDeletedFalse("orders");
+    }
+
     private static MetaTable table(long id, String code) {
         MetaTable table = new MetaTable();
         table.setId(id);
         table.setTableCode(code);
         table.setTableName(code);
+        table.setStatus(1);
         return table;
     }
 

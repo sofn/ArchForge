@@ -15,8 +15,12 @@ import com.lesofn.archforge.common.auth.SystemLoginUser;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
 import com.lesofn.archforge.common.auth.RoleInfo;
-import com.lesofn.archforge.server.admin.service.cache.RedisCacheService;
-import com.lesofn.archforge.server.admin.service.cache.RedisCacheTemplate;
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
+import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
+import java.time.Duration;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.SetOperations;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,10 +36,14 @@ import org.mockito.quality.Strictness;
 class TokenServiceTest {
 
     @Mock
-    private RedisCacheService redisCacheService;
+    private StringRedisTemplate redisTemplate;
 
     @Mock
-    private RedisCacheTemplate<String> refreshTokenCache;
+    private ValueOperations<String, String> values;
+    @Mock
+    private SetOperations<String, String> sets;
+    @Mock
+    private ArchForgeProperties properties;
 
     @Mock
     private AdminLoginUserFactory adminLoginUserFactory;
@@ -51,7 +59,9 @@ class TokenServiceTest {
         previousDao = SaManager.getSaTokenDao();
         SaManager.setSaTokenDao(new SaTokenDaoDefaultImpl());
         SaTokenContextMockUtil.setMockContext();
-        when(redisCacheService.getRefreshTokenCache()).thenReturn(refreshTokenCache);
+        when(redisTemplate.opsForValue()).thenReturn(values);
+        when(redisTemplate.opsForSet()).thenReturn(sets);
+        when(properties.getToken()).thenReturn(new ArchForgeProperties.Token());
     }
 
     @AfterEach
@@ -82,13 +92,15 @@ class TokenServiceTest {
 
         assertNotNull(refreshToken);
         assertEquals(32, refreshToken.length());
-        verify(refreshTokenCache).set(eq(refreshToken), eq("1"));
+        verify(values).set(eq(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refreshToken), eq("1"),
+                eq(Duration.ofDays(30)));
+        verify(sets).add(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + "1", refreshToken);
     }
 
     @Test
     void getLoginUserByRefreshTokenReloadsUser() {
         SystemLoginUser user = new SystemLoginUser(1L, false, "admin", "pass", RoleInfo.EMPTY_ROLE, 1L);
-        when(refreshTokenCache.get("refresh")).thenReturn("1");
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1");
         when(adminLoginUserFactory.loadByUserId(1L)).thenReturn(user);
 
         SystemLoginUser result = java.util.Objects.requireNonNull(tokenService.getLoginUserByRefreshToken("refresh"));
@@ -99,14 +111,14 @@ class TokenServiceTest {
 
     @Test
     void getLoginUserByRefreshTokenMissingReturnsNull() {
-        when(refreshTokenCache.get("refresh")).thenReturn(null);
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn(null);
         assertNull(tokenService.getLoginUserByRefreshToken("refresh"));
     }
 
     @Test
     void removeRefreshTokenDeletesCache() {
         tokenService.removeRefreshToken("refresh");
-        verify(refreshTokenCache).delete("refresh");
+        verify(values).getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh");
     }
 
     @Test

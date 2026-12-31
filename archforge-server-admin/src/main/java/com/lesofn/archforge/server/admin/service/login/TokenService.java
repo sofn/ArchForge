@@ -4,7 +4,14 @@ import com.lesofn.archforge.common.auth.SystemLoginUser;
 import org.jspecify.annotations.Nullable;
 import com.lesofn.archforge.infrastructure.auth.stp.LoginSessionKeys;
 import com.lesofn.archforge.infrastructure.auth.stp.StpAdminUtil;
-import com.lesofn.archforge.server.admin.service.cache.RedisCacheService;
+import com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker;
+import com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException;
+import com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode;
+import java.util.function.Supplier;
+import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
+import java.time.Duration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +22,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TokenService {
 
-    private final RedisCacheService redisCacheService;
+    private final StringRedisTemplate redisTemplate;
+    private final ArchForgeProperties properties;
+    private final SessionTokenCoordinator coordinator;
     private final AdminLoginUserFactory adminLoginUserFactory;
 
     public String createTokenAndPutUserInCache(SystemLoginUser loginUser) {
@@ -28,15 +37,23 @@ public class TokenService {
 
     public String createRefreshToken(SystemLoginUser loginUser) {
         String refreshToken = UUID.randomUUID().toString().replace("-", "");
-        redisCacheService.getRefreshTokenCache().set(refreshToken, String.valueOf(loginUser.getUserId()));
+        Duration lifetime = Duration.ofSeconds(properties.getToken().getRefreshTimeout());
+        Long userId = loginUser.getUserId();
+        redisTemplate.opsForValue().set(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refreshToken,
+                String.valueOf(userId), lifetime);
+        redisTemplate.opsForSet().add(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
+        redisTemplate.expire(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, lifetime);
         return refreshToken;
     }
 
     public @Nullable SystemLoginUser getLoginUserByRefreshToken(String refreshToken) {
-        String userId = redisCacheService.getRefreshTokenCache().get(refreshToken);
+        // Atomic consume: an old refresh token cannot be replayed or exchanged concurrently twice.
+        String userId = redisTemplate.opsForValue().getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX +
+                refreshToken);
         if (userId == null) {
             return null;
         }
+        redisTemplate.opsForSet().remove(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
         try {
             return adminLoginUserFactory.loadByUserId(Long.parseLong(userId));
         } catch (Exception e) {
@@ -46,7 +63,32 @@ public class TokenService {
     }
 
     public void removeRefreshToken(String refreshToken) {
-        redisCacheService.getRefreshTokenCache().delete(refreshToken);
+        String userId = redisTemplate.opsForValue().getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX +
+                refreshToken);
+        if (userId != null) {
+            redisTemplate.opsForSet().remove(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
+        }
+    }
+
+    public <T> T withUserLock(Long userId, Supplier<T> action) {
+        return coordinator.withUserLock(userId, action);
+    }
+
+    public record TokenPair(String accessToken, String refreshToken) {
+    }
+
+    public TokenPair rotateRefreshToken(String refreshToken) {
+        String userId = redisTemplate.opsForValue().get(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refreshToken);
+        if (userId == null) {
+            throw new AdminAuthException(AdminAuthErrorCode.TOKEN_INVALID);
+        }
+        return withUserLock(Long.parseLong(userId), () -> {
+            SystemLoginUser user = getLoginUserByRefreshToken(refreshToken);
+            if (user == null) {
+                throw new AdminAuthException(AdminAuthErrorCode.TOKEN_INVALID);
+            }
+            return new TokenPair(createTokenAndPutUserInCache(user), createRefreshToken(user));
+        });
     }
 
     public long getExpireSeconds() {

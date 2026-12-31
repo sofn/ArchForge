@@ -6,6 +6,7 @@ import com.lesofn.archforge.server.admin.dto.AdminUserIdRequest;
 import com.lesofn.archforge.server.admin.dto.AdminUserDTO;
 import com.lesofn.archforge.server.admin.dto.AdminUserListRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserCreateRequest;
+import com.lesofn.archforge.server.admin.dto.request.UserChangePasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserDeleteRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserPasswordRequest;
 import com.lesofn.archforge.server.admin.dto.request.UserRoleRequest;
@@ -96,6 +97,16 @@ public class UserController {
     @PostMapping("/reset-password")
     public Boolean resetUserPassword(@RequestBody @Valid UserPasswordRequest request) {
         return userService.resetPassword(request);
+    }
+
+    @Log
+    @Operation(summary = "修改当前登录用户的密码")
+    @SaCheckLogin(type = StpAdminUtil.TYPE)
+    @com.lesofn.archforge.infrastructure.annotation.RateLimit(key = "admin-change-password", time = 60, maxCount = 5,
+            limitType = com.lesofn.archforge.infrastructure.annotation.RateLimit.LimitType.USER)
+    @PostMapping("/change-password")
+    public Boolean changeOwnPassword(@RequestBody @Valid UserChangePasswordRequest request) {
+        return userService.changeOwnPassword(request);
     }
 
     @Log

@@ -3,6 +3,7 @@ package com.lesofn.archforge.server.admin.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +43,8 @@ class AdminHandlerPermissionCoverageTest {
             Map.entry("LoginController#refreshToken", "login-free token refresh"),
             Map.entry("LoginController#getLoginUserInfo", "the caller's own profile and permissions"),
             Map.entry("LoginController#getRouters", "the caller's own menu routes"),
-            Map.entry("LoginController#getAsyncRoutes", "the caller's own menu routes"));
+            Map.entry("LoginController#getAsyncRoutes", "the caller's own menu routes"),
+            Map.entry("UserController#changeOwnPassword", "verified old-password change of only the current user"));
 
     @Test
     void everyAdminHandlerDeclaresAPermissionOrAReviewedExemption() throws ClassNotFoundException {
@@ -54,6 +56,10 @@ class AdminHandlerPermissionCoverageTest {
                     continue;
                 }
                 String key = controller.getSimpleName() + "#" + method.getName();
+                if (key.equals("UserController#changeOwnPassword") && !AnnotatedElementUtils.hasAnnotation(
+                        method, SaCheckLogin.class)) {
+                    unguarded.add(key + " lacks the required login check");
+                }
                 if (!classGuarded && !AnnotatedElementUtils.hasAnnotation(method, SaCheckPermission.class) && !EXEMPT
                         .containsKey(key)) {
                     unguarded.add(key);

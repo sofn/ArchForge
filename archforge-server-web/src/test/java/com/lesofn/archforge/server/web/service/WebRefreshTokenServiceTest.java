@@ -37,7 +37,8 @@ class WebRefreshTokenServiceTest {
     void setUp() {
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
         lenient().when(redisTemplate.opsForSet()).thenReturn(setOps);
-        service = new WebRefreshTokenService(redisTemplate, new ArchForgeProperties());
+        service = new WebRefreshTokenService(redisTemplate, new ArchForgeProperties(), org.mockito.Mockito.mock(
+                com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator.class));
     }
 
     @Test
