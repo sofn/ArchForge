@@ -136,6 +136,11 @@ class MetaTableCodeGeneratorTest {
         assertThat(typesContent).doesNotContain(": ,");
         assertThat(typesContent).contains("uuidCol?: string");
         assertThat(typesContent).contains("tags?: string[]");
+        assertThat(typesContent).contains("export interface PageResponse<T>");
+        assertThat(controllerContent).contains("PageResponse<DemoProjectResponse>");
+        assertThat(Files.readString(tempDir.resolve("src/api/demo_project.ts")))
+                .contains("PageResponse<DemoProjectResponse>");
+        assertThat(basePagePath(tempDir)).doesNotExist();
 
         Path base = tempDir.resolve("backend/src/main/java/com/lesofn/archforge/demoproject");
         for (String pkg : List.of("", "api/domain", "api/dto", "api/errors", "internal/dao", "internal/service",
@@ -154,6 +159,10 @@ class MetaTableCodeGeneratorTest {
         assertThat(tempDir.resolve("backend/src/test/java/com/lesofn/archforge/demoproject/ModuleArchitectureTest.java"))
                 .exists();
         assertThat(tempDir.resolve("backend/AGENTS.md")).exists();
+    }
+
+    private static Path basePagePath(Path root) {
+        return root.resolve("backend/src/main/java/com/lesofn/archforge/demoproject/api/dto/DemoProjectPageResult.java");
     }
 
     @Test
