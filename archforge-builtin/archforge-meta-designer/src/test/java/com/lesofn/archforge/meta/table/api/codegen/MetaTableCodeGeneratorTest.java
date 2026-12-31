@@ -358,4 +358,31 @@ class MetaTableCodeGeneratorTest {
         col.setArrayElementType(elementType);
         return col;
     }
+
+    @Test
+    void selectsTheSameScopeAnchorsAsRuntimeColumnSort() throws Exception {
+        MetaTable table = new MetaTable();
+        table.setTableCode("scope_item");
+        table.setTableName("Scope item");
+        MetaColumn ownerA = column("owner_a", "Owner A", MetaColumnType.INTEGER, true, true);
+        ownerA.setOwnerColumn(true);
+        ownerA.setSort(20);
+        MetaColumn ownerZ = column("owner_z", "Owner Z", MetaColumnType.INTEGER, true, true);
+        ownerZ.setOwnerColumn(true);
+        ownerZ.setSort(1);
+        MetaColumn departmentA = column("department_a", "Department A", MetaColumnType.INTEGER, true, true);
+        departmentA.setTenantColumn(true);
+        departmentA.setSort(20);
+        MetaColumn departmentZ = column("department_z", "Department Z", MetaColumnType.INTEGER, true, true);
+        departmentZ.setTenantColumn(true);
+        departmentZ.setSort(1);
+        CodeGenOptions options = new CodeGenOptions();
+        options.setProjectRoot(tempDir);
+        options.setBackendOutputDir(tempDir.resolve("scope-module"));
+        generator.generate(table, List.of(ownerA, departmentA, ownerZ, departmentZ), options);
+        String service = Files.readString(tempDir.resolve(
+                "scope-module/src/main/java/com/lesofn/archforge/scopeitem/internal/service/ScopeItemService.java"));
+        assertThat(service).contains("userAlias = \"ownerZ\", deptAlias = \"departmentZ\"");
+    }
+
 }
