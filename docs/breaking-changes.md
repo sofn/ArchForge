@@ -152,3 +152,15 @@ The response JSON remains `list`, `total`, `pageSize`, `currentPage`. Replace im
 entity-specific `*PageResult` in Java callers. Regenerated TypeScript pages expose the generic PageResponse type.
 Generation now uses internal typed QueryHelp criteria and applies row scope to lists, details and mutations.
 Existing generated source refreshes preserve manual edits and applied migrations; review skipped file actions.
+
+## Metadata runtime permissions (0.1.0)
+
+Grant each runtime table's `<tableCode>:list`, `:add`, `:edit`, `:remove`, `:import`, `:export` permissions through
+its menus/role assignment. Existing global `meta-table:*` data grants no longer authorize arbitrary runtime tables;
+they remain designer management permissions. Import now requires `:import`, independently of `:add`.
+The runtime catalog returns only enabled tables readable by the caller, and definition detail requires that table's
+`:list`. Platform `*` remains supported. Give existing roles explicit table grants before upgrading runtime pages.
+
+Developer management pages use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`
+with `meta-table:list` and `arch-forge.designer.enabled=true`; these reads include disabled definitions for re-enabling.
+The production runtime paths stay `/admin/meta-table` and `/admin/meta-table/{tableCode}` and remain enabled-only.

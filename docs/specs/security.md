@@ -37,9 +37,16 @@ Permission strings come from `sys_menu.permission` and must match Admin `v-perms
 
 - New mutating admin APIs need a permission (or an explicit documented exemption).
 - Do not invent permission codes in the frontend only.
-- **Every `/admin/meta-table/**` handler carries its own `@SaCheckPermission("meta-table:…")`** (list / add / edit /
-  remove / export). They read, rewrite and export arbitrary business tables, so the class-level role check is not
-  enough; `MetaTablePermissionCoverageTest` fails on any handler without one.
+- **Every metadata runtime handler carries `@MetaTablePermission` and runs in the Admin realm.** Its aspect checks
+  `<tableCode>:list|add|edit|remove|import|export` before the handler; definition detail uses `list`. Import and add
+  are separate grants. The catalog requires login and filters readable enabled definitions before pagination.
+  Platform `*` still works. Global `meta-table:*` permissions authorize the designer and do not grant runtime data
+  access. `MetaTablePermissionCoverageTest` exhaustively checks the action and first tableCode argument for every
+  runtime handler; `AdminPermissionCoverageTest` also requires the runtime authorizer and Admin login.
+- Designer handlers retain static `@SaCheckPermission("meta-table:…")` and the designer switch. Management reads
+  use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`, with `meta-table:list`;
+  they include disabled definitions so an authorized designer can re-enable a table. Production runtime reads
+  never need a designer service or expose disabled definitions.
 - Do not pre-open login-free paths for endpoints that do not exist (`/admin/auth/register` was one); the list is
   `AdminSaTokenConfig.PUBLIC_PATHS` and `AdminPublicPathConsistencyTest` checks it against the controller.
 

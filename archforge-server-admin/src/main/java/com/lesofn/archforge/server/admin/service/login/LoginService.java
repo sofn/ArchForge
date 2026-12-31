@@ -263,6 +263,8 @@ public class LoginService {
         LoginConfigResponse configDTO = new LoginConfigResponse();
         boolean isCaptchaOn = appForgeConfig.getCaptcha().isEnabled();
         configDTO.setIsCaptchaOn(isCaptchaOn);
+        configDTO.setDesignerEnabled(Boolean.TRUE.equals(environment.getProperty("arch-forge.designer.enabled", Boolean.class,
+                false)));
         configDTO.setDictionary(enumDictionaryRegistry.asDictionaryDataMap());
         configDTO.setRsaPublicKey(rsaPublicKey());
         return configDTO;

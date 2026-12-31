@@ -1205,6 +1205,8 @@ components:
       type: "object"
     LoginConfigResponse:
       properties:
+        designerEnabled:
+          type: "boolean"
         dictionary:
           additionalProperties:
             items:
@@ -1910,6 +1912,22 @@ components:
         value:
           type: "object"
       type: "object"
+    PageResponseTaskResponse:
+      properties:
+        currentPage:
+          format: "int32"
+          type: "integer"
+        list:
+          items:
+            $ref: "#/components/schemas/TaskResponse"
+          type: "array"
+        pageSize:
+          format: "int32"
+          type: "integer"
+        total:
+          format: "int64"
+          type: "integer"
+      type: "object"
     PermissionMenuNode:
       properties:
         button:
@@ -2340,22 +2358,6 @@ components:
         title:
           type: "string"
         uid:
-          format: "int64"
-          type: "integer"
-      type: "object"
-    TaskPageResponseTaskResponse:
-      properties:
-        currentPage:
-          format: "int32"
-          type: "integer"
-        list:
-          items:
-            $ref: "#/components/schemas/TaskResponse"
-          type: "array"
-        pageSize:
-          format: "int32"
-          type: "integer"
-        total:
           format: "int64"
           type: "integer"
       type: "object"
@@ -4090,6 +4092,27 @@ paths:
       summary: "创建元表格"
       tags:
       - "元表格设计器"
+  /admin/meta-table/designer/list:
+    post:
+      operationId: "listDefinitions"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MetaTableListRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPageResponseMetaTableResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "获取设计期元表格列表（含已停用定义）"
+      tags:
+      - "元表格设计器"
   /admin/meta-table/import:
     post:
       operationId: "importTable"
@@ -4389,6 +4412,27 @@ paths:
       summary: "删除元表格数据"
       tags:
       - "元表格数据"
+  /admin/meta-table/{tableCode}/definition:
+    get:
+      operationId: "definition"
+      parameters:
+      - in: "path"
+        name: "tableCode"
+        required: true
+        schema:
+          type: "string"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaTableResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "获取设计期元表格定义（含已停用定义）"
+      tags:
+      - "元表格设计器"
   /admin/meta-table/{tableCode}/delete-check:
     get:
       operationId: "deleteCheck"
@@ -5419,7 +5463,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPageResponseTaskResponse"
+                $ref: "#/components/schemas/PageResponseTaskResponse"
           description: "OK"
         "4XX":
           $ref: "#/components/responses/Error"

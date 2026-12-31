@@ -272,6 +272,13 @@ class LoginServiceTest {
     }
 
     @Test
+    void getConfig_ReportsTheDeployedDesignerSwitch() {
+        when(environment.getProperty("arch-forge.designer.enabled", Boolean.class, false)).thenReturn(false, true);
+        assertFalse(loginService.getConfig().isDesignerEnabled());
+        assertTrue(loginService.getConfig().isDesignerEnabled());
+    }
+
+    @Test
     void decryptPassword_NonProdInvalidInput_FallsBackToPlain() {
         appForgeConfig.setRsaPrivateKey(null);
 

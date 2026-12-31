@@ -23,6 +23,8 @@ address individual tables rather than granting access to every business table.
   catalog filters readable enabled definitions before pagination. Designer permissions remain separate.
   Coverage gates must exhaustively verify Admin login and the target-table authorizer for runtime handlers,
   while retaining static designer permissions. Cross-table negative tests verify this replacement contract.
+  The runtime method marker is executed by an Admin-only aspect before data scope. Explicit gated designer read
+  paths retain disabled-definition management without adding designer service dependencies to production runtime.
 
 ## Consequences
 
