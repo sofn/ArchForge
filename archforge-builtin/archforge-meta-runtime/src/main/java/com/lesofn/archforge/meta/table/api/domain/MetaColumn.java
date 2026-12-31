@@ -4,7 +4,7 @@ import com.lesofn.archforge.common.persistence.BasePO;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
-import java.util.Objects;
+import com.lesofn.archforge.common.utils.jackson.PropertyAlias;
 import lombok.AccessLevel;
 import jakarta.persistence.Transient;
 import org.jspecify.annotations.Nullable;
@@ -103,16 +103,9 @@ public class MetaColumn extends BasePO {
     @Transient
     @JsonIgnore
     @Getter(AccessLevel.NONE)
-    @Setter(AccessLevel.NONE)
     @ToString.Exclude
-    private transient boolean departmentColumnRead;
-
-    @Transient
-    @JsonIgnore
-    @Getter(AccessLevel.NONE)
-    @Setter(AccessLevel.NONE)
-    @ToString.Exclude
-    private transient boolean tenantColumnRead;
+    @EqualsAndHashCode.Exclude
+    private final PropertyAlias departmentAlias = new PropertyAlias("departmentColumn", "tenantColumn");
 
     @Column(name = "owner_column")
     private Boolean ownerColumn;
@@ -151,21 +144,13 @@ public class MetaColumn extends BasePO {
 
     @JsonSetter("departmentColumn")
     public void readDepartmentColumn(@Nullable Boolean value) {
-        if (tenantColumnRead && !Objects.equals(departmentColumn, value)) {
-            throw new IllegalArgumentException("departmentColumn conflicts with tenantColumn");
-        }
-        departmentColumnRead = true;
-        departmentColumn = value;
+        departmentColumn = departmentAlias.read("departmentColumn", departmentColumn, value);
     }
 
     @JsonSetter("tenantColumn")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     public void readTenantColumn(@Nullable Boolean value) {
-        if (departmentColumnRead && !Objects.equals(departmentColumn, value)) {
-            throw new IllegalArgumentException("tenantColumn conflicts with departmentColumn");
-        }
-        tenantColumnRead = true;
-        departmentColumn = value;
+        departmentColumn = departmentAlias.read("tenantColumn", departmentColumn, value);
     }
 
     public boolean isDepartmentColumn() { return Boolean.TRUE.equals(departmentColumn); }
