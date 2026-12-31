@@ -2,7 +2,7 @@ package ${packageBase}.internal.service;
 
 import ${packageBase}.api.dto.${entityName}CreateRequest;
 import ${packageBase}.api.dto.${entityName}ListRequest;
-import ${packageBase}.api.dto.${entityName}PageResult;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import ${packageBase}.api.dto.${entityName}Response;
 import ${packageBase}.api.dto.${entityName}UpdateRequest;
 import ${packageBase}.api.domain.${entityName};
@@ -82,7 +82,7 @@ public class ${entityName}Service {
     }
 
     @DataPermission(userAlias = "${ownerField}", deptAlias = "${departmentField}")
-    public ${entityName}PageResult<${entityName}Response> list(${entityName}ListRequest request) {
+    public PageResponse<${entityName}Response> list(${entityName}ListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0
                 ? request.getCurrentPage()
                 : 1;
@@ -98,7 +98,7 @@ public class ${entityName}Service {
         List<${entityName}Response> list = page.getContent().stream()
                 .map(this::toResponse)
                 .toList();
-        return ${entityName}PageResult.of(list, page.getTotalElements(), pageSize, currentPage);
+        return PageResponse.of(list, page.getTotalElements(), pageSize, currentPage);
     }
 
     private ${entityName}Response toResponse(${entityName} entity) {
