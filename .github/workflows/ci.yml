@@ -369,6 +369,9 @@ jobs:
           APP_PID=$!
           for i in $(seq 1 60); do
             curl -sf http://localhost:${{ matrix.port }}/livez >/dev/null && break
+            if [ $((i % 10)) -eq 0 ]; then
+              echo "Waiting for prod /livez (${i}/60 probes)"
+            fi
             if ! kill -0 "$APP_PID" 2>/dev/null; then
               echo "app process exited — log tail:"; tail -120 /tmp/app-prod.log; exit 1
             fi
