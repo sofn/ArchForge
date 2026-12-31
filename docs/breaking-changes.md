@@ -51,7 +51,7 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
   unchanged since the last generation and reports edited/deleted files and existing `db/migration/*` files as
   `SKIPPED_MODIFIED`. Never rewrite an applied migration — add a new `V<n>__<what>.sql`. The admin generate response
   now includes `skippedFiles`.
-- **`generate.tableId` CLI runner is gone** — use `archforge meta generate --table <tableCode>` or the admin
+- **`generate.tableId` CLI runner is gone** — use `archforge meta generate --table <tableCode> --apply` or the admin
   generate endpoint. `--base-package` must stay under `com.lesofn.archforge.`.
 - **`archforge skills install` no longer appends a block to `CLAUDE.md` / `AGENTS.md`**: for `claude` it mirrors
   `.agents/{skills,agents,commands}` into `.claude/` (skipping existing user files) and `remove` deletes only files
@@ -164,3 +164,14 @@ The runtime catalog returns only enabled tables readable by the caller, and defi
 Developer management pages use `POST /admin/meta-table/designer/list` and `GET /admin/meta-table/{tableCode}/definition`
 with `meta-table:list` and `arch-forge.designer.enabled=true`; these reads include disabled definitions for re-enabling.
 The production runtime paths stay `/admin/meta-table` and `/admin/meta-table/{tableCode}` and remain enabled-only.
+
+## Bounded CLI writes and generator fingerprints (0.1.0)
+
+`archforge meta generate` and `archforge db migrate --target all` now preview by default. Add `--apply` to write;
+`db init` and `up` retain their explicit migration helper. Offline migration previews list local files and do not
+claim database applied/pending state. MCP also requires a literal boolean `apply: true` for either write tool.
+
+Generator fingerprints now retain Java literals, comments and token boundaries, with byte-exact comparison for
+non-Java files. Version prefixes prevent legacy hashes from authorizing a later overwrite of a manual edit.
+Refresh upgrades unchanged current files; older differing files remain `SKIPPED_MODIFIED`, including on repeated
+refresh. Port required changes into those files by hand. Existing Flyway migrations remain untouched.

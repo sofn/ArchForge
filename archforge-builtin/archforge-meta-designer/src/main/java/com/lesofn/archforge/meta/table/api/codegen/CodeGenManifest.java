@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -22,6 +23,8 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
 
     public static final String LOCATION = ".archforge/codegen.json";
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<String> JAVA_OPERATORS = List.of(">>>=", "<<=", ">>=", ">>>", "...", ">>", "<<", "->",
+            "::", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=");
 
     public static CodeGenManifest read(Path projectRoot, Path moduleDir) {
         Path file = resolveManifestFile(projectRoot, moduleDir);
@@ -68,16 +71,93 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
         return file;
     }
 
-    /**
-     * SHA-256 (hex) of the content with all whitespace removed: a formatter run does not make a file "modified".
-     * The heuristic also ignores whitespace edits inside string literals — acceptable for scaffolded files.
-     */
+    /** Java token fingerprint: formatting between tokens is ignored; literals and comments remain exact. */
     public static String fingerprint(String content) {
+        return "java-v2:" + digest(javaTokens(content));
+    }
+
+    /** Non-Java files retain every byte; their whitespace can be meaningful to SQL, Markdown or frontend code. */
+    public static String fingerprint(Path file, String content) {
+        return file.getFileName().toString().endsWith(".java")
+                ? fingerprint(content)
+                : "raw-v2:" + digest(content);
+    }
+
+    private static String digest(String content) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(content.replaceAll("\\s+", "").getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(digest.digest(content.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is part of every JRE", e);
         }
+    }
+
+    private static String javaTokens(String content) {
+        StringBuilder normalized = new StringBuilder();
+        int position = 0;
+        while (position < content.length()) {
+            char character = content.charAt(position);
+            if (Character.isWhitespace(character)) {
+                position++;
+                continue;
+            }
+            int end = position + 1;
+            if (content.startsWith("//", position)) {
+                while (end < content.length() && content.charAt(end) != '\n' && content.charAt(end) != '\r') {
+                    end++;
+                }
+            } else if (content.startsWith("/*", position)) {
+                int closing = content.indexOf("*/", position + 2);
+                end = closing < 0 ? content.length() : closing + 2;
+            } else if (character == '"' || character == '\'') {
+                end = literalEnd(content, position);
+            } else if (Character.isJavaIdentifierStart(character)) {
+                while (end < content.length() && Character.isJavaIdentifierPart(content.charAt(end))) {
+                    end++;
+                }
+            } else if (Character.isDigit(character) || (character == '.' && end < content.length() &&
+                    Character.isDigit(content.charAt(end)))) {
+                end = numberEnd(content, end);
+            } else {
+                for (String operator : JAVA_OPERATORS) {
+                    if (content.startsWith(operator, position)) {
+                        end = position + operator.length();
+                        break;
+                    }
+                }
+            }
+            String token = content.substring(position, end);
+            normalized.append(token.length()).append(':').append(token);
+            position = end;
+        }
+        return normalized.toString();
+    }
+
+    private static int literalEnd(String content, int start) {
+        String delimiter = content.startsWith("\"\"\"", start) ? "\"\"\"" : String.valueOf(content.charAt(start));
+        int position = start + delimiter.length();
+        while (position < content.length()) {
+            if (content.startsWith(delimiter, position)) {
+                return position + delimiter.length();
+            }
+            position += content.charAt(position) == '\\' ? 2 : 1;
+        }
+        return content.length();
+    }
+
+    private static int numberEnd(String content, int start) {
+        int end = start;
+        while (end < content.length()) {
+            char character = content.charAt(end);
+            if (Character.isJavaIdentifierPart(character) || character == '.') {
+                end++;
+            } else if ((character == '+' || character == '-') && end > 0 &&
+                    "eEpP".indexOf(content.charAt(end - 1)) >= 0) {
+                end++;
+            } else {
+                break;
+            }
+        }
+        return end;
     }
 }

@@ -110,7 +110,7 @@ public class MetaTableCodeGenerator {
                 throw new MetaTableException("Generated file escapes project root: " + target);
             }
             String key = manifestKey(backendOutputDir, frontendRoot, target);
-            String next = CodeGenManifest.fingerprint(file.getValue());
+            String next = CodeGenManifest.fingerprint(target, file.getValue());
             boolean migration = key.startsWith(MIGRATION_PATH_PREFIX);
             boolean tracked = previous.files().containsKey(key);
             GeneratedResult.Action action;
@@ -120,7 +120,7 @@ public class MetaTableCodeGenerator {
             } else {
                 String now;
                 try {
-                    now = CodeGenManifest.fingerprint(Files.readString(target, StandardCharsets.UTF_8));
+                    now = CodeGenManifest.fingerprint(target, Files.readString(target, StandardCharsets.UTF_8));
                 } catch (IOException e) {
                     throw new MetaTableException("Failed to read existing generated file: " + target, e);
                 }
@@ -163,7 +163,8 @@ public class MetaTableCodeGenerator {
                 }
                 String key = manifestKey(backendOutputDir, frontendRoot, normalized);
                 try {
-                    recorded.put(key, CodeGenManifest.fingerprint(Files.readString(normalized, StandardCharsets.UTF_8)));
+                    recorded.put(key, CodeGenManifest.fingerprint(normalized, Files.readString(normalized,
+                            StandardCharsets.UTF_8)));
                 } catch (IOException e) {
                     throw new MetaTableException("Failed to record generated file: " + file, e);
                 }
