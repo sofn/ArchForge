@@ -9,7 +9,7 @@ import com.lesofn.archforge.task.api.dto.TaskActionRequest;
 import com.lesofn.archforge.task.api.dto.TaskCreateRequest;
 import com.lesofn.archforge.task.api.dto.TaskDeleteRequest;
 import com.lesofn.archforge.task.api.dto.TaskListRequest;
-import com.lesofn.archforge.task.api.dto.TaskPageResponse;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import com.lesofn.archforge.task.api.dto.TaskResponse;
 import com.lesofn.archforge.task.api.dto.TaskUpdateRequest;
 import com.lesofn.archforge.task.internal.service.TaskService;
@@ -38,7 +38,7 @@ public class TaskController {
     @Operation(summary = "获取任务列表")
     @SaCheckPermission(value = "task:list", type = StpAdminUtil.TYPE)
     @PostMapping
-    public TaskPageResponse<TaskResponse> list(@RequestBody @Valid TaskListRequest request) {
+    public PageResponse<TaskResponse> list(@RequestBody @Valid TaskListRequest request) {
         return taskService.searchTasks(request);
     }
 

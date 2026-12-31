@@ -16,7 +16,7 @@ import com.lesofn.archforge.task.api.domain.TaskStatus;
 import com.lesofn.archforge.task.api.domain.Task_;
 import com.lesofn.archforge.task.api.dto.TaskCreateRequest;
 import com.lesofn.archforge.task.api.dto.TaskListRequest;
-import com.lesofn.archforge.task.api.dto.TaskPageResponse;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import com.lesofn.archforge.task.api.dto.TaskResponse;
 import com.lesofn.archforge.task.api.dto.TaskUpdateRequest;
 import com.lesofn.archforge.task.api.errors.TaskException;
@@ -107,7 +107,7 @@ public class TaskService implements TaskStats {
 
     @Transactional(readOnly = true)
     @DataPermission(userAlias = "uid")
-    public TaskPageResponse<TaskResponse> searchTasks(TaskListRequest request) {
+    public PageResponse<TaskResponse> searchTasks(TaskListRequest request) {
         int currentPage = request.getCurrentPage() != null && request.getCurrentPage() > 0
                 ? request.getCurrentPage()
                 : 1;
@@ -127,7 +127,7 @@ public class TaskService implements TaskStats {
         List<TaskResponse> list = page.getContent().stream()
                 .map(task -> toResponse(task, owners.get(task.getUid())))
                 .toList();
-        return TaskPageResponse.of(list, page.getTotalElements(), pageSize, currentPage);
+        return PageResponse.of(list, page.getTotalElements(), pageSize, currentPage);
     }
 
     @Override

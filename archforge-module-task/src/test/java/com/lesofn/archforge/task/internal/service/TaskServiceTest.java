@@ -19,7 +19,7 @@ import com.lesofn.archforge.task.api.domain.Task;
 import com.lesofn.archforge.task.api.domain.TaskStatus;
 import com.lesofn.archforge.task.api.dto.TaskCreateRequest;
 import com.lesofn.archforge.task.api.dto.TaskListRequest;
-import com.lesofn.archforge.task.api.dto.TaskPageResponse;
+import com.lesofn.archforge.common.api.dto.PageResponse;
 import com.lesofn.archforge.task.api.dto.TaskResponse;
 import com.lesofn.archforge.task.api.dto.TaskUpdateRequest;
 import com.lesofn.archforge.task.api.errors.TaskErrorCode;
@@ -183,7 +183,7 @@ class TaskServiceTest {
         request.setPageSize(5000);
         request.setStatus("NOT_A_STATUS");
 
-        TaskPageResponse<TaskResponse> page = service.searchTasks(request);
+        PageResponse<TaskResponse> page = service.searchTasks(request);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(taskRepository).findAll(any(Specification.class), pageable.capture());
