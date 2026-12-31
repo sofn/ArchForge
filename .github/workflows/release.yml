@@ -152,13 +152,31 @@ jobs:
           WEB_CONTAINER=""
           trap 'docker rm "$ADMIN_CONTAINER" ${WEB_CONTAINER:+"$WEB_CONTAINER"}' EXIT
           WEB_CONTAINER="$(docker create archforge-web-build)"
-          docker cp "$ADMIN_CONTAINER:/app/dist" ../ArchForgeAdmin/dist
-          docker cp "$WEB_CONTAINER:/app/apps/web/dist" ../ArchForgeWeb/apps/web/dist
-          docker cp "$WEB_CONTAINER:/app/apps/web/dist-server" ../ArchForgeWeb/apps/web/dist-server
+          mkdir -p build/release/client-assets/admin build/release/client-assets/web
+          docker cp "$ADMIN_CONTAINER:/app/dist" build/release/client-assets/admin/dist
+          docker cp "$WEB_CONTAINER:/app/apps/web/dist" build/release/client-assets/web/dist
+          docker cp "$WEB_CONTAINER:/app/apps/web/dist-server" build/release/client-assets/web/dist-server
+          docker cp "$WEB_CONTAINER:/app/apps/web/package.json" build/release/client-assets/web/package.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('build/release/client-assets')
+          for path in root.rglob('*'):
+              if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                  raise SystemExit(f'Invalid client artifact: {path}')
+          for name in ('admin/dist', 'web/dist', 'web/dist-server'):
+              if not (root / name).is_dir():
+                  raise SystemExit(f'Client output directory required: {name}')
+          for name in ('admin/dist/index.html', 'web/dist/index.html',
+                       'web/dist-server/server/index.js', 'web/package.json'):
+              if not (root / name).is_file():
+                  raise SystemExit(f'Client output file required: {name}')
+          PY
       - uses: docker/setup-buildx-action@v3
       - name: Build five native product images
         env:
           ARCHFORGE_RELEASE_SKIP_BUILD: 1
+          ARCHFORGE_ADMIN_ASSETS: build/release/client-assets/admin
+          ARCHFORGE_WEB_ASSETS: build/release/client-assets/web
           ARCH: ${{ matrix.arch }}
         run: scripts/release/build-images.sh "$ARCH"
       - name: Start and verify five native product images
