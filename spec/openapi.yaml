@@ -4484,7 +4484,6 @@ paths:
         name: "filters"
         required: false
         schema:
-          nullable: true
           type: "string"
       responses:
         "200":

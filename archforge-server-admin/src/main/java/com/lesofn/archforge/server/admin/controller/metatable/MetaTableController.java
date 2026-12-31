@@ -179,10 +179,10 @@ public class MetaTableController {
     public void export(
             @PathVariable String tableCode,
             @RequestParam(defaultValue = "CSV") String format,
-            @RequestParam(required = false) @Nullable String filters,
+            @RequestParam(required = false) Optional<String> filters,
             HttpServletResponse response) throws IOException {
         MetaDataFormat dataFormat = MetaDataFormat.of(format);
-        Map<String, Object> filterMap = parseExportFilters(filters);
+        Map<String, Object> filterMap = parseExportFilters(filters.orElse(null));
         String suffix = switch (dataFormat) {
             case CSV -> ".csv";
             case JSON -> ".json";

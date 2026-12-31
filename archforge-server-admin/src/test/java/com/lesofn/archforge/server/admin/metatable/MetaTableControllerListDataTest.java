@@ -45,7 +45,7 @@ class MetaTableControllerListDataTest {
         // tableCode is a user-controlled path segment since F3 — the header must stay one well-formed value.
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.export("x\"\r\nX-Injected: 1", "CSV", null, response);
+        controller.export("x\"\r\nX-Injected: 1", "CSV", java.util.Optional.empty(), response);
 
         String header = String.valueOf(response.getHeader("Content-Disposition"));
         assertFalse(header.contains("\r") || header.contains("\n"), header);
@@ -57,7 +57,7 @@ class MetaTableControllerListDataTest {
     void exportFiltersJsonIsParsedAndPassedToCrudService() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.export("orders", "CSV", "{\"name\":\"a\"}", response);
+        controller.export("orders", "CSV", java.util.Optional.of("{\"name\":\"a\"}"), response);
 
         ArgumentCaptor<java.util.Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(java.util.Map.class);
         verify(metaTableCrudService).export(eq("orders"),
@@ -70,7 +70,7 @@ class MetaTableControllerListDataTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertThrows(MetaTableException.class,
-                () -> controller.export("orders", "CSV", "[1,2]", response));
+                () -> controller.export("orders", "CSV", java.util.Optional.of("[1,2]"), response));
         org.junit.jupiter.api.Assertions.assertNull(response.getContentType());
     }
 
