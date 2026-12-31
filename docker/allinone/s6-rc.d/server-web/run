@@ -4,4 +4,5 @@ exec java \
     --enable-preview \
     --enable-native-access=ALL-UNNAMED \
     ${JAVA_WEB_OPTS:--XX:MaxRAMPercentage=30.0} \
+    -DLOG_PATH=/app/logs/server-web \
     -jar /app/server-web.jar

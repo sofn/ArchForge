@@ -35,3 +35,9 @@ Never silence a gate (see "Anti-bypass rules" in `AGENTS.md`).
 - Breaking changes go into ArchForge `docs/breaking-changes.md`; structural decisions get an ADR in
   ArchForge `docs/adr/` — the only ADR series.
 - User-facing behaviour changes are reflected in ArchForgeDocs (English and Chinese pages together).
+
+## Product and secret checks
+
+CI builds the all-in-one product against the client commits pinned in `.github/workflows/ci.yml`, then runs `scripts/ci/allinone-smoke.sh`. This starts an isolated production stack and removes only its own containers and volumes. Reports include both backend logs and both browser entry responses.
+
+The Secret Scan job uses checksum-verified gitleaks 8.24.3 and redacts findings. It blocks current source and incoming commits. The manual Historical Secret Audit keeps its actual failure and report separate; it is not a required green check. Historical detector findings need owner investigation, and any real credentials need rotation. `scripts/ci/secret-scan-smoke.sh` proves that the scanner rejects a generated credential. Do not add exclusions to make a credential finding disappear; investigate the reported commit and rotate any credential that was real.

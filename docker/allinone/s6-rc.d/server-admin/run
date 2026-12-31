@@ -4,4 +4,5 @@ exec java \
     --enable-preview \
     --enable-native-access=ALL-UNNAMED \
     ${JAVA_ADMIN_OPTS:--XX:MaxRAMPercentage=40.0} \
+    -DLOG_PATH=/app/logs/server-admin \
     -jar /app/server-admin.jar
