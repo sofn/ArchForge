@@ -64,6 +64,19 @@ chat-stream changes**; the next unreserved `__root` version after this change is
 before allocating a shared version.
 Module-local migrations version independently (next `cms`/`task` file is V2).
 
+### Required merge and upgrade order for V31–V33
+
+Merge [#25](https://github.com/sofn/ArchForge/pull/25), then
+[#26](https://github.com/sofn/ArchForge/pull/26), then
+[#29](https://github.com/sofn/ArchForge/pull/29) into `main`. **#26 must precede #29**: reserving V31/V32 does
+not make them safe to introduce after a database has executed V33. Flyway out-of-order execution stays disabled.
+
+Do not deploy a standalone #29 artifact to a retained database before V31/V32 are available. A combined artifact
+containing V31, V32 and V33 applies them in order; a separate intermediate deployment is unnecessary. Fresh,
+disposable test databases may run the PR artifact, but must not be reused for a later upgrade that introduces
+lower versions. Do not change applied migration files, history rows, ignore patterns or out-of-order settings to
+work around the sequence.
+
 ## Known stale comment: `V23`
 
 `V23__replace_quartz_with_db_scheduler.sql` still says the REST path "stays `/quartz`"; `V24` renamed it to

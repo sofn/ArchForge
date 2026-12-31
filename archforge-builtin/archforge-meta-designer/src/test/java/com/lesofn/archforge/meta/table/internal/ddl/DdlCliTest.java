@@ -67,4 +67,47 @@ class DdlCliTest {
         assertFalse(outBytes.toString(StandardCharsets.UTF_8).contains("CREATE TABLE"));
         assertTrue(errBytes.size() > 0);
     }
+
+    @Test
+    void managedTablesEmitOnlyAnExplanatoryComment() throws Exception {
+        Files.writeString(dir.resolve("legacy.yaml"), """
+                tableCode: legacy
+                tablePrefix: ""
+                columns:
+                  - columnCode: name
+                    dataType: STRING
+                    index: true
+                """);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+        int exit = DdlCli.run(new String[] {
+                "--definition-dir", dir.toString()
+        },
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        String sql = out.toString(StandardCharsets.UTF_8);
+        assertEquals(0, exit, err.toString(StandardCharsets.UTF_8));
+        assertTrue(sql.contains("managed physical table legacy"), sql);
+        assertFalse(sql.contains("CREATE"), sql);
+    }
+
+    @Test
+    void validatesManagedIdentifiersBeforeWritingComments() throws Exception {
+        Files.writeString(dir.resolve("bad.yaml"), """
+                tableCode: "legacy\\nDROP TABLE victim;"
+                tablePrefix: ""
+                columns: []
+                """);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+        int exit = DdlCli.run(new String[] {
+                "--definition-dir", dir.toString()
+        },
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        assertEquals(1, exit);
+        assertEquals(0, out.size());
+    }
 }

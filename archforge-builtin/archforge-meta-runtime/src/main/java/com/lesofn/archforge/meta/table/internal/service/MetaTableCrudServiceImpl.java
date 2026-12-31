@@ -16,7 +16,9 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableS
 import com.lesofn.archforge.meta.table.api.service.MetaTableCrudService;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableRowDefaults;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.sql.Array;
@@ -28,9 +30,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +58,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
     private final MetaTableDataExporter exporter;
     private final MetaTableDataImporter importer;
     private final MetaDataScopeFilter dataScopeFilter;
+    private final MetaTableReferencePolicy referencePolicy;
 
     @Override
     @Transactional
@@ -66,7 +67,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
         MetaTable table = definition.table();
         List<MetaColumn> columns = definition.columns();
         requireWritable(table);
-        Map<String, Object> effectiveRow = defaultOwnerValue(columns, row, currentUid);
+        Map<String, Object> effectiveRow = MetaTableRowDefaults.apply(columns, row, currentUid);
         validator.validateInsertWithDefaults(row, effectiveRow, columns);
         dataScopeFilter.checkRowInScope(columns, effectiveRow);
         try {
@@ -224,21 +225,7 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
 
     private List<String> referenceJoins(List<MetaColumn> columns, String mainAlias, MapSqlParameterSource params) {
         return ReferenceDisplayBuilder.buildJoins(columns, mainAlias,
-                column -> referenceScopeClause(column, params));
-    }
-
-    private String referenceScopeClause(MetaColumn column, MapSqlParameterSource params) {
-        String refTable = column.getReferenceTable();
-        if (refTable == null || SqlIdentifier.isPlatformTableName(refTable)) {
-            return "";
-        }
-        return registry.findByPhysicalTable(refTable).map(target -> {
-            if (ReferenceDisplayBuilder.referencesHiddenColumn(column, target.columns())) {
-                return " AND 1 = 0";
-            }
-            return dataScopeFilter.buildClause(target.columns(), ReferenceDisplayBuilder.refAlias(column.getColumnCode()),
-                    params, "dsr_" + column.getColumnCode() + "_");
-        }).orElse(" AND 1 = 0");
+                column -> referencePolicy.joinScope(column, ReferenceDisplayBuilder.refAlias(column.getColumnCode()), params));
     }
 
     private static void requireWritable(MetaTable table) {
@@ -246,22 +233,6 @@ public class MetaTableCrudServiceImpl implements MetaTableCrudService {
             throw new MetaTableException(MetaTableErrorCode.META_TABLE_READ_ONLY, "该表为纳管的已有业务表；确需通过元表格写入请先显式开启 writeEnabled=true（PATCH /admin/meta-table/{tableCode} " +
                     "或定义 YAML writeEnabled: true）");
         }
-    }
-
-    private static Map<String, Object> defaultOwnerValue(List<MetaColumn> columns, Map<String, Object> row,
-            @Nullable Long currentUid) {
-        if (currentUid == null) {
-            return row;
-        }
-        java.util.Optional<MetaColumn> owner = columns.stream()
-                .filter(MetaColumn::isOwnerColumn)
-                .min(Comparator.comparing(MetaColumn::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
-        if (owner.isEmpty() || row.get(owner.get().getColumnCode()) != null) {
-            return row;
-        }
-        Map<String, Object> copy = new LinkedHashMap<>(row);
-        copy.put(owner.get().getColumnCode(), currentUid);
-        return copy;
     }
 
     private void appendUpdateColumns(

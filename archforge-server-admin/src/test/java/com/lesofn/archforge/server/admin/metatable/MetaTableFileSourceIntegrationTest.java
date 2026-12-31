@@ -122,6 +122,15 @@ class MetaTableFileSourceIntegrationTest extends AbstractIntegrationTest {
                     columnName: 名称
                     dataType: STRING
                 """);
+        Files.writeString(missingDir.resolve("fsrc_boot.yaml"), """
+                tableCode: fsrc_boot
+                tableName: must roll back
+                columns:
+                  - columnCode: name
+                    columnName: 名称
+                    dataType: STRING
+                    required: true
+                """);
         org.springframework.mock.env.MockEnvironment env = new org.springframework.mock.env.MockEnvironment()
                 .withProperty("arch-forge.meta.definition-dir", missingDir.toString());
         MetaTableFileSourceApplier applier = new MetaTableFileSourceApplier(env, definitionService, registry);
@@ -130,6 +139,10 @@ class MetaTableFileSourceIntegrationTest extends AbstractIntegrationTest {
         String msg = String.valueOf(error.getMessage());
         assertTrue(msg.contains("missing_phys"), msg);
         assertTrue(msg.contains("meta_missing_phys"), msg);
+        assertTrue(tableRepository.findByTableCodeAndDeletedFalse("missing_phys").isEmpty(),
+                "failed materialization must roll back the new mirror definition");
+        assertEquals("启动物化", tableRepository.findByTableCodeAndDeletedFalse("fsrc_boot").orElseThrow().getTableName(),
+                "failed materialization must roll back updates to existing mirror definitions");
     }
 
     @Test

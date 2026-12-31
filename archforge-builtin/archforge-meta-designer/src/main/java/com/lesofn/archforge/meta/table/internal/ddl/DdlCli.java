@@ -105,6 +105,13 @@ public final class DdlCli {
                 if (table.getTablePrefix() == null) {
                     table.setTablePrefix("meta_");
                 }
+                SqlIdentifier.validateTableCode(table.getTableCode());
+                SqlIdentifier.validatePhysicalTableName(table.getTablePrefix(), table.getTableCode());
+                if (table.isManagedTable()) {
+                    sql.append("-- meta-table ").append(table.getTableCode()).append(": managed physical table ")
+                            .append(table.physicalTableName()).append("; DDL is maintained by its owning module.\n\n");
+                    continue;
+                }
                 MetaTableDdlGenerator.DdlResult result = generator.generateCreateTable(table, columns);
                 sql.append("-- meta-table ").append(table.getTableCode()).append(": physical table ")
                         .append(table.physicalTableName()).append('\n')

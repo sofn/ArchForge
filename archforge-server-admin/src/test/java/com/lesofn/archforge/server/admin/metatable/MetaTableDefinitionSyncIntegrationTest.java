@@ -373,6 +373,9 @@ class MetaTableDefinitionSyncIntegrationTest extends AbstractIntegrationTest {
         }
         assertTrue(tableRepository.findByTableCodeAndDeletedFalse("defsync_lock").isEmpty(), "timed-out apply wrote");
 
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE IF NOT EXISTS meta_defsync_lock (id BIGINT PRIMARY KEY, name VARCHAR(255))");
+        }
         definitionService.materialize(source, Duration.ofSeconds(10));
         assertTrue(tableRepository.findByTableCodeAndDeletedFalse("defsync_lock").isPresent());
     }

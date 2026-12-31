@@ -32,6 +32,37 @@ import org.junit.jupiter.api.Test;
 /** Covers update-path required checks and the REFERENCE fan-out guard. */
 class MetaTableValidatorTest {
 
+    @Test
+    void hiddenWritableFieldsNeedDefaultsOrNullabilityButServerOwnersRemainValid() {
+        MetaColumn hidden = column("secret", MetaColumnType.STRING);
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        MetaTableException error = assertThrows(MetaTableException.class,
+                () -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        org.junit.jupiter.api.Assertions.assertTrue(error.getErrorInfo().getMsg().contains("secret"));
+        hidden.setNullable(true);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        hidden.setNullable(false);
+        hidden.setDefaultValue("private default");
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+        hidden.setDefaultValue(null);
+        hidden.setOwnerColumn(true);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(table(), List.of(hidden)));
+    }
+
+    @Test
+    void readOnlyManagedHiddenFieldsAreAllowedUntilWritesAreEnabled() {
+        MetaColumn hidden = column("secret", MetaColumnType.STRING);
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        MetaTable managed = table();
+        managed.setTablePrefix("");
+        managed.setWriteEnabled(false);
+        assertDoesNotThrow(() -> new MetaTableValidator().validate(managed, List.of(hidden)));
+        managed.setWriteEnabled(true);
+        assertThrows(MetaTableException.class, () -> new MetaTableValidator().validate(managed, List.of(hidden)));
+    }
+
     private MetaTableValidator validator;
     private MetaTableRepository metaTableRepository;
     private MetaColumnRepository metaColumnRepository;
@@ -532,23 +563,25 @@ class MetaTableValidatorTest {
     @SuppressWarnings("unchecked")
     void referenceValueQueryAppliesTargetScopeAndDeletedFlag() {
         NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
-        validator.setJdbcTemplate(jdbc);
         MetaDataScopeProvider scopeProvider = () -> new MetaDataScope(DataScopeEnum.ONLY_SELF, 42L, java.util.Set.of());
         ObjectProvider<MetaDataScopeProvider> objectProvider = mock(ObjectProvider.class);
         when(objectProvider.getIfAvailable()).thenReturn(scopeProvider);
-        validator.setDataScopeFilter(new MetaDataScopeFilter(objectProvider));
+        com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry registry = mock(
+                com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.class);
+        MetaTableValidator validator = new MetaTableValidator(new MetaTableReferencePolicy(registry, jdbc, new MetaDataScopeFilter(objectProvider)));
 
         MetaTable target = new MetaTable();
         target.setId(5L);
         target.setTableCode("customer");
         target.setTablePrefix("meta_");
         target.setStatus(1);
-        when(metaTableRepository.findAllByDeletedFalse()).thenReturn(List.of(target));
         MetaColumn ownerCol = new MetaColumn();
         ownerCol.setColumnCode("owner_id");
         ownerCol.setDataType(MetaColumnType.INTEGER);
         ownerCol.setOwnerColumn(true);
-        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(5L)).thenReturn(List.of(ownerCol));
+        when(registry.findByPhysicalTable("meta_customer")).thenReturn(java.util.Optional.of(
+                new com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot(target, List.of(
+                        ownerCol))));
 
         MetaColumn ref = new MetaColumn();
         ref.setColumnCode("customer_id");

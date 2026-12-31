@@ -16,12 +16,13 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableS
 import com.lesofn.archforge.meta.table.internal.config.MetaTableTransferProperties;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableCsvCells;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.Date;
@@ -54,6 +55,7 @@ public class MetaTableDataExporter {
     private final MetaTableValidator validator;
     private final MetaTableTransferProperties transferProperties;
     private final MetaDataScopeFilter dataScopeFilter;
+    private final MetaTableReferencePolicy referencePolicy;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public void export(String tableCode, MetaDataFormat format, OutputStream out) {
@@ -110,9 +112,10 @@ public class MetaTableDataExporter {
             forEachRow(table, columns, filter, row -> {
                 int r = rowIndex[0]++;
                 for (int c = 0; c < visibleColumns.size(); c++) {
-                    String value = java.util.Objects.requireNonNullElse(sanitizeCell(validator.formatValue(visibleColumns.get(
-                            c),
-                            getExportValue(visibleColumns.get(c), row))), "");
+                    String value = java.util.Objects.requireNonNullElse(MetaTableCsvCells.sanitizeSpreadsheet(validator
+                            .formatValue(visibleColumns.get(
+                                    c),
+                                    getExportValue(visibleColumns.get(c), row))), "");
                     if (!value.isEmpty()) {
                         worksheet.value(r, c, value);
                     }
@@ -139,7 +142,7 @@ public class MetaTableDataExporter {
                         new String[0])).get())) {
             forEachRow(table, columns, filter, row -> {
                 List<String> values = visibleColumns.stream()
-                        .map(c -> java.util.Objects.requireNonNullElse(sanitizeCell(formatCsvValue(c, row)), ""))
+                        .map(c -> java.util.Objects.requireNonNullElse(MetaTableCsvCells.encode(formatCsvValue(c, row)), ""))
                         .toList();
                 printer.printRecord(values);
             });
@@ -188,7 +191,8 @@ public class MetaTableDataExporter {
         MapSqlParameterSource queryParams = new MapSqlParameterSource(filter.params().getValues());
         String scopeClause = dataScopeFilter.buildClause(columns, mainAlias, queryParams);
         List<String> joins = ReferenceDisplayBuilder.buildJoins(columns, mainAlias,
-                column -> referenceScopeClause(column, queryParams));
+                column -> referencePolicy.joinScope(column, ReferenceDisplayBuilder.refAlias(column.getColumnCode()),
+                        queryParams));
         String querySql = "SELECT " + String.join(", ", selectColumns) + " FROM " + physicalName + " " + mainAlias +
                 " " + String.join(" ", joins) + " WHERE " + mainAlias + ".deleted = 0 AND " + mainAlias +
                 ".id > :lastId" + filter.sql() + scopeClause + " ORDER BY " + mainAlias + ".id ASC LIMIT :chunkSize";
@@ -210,20 +214,6 @@ public class MetaTableDataExporter {
                 break;
             }
         }
-    }
-
-    private String referenceScopeClause(MetaColumn column, MapSqlParameterSource params) {
-        String refTable = column.getReferenceTable();
-        if (refTable == null || SqlIdentifier.isPlatformTableName(refTable)) {
-            return "";
-        }
-        return registry.findByPhysicalTable(refTable).map(target -> {
-            if (ReferenceDisplayBuilder.referencesHiddenColumn(column, target.columns())) {
-                return " AND 1 = 0";
-            }
-            return dataScopeFilter.buildClause(target.columns(), ReferenceDisplayBuilder.refAlias(column.getColumnCode()),
-                    params, "dsr_" + column.getColumnCode() + "_");
-        }).orElse(" AND 1 = 0");
     }
 
     private @Nullable Object getExportValue(MetaColumn column, Map<String, Object> row) {
@@ -279,32 +269,6 @@ public class MetaTableDataExporter {
             return "[" + raw.substring(1, raw.length() - 1) + "]";
         }
         return java.util.Objects.requireNonNullElse(raw, "");
-    }
-
-    private @Nullable String sanitizeCell(@Nullable String value) {
-        if (value == null || value.isEmpty()) {
-            return value;
-        }
-        if (isNumericText(value)) {
-            return value;
-        }
-        char first = value.charAt(0);
-        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
-            return "'" + value;
-        }
-        return value;
-    }
-
-    private static boolean isNumericText(String value) {
-        if (value.length() > 64) {
-            return false;
-        }
-        try {
-            new BigDecimal(value);
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
     }
 
     private @Nullable Object toJsonValue(@Nullable Object value) {

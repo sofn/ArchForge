@@ -6,6 +6,7 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.internal.util.DisplayExpression;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -108,16 +109,7 @@ public final class ReferenceDisplayBuilder {
 
     /** A target's hidden value must not be disclosed indirectly through another table's display expression. */
     public static boolean referencesHiddenColumn(MetaColumn column, List<MetaColumn> targetColumns) {
-        String expression = column.getDisplayExpression();
-        if (expression == null || expression.isBlank()) {
-            return false;
-        }
-        try {
-            Set<String> referenced = DisplayExpression.referencedColumns(expression);
-            return targetColumns.stream().anyMatch(c -> c.isHiddenColumn() && referenced.contains(c.getColumnCode()));
-        } catch (MetaTableException e) {
-            return true;
-        }
+        return MetaTableReferencePolicy.referencesHiddenColumn(column, targetColumns);
     }
 
     private static boolean isReference(MetaColumn column) {

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -85,7 +84,7 @@ public class MetaTableDdlGenerator {
         // 复合索引：按 indexGroup 分组
         Map<String, List<MetaColumn>> grouped = columns.stream()
                 .filter(c -> c.getIndexGroup() != null && !c.getIndexGroup().isEmpty())
-                .filter(this::isIndexEnabled)
+                .filter(MetaTableIndexRules::enabled)
                 .collect(Collectors.groupingBy(MetaColumn::getIndexGroup, LinkedHashMap::new, Collectors.toList()));
 
         for (Map.Entry<String, List<MetaColumn>> entry : grouped.entrySet()) {
@@ -93,48 +92,25 @@ public class MetaTableDdlGenerator {
                     .sorted(Comparator.comparingInt(c -> c.getSort() == null ? 0 : c.getSort()))
                     .toList();
             boolean unique = groupColumns.stream().anyMatch(c -> Boolean.TRUE.equals(c.getUnique()));
-            String indexType = groupColumns.get(0).getIndexType();
-            if (indexType == null || indexType.isEmpty()) {
-                indexType = "BTREE";
-            }
+            String indexType = MetaTableIndexRules.type(groupColumns.getFirst());
             statements.add(buildCreateIndex(physicalTableCode, entry.getKey(), groupColumns, indexType, unique));
         }
 
         // 单列索引
-        Set<String> singleIndexedCodes = new java.util.HashSet<>();
         for (MetaColumn column : columns) {
             if (column.getIndexGroup() != null && !column.getIndexGroup().isEmpty()) {
                 continue;
             }
-            if (!isIndexEnabled(column)) {
+            if (!MetaTableIndexRules.enabled(column)) {
                 continue;
             }
-            singleIndexedCodes.add(column.getColumnCode());
             boolean unique = Boolean.TRUE.equals(column.getUnique());
-            String indexType = column.getIndexType();
-            if (indexType == null || indexType.isEmpty()) {
-                indexType = "BTREE";
-            }
+            String indexType = MetaTableIndexRules.type(column);
             statements.add(buildCreateIndex(physicalTableCode, column.getColumnCode(), List.of(column), indexType, unique));
-        }
-
-        // 数据范围锚点列与关联列默认建 BTREE 索引，避免受限用户每次列表全表扫描（已有单列索引的不重复建）
-        for (MetaColumn column : columns) {
-            boolean autoIndexed = column.isOwnerColumn() || column.isTenantColumn() ||
-                    column.getDataType() == com.lesofn.archforge.meta.table.api.domain.MetaColumnType.REFERENCE;
-            if (!autoIndexed || (column.getIndexGroup() != null && !column.getIndexGroup().isEmpty()) ||
-                    singleIndexedCodes.contains(column.getColumnCode())) {
-                continue;
-            }
-            statements.add(buildCreateIndex(physicalTableCode, column.getColumnCode(), List.of(column), "BTREE", false));
         }
 
         statements.removeIf(String::isEmpty);
         return statements;
-    }
-
-    private boolean isIndexEnabled(MetaColumn column) {
-        return Boolean.TRUE.equals(column.getUnique()) || Boolean.TRUE.equals(column.getIndex());
     }
 
     private String buildCreateIndex(String physicalTableCode, String indexKey, List<MetaColumn> columns, String indexType,

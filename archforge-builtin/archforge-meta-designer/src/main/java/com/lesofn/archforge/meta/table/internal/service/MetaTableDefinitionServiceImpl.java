@@ -164,7 +164,14 @@ public class MetaTableDefinitionServiceImpl implements MetaTableDefinitionServic
         jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class,
                 Math.max(1L, lockTimeout.toMillis()) + "ms");
         jdbc.queryForList("SELECT pg_advisory_xact_lock(?)", APPLY_LOCK_KEY);
-        return syncFrom(source, null, true);
+        SyncReport report = syncFrom(source, null, true);
+        if (report.hasMissingPhysicalTables()) {
+            throw new IllegalStateException("arch-forge.meta.source=file startup aborted: physical table(s) missing for " +
+                    String.join(", ", report.missingPhysicalTables()) +
+                    ". Physical tables are owned by Flyway (ADR-0007) — apply the Flyway migration first " +
+                    "(generate reviewed CREATE TABLE SQL offline via 'archforge meta ddl').");
+        }
+        return report;
     }
 
     /** Diffs one live table against its file; mutates the managed rows when applying. Returns "anything changed". */

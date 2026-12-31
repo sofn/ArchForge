@@ -20,15 +20,16 @@ import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import com.lesofn.archforge.meta.table.internal.config.MetaTableTransferProperties;
-import com.lesofn.archforge.meta.table.internal.dao.MetaTableRepository;
-import com.lesofn.archforge.meta.table.internal.dao.MetaColumnRepository;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,27 +45,24 @@ class MetaTableDataImporterTest {
     private MetaTableTransferProperties properties;
     private MetaTableDataImporter importer;
     private MetaTableValidator validator;
+    private MetaTableReferencePolicy referencePolicy;
 
     @BeforeEach
     void setUp() {
         jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         registry = mock(MetaDefinitionRegistry.class);
         properties = new MetaTableTransferProperties();
-        validator = new MetaTableValidator();
-        validator.setJdbcTemplate(jdbcTemplate);
-        MetaTableRepository tables = mock(MetaTableRepository.class);
-        MetaColumnRepository columns = mock(MetaColumnRepository.class);
+        MetaDataScopeFilter scope = mock(MetaDataScopeFilter.class);
+        when(scope.buildClause(any(), anyString(), any(MapSqlParameterSource.class), anyString())).thenReturn("");
+        referencePolicy = new MetaTableReferencePolicy(registry, jdbcTemplate, scope);
+        validator = new MetaTableValidator(referencePolicy);
         MetaTable target = new MetaTable();
         target.setId(5L);
         target.setTableCode("target");
         target.setTablePrefix("meta_");
         target.setStatus(1);
-        when(tables.findAllByDeletedFalse()).thenReturn(List.of(target));
-        when(columns.findByTableIdAndDeletedFalseOrderBySortAsc(5L)).thenReturn(List.of());
-        validator.setMetaTableRepository(tables);
-        validator.setMetaColumnRepository(columns);
-        importer = new MetaTableDataImporter(registry, jdbcTemplate, validator, properties, mock(
-                MetaDataScopeFilter.class));
+        when(registry.findByPhysicalTable("meta_target")).thenReturn(Optional.of(new TableSnapshot(target, List.of())));
+        importer = new MetaTableDataImporter(registry, jdbcTemplate, validator, properties, scope, referencePolicy);
     }
 
     @Test
@@ -179,6 +177,30 @@ class MetaTableDataImporterTest {
     }
 
     @Test
+    void distinctReferenceValuesResolveTargetMetadataOncePerImport() {
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class)))
+                .thenReturn(1);
+
+        ImportResponse response = importCsv(refColumns(), "ref,name\n7,a\n8,b\n9,c\n");
+
+        assertEquals(3, response.getSuccess());
+        verify(registry, times(1)).findByPhysicalTable("meta_target");
+        verify(jdbcTemplate, times(3)).queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class));
+    }
+
+    @Test
+    void absentTargetIsCachedButAnUnusedNullableReferenceDoesNotRejectRows() {
+        when(registry.findByPhysicalTable("meta_target")).thenReturn(Optional.empty());
+
+        ImportResponse response = importCsv(refColumns(), "ref,name\n7,a\n8,b\n,c\n");
+
+        assertEquals(1, response.getSuccess());
+        assertEquals(2, response.getFailed());
+        verify(registry, times(1)).findByPhysicalTable("meta_target");
+        verify(jdbcTemplate, times(0)).queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class));
+    }
+
+    @Test
     void missingReferenceFailsEveryDependentRow() {
         when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class)))
                 .thenReturn(0);
@@ -217,6 +239,68 @@ class MetaTableDataImporterTest {
         assertEquals(2, response.getSuccess());
 
         assertThrows(MetaTableException.class, () -> importJson("{\"name\":\"a\"}"));
+    }
+
+    @Test
+    void omittedVisibleAndHiddenOwnersDefaultToTheImportingUser() {
+        for (boolean hidden : List.of(false, true)) {
+            org.mockito.Mockito.clearInvocations(jdbcTemplate);
+            MetaColumn owner = column("owner", "负责人", MetaColumnType.INTEGER);
+            owner.setOwnerColumn(true);
+            owner.setRequired(true);
+            owner.setHidden(hidden);
+            List<MetaColumn> columns = List.of(column("name", "名称", MetaColumnType.STRING), owner);
+
+            ImportResponse result = importCsv(columns, "name\na\n");
+
+            assertEquals(1, result.getSuccess(), result.getErrors().toString());
+            ArgumentCaptor<SqlParameterSource[]> batch = ArgumentCaptor.forClass(SqlParameterSource[].class);
+            verify(jdbcTemplate).batchUpdate(anyString(), batch.capture());
+            assertEquals(9L, batch.getValue()[0].getValue("owner"));
+        }
+    }
+
+    @Test
+    void explicitHiddenOwnerStillRejectsTheCallerValue() {
+        MetaColumn owner = column("owner", "负责人", MetaColumnType.INTEGER);
+        owner.setOwnerColumn(true);
+        owner.setHidden(true);
+
+        ImportResponse result = importJson(List.of(owner), "[{\"owner\":9}]");
+
+        assertEquals(1, result.getFailed());
+        assertTrue(result.getErrors().getFirst().contains("不允许写入"));
+        verify(jdbcTemplate, times(0)).batchUpdate(anyString(), any(SqlParameterSource[].class));
+    }
+
+    @Test
+    void csvExportThenImportPreservesFormulaTextApostrophesAndWhitespace() {
+        List<String> values = List.of("@handle", "=1+1", "+formula", "-formula", "\ttext", "\rtext",
+                "'@literal", "'plain", "''twice", "  spaced  ", "-12.50", "comma,quote\"");
+        MetaColumn name = column("name", "名称", MetaColumnType.STRING);
+        name.setListVisible(true);
+        List<MetaColumn> columns = List.of(name);
+        when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), columns)));
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class)))
+                .thenReturn((long) values.size());
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            rows.add(Map.of("id", (long) i + 1, "name", values.get(i)));
+        }
+        when(jdbcTemplate.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(rows);
+        MetaTableDataExporter exporter = new MetaTableDataExporter(jdbcTemplate, registry, validator, properties, mock(
+                MetaDataScopeFilter.class), referencePolicy);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        exporter.export("t1", MetaDataFormat.CSV, out);
+
+        ImportResponse result = importCsv(columns, out.toString(StandardCharsets.UTF_8));
+
+        assertEquals(values.size(), result.getSuccess(), result.getErrors().toString());
+        ArgumentCaptor<SqlParameterSource[]> batch = ArgumentCaptor.forClass(SqlParameterSource[].class);
+        verify(jdbcTemplate).batchUpdate(anyString(), batch.capture());
+        for (int i = 0; i < values.size(); i++) {
+            assertEquals(values.get(i), batch.getValue()[i].getValue("name"));
+        }
     }
 
     private ImportResponse importCsv(List<MetaColumn> columns, String csv) {

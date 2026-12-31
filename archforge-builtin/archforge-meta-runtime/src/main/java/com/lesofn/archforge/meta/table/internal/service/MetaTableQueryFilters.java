@@ -52,10 +52,10 @@ final class MetaTableQueryFilters {
                 throw new MetaTableException(MetaTableErrorCode.META_QUERY_PARAM_INVALID, "隐藏字段不允许筛选: " +
                         column.getColumnCode());
             }
-            if (value == null || isEmptyFilterValue(value)) {
-                continue;
-            }
             if (!column.isSearchableColumn()) {
+                throw new MetaTableException(MetaTableErrorCode.META_QUERY_PARAM_INVALID, "字段不可筛选: " + column.getColumnCode());
+            }
+            if (value == null || isEmptyFilterValue(value)) {
                 continue;
             }
             // never derived from the key: a tab or quote in it would end the parameter name and continue as SQL

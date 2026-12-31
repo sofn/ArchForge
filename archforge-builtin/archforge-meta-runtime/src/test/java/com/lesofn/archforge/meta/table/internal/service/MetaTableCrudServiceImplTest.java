@@ -23,6 +23,7 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -52,7 +53,7 @@ class MetaTableCrudServiceImplTest {
         service = new MetaTableCrudServiceImpl(jdbcTemplate, registry, mock(
                 MetaTableValidator.class), mock(
                         MetaTableDataInserter.class), mock(MetaTableDataExporter.class), mock(
-                                MetaTableDataImporter.class), dataScopeFilter);
+                                MetaTableDataImporter.class), dataScopeFilter, new MetaTableReferencePolicy(registry, jdbcTemplate, dataScopeFilter));
     }
 
     @Test
@@ -280,7 +281,7 @@ class MetaTableCrudServiceImplTest {
         MetaTableDataInserter inserter = org.mockito.Mockito.mock(MetaTableDataInserter.class);
         MetaTableCrudServiceImpl svc = new MetaTableCrudServiceImpl(jdbcTemplate, registry, mock(
                 MetaTableValidator.class), inserter, mock(MetaTableDataExporter.class), mock(MetaTableDataImporter.class), mock(
-                        MetaDataScopeFilter.class));
+                        MetaDataScopeFilter.class), mock(MetaTableReferencePolicy.class));
         when(inserter.insert(org.mockito.ArgumentMatchers.eq(table), any(), org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.eq(9L))).thenReturn(1L);
 

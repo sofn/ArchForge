@@ -4,6 +4,20 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Meta tables
 
+- **Automatic index backfill:** creation and evolution create BTREE indexes for ungrouped owner, department and
+  REFERENCE fields even with the explicit index checkbox off; unchecking it retains the automatic index.
+  Unchanged legacy tables are not rebuilt at startup. Identify those columns from their definitions and add a
+  reviewed Flyway migration, for example `CREATE INDEX IF NOT EXISTS idx_meta_orders_owner_id ON meta_orders
+  (owner_id);` (repeat for department/reference fields; respect PostgreSQL's 63-byte index-name limit).
+  `archforge meta ddl` shows the effective indexes for self-created tables and skips managed tables, whose DDL
+  remains with the owning module.
+
+- **Upgrade ordering:** backend #26 must merge before #29 so V31/V32 are available before V33 reaches a retained
+  database. The combined main artifact applies the migrations in order; standalone #29 artifacts are for
+  disposable databases. See [Flyway ordering](specs/flyway.md). Ship the designer confirmation fix in
+  [ArchForgeAdmin #7](https://github.com/sofn/ArchForgeAdmin/pull/7) before or together with backend #29: confirmed
+  schema previews submit `force: true`.
+
 - **Designer operations require `meta-table:design`.** Grant this permission to roles that manage definitions,
   inspect physical tables, or export migrations. Code generation retains `meta-table:generate`. Runtime row
   permissions and the old global `meta-table:list/add/edit/remove` grants do not authorize designer operations.

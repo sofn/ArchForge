@@ -108,6 +108,9 @@ public class MetaTableAdminServiceImpl implements MetaTableAdminService {
             existing.setStatus(table.getStatus());
         }
         if (table.getWriteEnabled() != null) {
+            if (Boolean.TRUE.equals(table.getWriteEnabled()) && existing.isManagedTable()) {
+                validator.validateWritableHiddenColumns(findColumns(id));
+            }
             existing.setWriteEnabled(table.getWriteEnabled());
         }
         saveGuarded(existing);

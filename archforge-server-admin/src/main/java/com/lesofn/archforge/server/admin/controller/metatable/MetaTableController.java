@@ -195,7 +195,9 @@ public class MetaTableController {
         };
         // Export fully into a temp file before touching response headers/body: a mid-export failure must
         // surface as the standard error envelope, never as HTTP 200 with a truncated/corrupt download.
-        Path tempFile = Files.createTempFile("meta-export-", suffix);
+        Path tempFile = Files.createTempFile("meta-export-", suffix,
+                java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
         try {
             try (OutputStream out = Files.newOutputStream(tempFile)) {
                 metaTableCrudService.export(tableCode, dataFormat, filterMap, out);

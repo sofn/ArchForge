@@ -77,11 +77,35 @@ class MetaTableAdminServiceImplTest {
     }
 
     private MetaTableAdminServiceImpl serviceWith(MockEnvironment environment) {
+        return serviceWith(environment, mock(MetaTableValidator.class));
+    }
+
+    private MetaTableAdminServiceImpl serviceWith(MockEnvironment environment, MetaTableValidator validator) {
         NamedParameterJdbcTemplate jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         when(jdbcTemplate.getJdbcOperations()).thenReturn(jdbcOperations);
         return new MetaTableAdminServiceImpl(metaTableRepository, metaColumnRepository, mock(
-                MetaTableDdlGenerator.class), mock(
-                        MetaTableValidator.class), jdbcTemplate, schemaDiffEngine, alterTableDdlGenerator, migrationService, new DefinitionWriteGuard(environment));
+                MetaTableDdlGenerator.class), validator, jdbcTemplate, schemaDiffEngine, alterTableDdlGenerator, migrationService, new DefinitionWriteGuard(environment));
+    }
+
+    @Test
+    void enablingManagedWritesRejectsAnUnfillableHiddenFieldBeforeSaving() {
+        existing.setTablePrefix("");
+        existing.setWriteEnabled(false);
+        MetaColumn hidden = existingColumn();
+        hidden.setColumnCode("secret");
+        hidden.setHidden(true);
+        hidden.setNullable(false);
+        hidden.setDefaultValue(null);
+        when(metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(TABLE_ID)).thenReturn(List.of(hidden));
+        MetaTable patch = incoming();
+        patch.setWriteEnabled(true);
+
+        MetaTableException error = assertThrows(MetaTableException.class,
+                () -> serviceWith(new MockEnvironment(), new MetaTableValidator()).updateMeta(TABLE_ID, patch, 1L));
+
+        org.junit.jupiter.api.Assertions.assertTrue(error.getErrorInfo().getMsg().contains("secret"));
+        org.junit.jupiter.api.Assertions.assertFalse(existing.isWriteEnabledColumn());
+        verify(metaTableRepository, never()).saveAndFlush(any(MetaTable.class));
     }
 
     @Test

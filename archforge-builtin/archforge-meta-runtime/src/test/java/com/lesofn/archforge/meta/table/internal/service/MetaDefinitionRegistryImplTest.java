@@ -15,6 +15,8 @@ import com.lesofn.archforge.meta.table.api.domain.MetaColumn;
 import com.lesofn.archforge.meta.table.api.domain.MetaColumnType;
 import com.lesofn.archforge.meta.table.api.domain.MetaTable;
 import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableSnapshot;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
@@ -111,6 +113,33 @@ class MetaDefinitionRegistryImplTest {
 
         assertTrue(registry.findByPhysicalTable("meta_orders").isPresent());
         assertTrue(registry.findByPhysicalTable("other_orders").isEmpty());
+    }
+
+    @Test
+    void pinnedReferenceValidationAndJoinsNeverReadDefinitionRepositories() {
+        registry.pin();
+        org.mockito.Mockito.clearInvocations(tableRepository, columnRepository);
+        org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc = mock(
+                org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.class);
+        com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter scope = mock(
+                com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter.class);
+        when(scope.buildClause(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString())).thenReturn("");
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(1);
+        MetaTableReferencePolicy policy = new MetaTableReferencePolicy(registry, jdbc, scope);
+        MetaColumn ref = column("order_id");
+        ref.setDataType(MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_orders");
+        ref.setReferenceColumn("id");
+        ref.setDisplayExpression("ref.name");
+
+        new MetaTableValidator(policy).validateReferenceValue(ref, 1L);
+        assertEquals("", policy.joinScope(ref, "ref_order_id",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()));
+
+        org.mockito.Mockito.verifyNoInteractions(tableRepository, columnRepository);
     }
 
     private static MetaTable table(long id, String code) {

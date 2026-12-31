@@ -50,7 +50,7 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
 
     private static final List<String> CODES = List.of(
             "p1itnotnull", "p1itbackfill", "p1itlossy", "p1itwiden", "p1ituq", "p1itreadd", "p1itlock",
-            "p1itmulti", "p1itdel");
+            "p1itmulti", "p1itdel", "p1itauto");
 
     @Qualifier("metaTableJdbcTemplate")
     @Autowired
@@ -204,6 +204,40 @@ class MetaTableSchemaEvolutionIntegrationTest extends AbstractIntegrationTest {
         adminService.update(id, renameTo(adminService.findById(id)), withLegacyAgain, 1L);
 
         assertEquals(2, probe.countColumns(id));
+    }
+
+    @Test
+    void evolutionCreatesAndRetainsScopeAndReferenceIndexes() {
+        Long id = createTable("p1itauto", stringColumn("name", null));
+        List<MetaColumn> columns = new ArrayList<>(adminService.findColumns(id));
+        MetaColumn owner = baseColumn("owner_id", MetaColumnType.INTEGER);
+        owner.setOwnerColumn(true);
+        MetaColumn dept = baseColumn("dept_id", MetaColumnType.INTEGER);
+        dept.setTenantColumn(true);
+        MetaColumn ref = baseColumn("ref_id", MetaColumnType.REFERENCE);
+        ref.setReferenceTable("meta_p1itauto");
+        ref.setReferenceColumn("id");
+        ref.setDisplayExpression("ref.name");
+        columns.addAll(List.of(owner, dept, ref));
+
+        adminService.update(id, renameTo(adminService.findById(id)), columns, 1L);
+        assertAutomaticIndexes();
+        columns = adminService.findColumns(id);
+        columns.forEach(c -> c.setIndex(true));
+        adminService.update(id, renameTo(adminService.findById(id)), columns, 1L);
+        columns = adminService.findColumns(id);
+        columns.forEach(c -> c.setIndex(false));
+        adminService.update(id, renameTo(adminService.findById(id)), columns, 1L);
+        assertAutomaticIndexes();
+    }
+
+    private void assertAutomaticIndexes() {
+        List<String> indexes = jdbc.getJdbcOperations().queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'meta_p1itauto'",
+                String.class);
+        for (String code : List.of("owner_id", "dept_id", "ref_id")) {
+            assertTrue(indexes.contains("idx_meta_p1itauto_" + code), indexes.toString());
+        }
     }
 
     @Test

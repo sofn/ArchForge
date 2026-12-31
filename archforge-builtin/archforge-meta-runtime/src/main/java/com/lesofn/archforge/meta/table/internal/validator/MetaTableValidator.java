@@ -12,7 +12,7 @@ import com.lesofn.archforge.meta.table.api.errors.MetaTableErrorCode;
 import com.lesofn.archforge.meta.table.api.errors.MetaTableException;
 import com.lesofn.archforge.common.error.manager.ErrorInfo;
 import com.lesofn.archforge.meta.table.api.service.DictionaryProvider;
-import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
+import com.lesofn.archforge.meta.table.internal.util.MetaTableRowDefaults;
 import com.lesofn.archforge.meta.table.internal.util.DisplayExpression;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
 import java.math.BigDecimal;
@@ -31,15 +31,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PGobject;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,21 +47,22 @@ import org.springframework.stereotype.Component;
 public class MetaTableValidator {
 
     private DictionaryProvider dictionaryProvider;
-    private NamedParameterJdbcTemplate jdbcTemplate;
     private MetaTableRepository metaTableRepository;
     private MetaColumnRepository metaColumnRepository;
-    private MetaDataScopeFilter dataScopeFilter;
+    private final @Nullable MetaTableReferencePolicy referencePolicy;
+
+    /** Offline definition validation does not access row data. */
+    public MetaTableValidator() {
+        this.referencePolicy = null;
+    }
+
+    @Autowired
+    public MetaTableValidator(MetaTableReferencePolicy referencePolicy) {
+        this.referencePolicy = referencePolicy;
+    }
 
     @Autowired(required = false)
     public void setDictionaryProvider(DictionaryProvider dictionaryProvider) { this.dictionaryProvider = dictionaryProvider; }
-
-    @Autowired(required = false)
-    public void setDataScopeFilter(MetaDataScopeFilter dataScopeFilter) { this.dataScopeFilter = dataScopeFilter; }
-
-    @Autowired(required = false)
-    public void setJdbcTemplate(@Qualifier("metaTableJdbcTemplate") NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     @Autowired(required = false)
     public void setMetaTableRepository(MetaTableRepository metaTableRepository) {
@@ -132,6 +131,21 @@ public class MetaTableValidator {
             validateIndexGroup(column, columns, groupNames);
         }
         validateReferenceTargets(table, columns);
+        if (!table.isManagedTable() || table.isWriteEnabledColumn()) {
+            validateWritableHiddenColumns(columns);
+        }
+    }
+
+    /** Writable rows must be able to omit hidden fields; only the effective owner is filled by the server. */
+    public void validateWritableHiddenColumns(List<MetaColumn> columns) {
+        String ownerCode = MetaTableRowDefaults.ownerColumn(columns).map(MetaColumn::getColumnCode).orElse(null);
+        for (MetaColumn column : columns) {
+            String defaultValue = column.getDefaultValue();
+            if (column.isHiddenColumn() && (Boolean.TRUE.equals(column.getRequired()) || !column.isNullableColumn()) &&
+                    (defaultValue == null || defaultValue.isEmpty()) && !Objects.equals(ownerCode, column.getColumnCode())) {
+                throw typeInvalid("隐藏字段 " + column.getColumnCode() + " 必须允许为空或设置默认值");
+            }
+        }
     }
 
     /** 校验数据行值：未知键与隐藏字段拒绝，系统审计键和关联显示别名静默忽略。 */
@@ -486,6 +500,11 @@ public class MetaTableValidator {
      * caller's data scope on the target meta table. Shared by row CRUD and import.
      */
     public void validateReferenceValue(MetaColumn column, Object value) {
+        validateReferenceValue(column, value, referencePolicy == null ? Optional.empty() : referencePolicy.resolve(column));
+    }
+
+    public void validateReferenceValue(MetaColumn column, Object value,
+            Optional<MetaTableReferencePolicy.ReferenceTarget> target) {
         long id;
         try {
             id = parseLong(value);
@@ -493,38 +512,8 @@ public class MetaTableValidator {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() +
                     " 引用值必须是整数 id: " + value);
         }
-        if (jdbcTemplate == null) {
-            return;
-        }
-        String table = column.getReferenceTable();
-        String refColumn = column.getReferenceColumn();
-        if (table == null || table.isEmpty() || refColumn == null || refColumn.isEmpty()) {
-            throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, column.getColumnName() + " 关联配置不完整");
-        }
-        if (SqlIdentifier.isPlatformTableName(table) || !refColumn.matches("[a-z][a-z0-9_]{0,62}")) {
-            throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, column.getColumnName() +
-                    " 不允许关联平台表或非法列");
-        }
-        MapSqlParameterSource params = new MapSqlParameterSource("id", id);
-        MetaTable target = metaTableRepository == null ? null
-                : metaTableRepository.findAllByDeletedFalse().stream()
-                        .filter(candidate -> candidate.isEnabled() && table.equals(candidate.physicalTableName()))
-                        .findFirst().orElse(null);
-        if (target == null || target.getId() == null || metaColumnRepository == null) {
-            throw new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, column.getColumnName() +
-                    " 关联目标未登记或未启用: " + table);
-        }
-        List<MetaColumn> targetColumns = metaColumnRepository.findByTableIdAndDeletedFalseOrderBySortAsc(
-                Objects.requireNonNull(target.getId()));
-        String scopeClause = dataScopeFilter == null ? ""
-                : dataScopeFilter.buildClause(
-                        targetColumns, "ref", params, "refds_");
-        String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(table) + " ref WHERE ref." +
-                SqlIdentifier.quote(refColumn) + " = :id AND ref.deleted = 0" + scopeClause;
-        Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
-        if (count == null || count == 0) {
-            throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() +
-                    " 引用的记录不存在、已删除或不在数据范围内: " + id);
+        if (referencePolicy != null) {
+            referencePolicy.validate(column, id, target);
         }
     }
 

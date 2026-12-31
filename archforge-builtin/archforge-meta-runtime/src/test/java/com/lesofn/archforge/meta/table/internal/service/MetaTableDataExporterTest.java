@@ -24,6 +24,7 @@ import com.lesofn.archforge.meta.table.api.service.MetaDefinitionRegistry.TableS
 import com.lesofn.archforge.meta.table.internal.config.MetaTableTransferProperties;
 import com.lesofn.archforge.meta.table.internal.datascope.MetaDataScopeFilter;
 import com.lesofn.archforge.meta.table.internal.validator.MetaTableValidator;
+import com.lesofn.archforge.meta.table.internal.validator.MetaTableReferencePolicy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -62,7 +63,8 @@ class MetaTableDataExporterTest {
         MetaDataScopeFilter dataScopeFilter = mock(MetaDataScopeFilter.class);
         when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class))).thenReturn("");
         when(dataScopeFilter.buildClause(any(), anyString(), any(MapSqlParameterSource.class), anyString())).thenReturn("");
-        exporter = new MetaTableDataExporter(jdbcTemplate, registry, new MetaTableValidator(), properties, dataScopeFilter);
+        MetaTableReferencePolicy policy = new MetaTableReferencePolicy(registry, jdbcTemplate, dataScopeFilter);
+        exporter = new MetaTableDataExporter(jdbcTemplate, registry, new MetaTableValidator(), properties, dataScopeFilter, policy);
         when(registry.find("t1")).thenReturn(Optional.of(new TableSnapshot(stubTable(), nameColumns())));
         when(jdbcTemplate.queryForObject(contains("COUNT(*)"), any(SqlParameterSource.class), eq(Long.class)))
                 .thenReturn(2L);

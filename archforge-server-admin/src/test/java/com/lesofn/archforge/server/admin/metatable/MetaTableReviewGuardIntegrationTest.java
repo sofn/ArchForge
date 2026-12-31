@@ -293,6 +293,7 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
         price.setPrecision(10);
         price.setScale(2);
         price.setNullable(true);
+        price.setSearchable(false);
         MetaTable table = createTable("rv_data", List.of(name, note, price));
         String code = table.getTableCode();
         assertEquals(Integer.valueOf(1), jdbc.queryForObject(
@@ -317,6 +318,9 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
         Answer typoFilter = post("/admin/meta-table/" + code + "/data", token, Map.of("filters", Map.of("phnoe", "138")));
         assertBusinessError(typoFilter);
         assertBusinessError(post("/admin/meta-table/" + code + "/data", token, Map.of("filters", Map.of("phnoe", ""))));
+        assertBusinessError(post("/admin/meta-table/" + code + "/data", token, Map.of("filters", Map.of("price", ""))));
+        assertBusinessError(get("/admin/meta-table/" + code + "/export?filters=" +
+                URLEncoder.encode("{\"price\":\"1\"}", StandardCharsets.UTF_8), token));
         assertBusinessError(post("/admin/meta-table/" + code + "/data", token, Map.of("filters", Map.of("note", ""))));
         assertBusinessError(post("/admin/meta-table/" + code + "/data", token, Map.of("filters", Map.of("note", "s"))));
         assertBusinessError(post("/admin/meta-table/" + code + "/data", token, Map.of("orderBy", "note")));
@@ -456,9 +460,9 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void onlySelfInsertDefaultsRequiredVisibleAndHiddenOwnersAndRejectsExplicitHiddenWrites() {
+    void onlySelfInsertAndImportDefaultOwnersAndRejectExplicitHiddenWrites() {
         String token = loginUser("rv_owner_self", 5, List.of("rv_owner_visible:add", "rv_owner_visible:list",
-                "rv_owner_hidden:add", "rv_owner_hidden:list"));
+                "rv_owner_visible:import", "rv_owner_hidden:add", "rv_owner_hidden:list", "rv_owner_hidden:import"));
         Long uid = jdbc.queryForObject("SELECT user_id FROM sys_user WHERE username = 'rv_owner_self'", Long.class);
         for (boolean hidden : new boolean[] {
                 false, true
@@ -478,20 +482,64 @@ class MetaTableReviewGuardIntegrationTest extends AbstractIntegrationTest {
 
             Long id = assertCreated(post("/admin/meta-table/" + code + "/data/create", token, Map.of("name", "mine")));
             assertEquals(uid, jdbc.queryForObject("SELECT owner_id FROM meta_" + code + " WHERE id = ?", Long.class, id));
+            Answer imported = importCsv(code, token, "name\nimported\n");
+            assertSuccess(imported);
+            assertEquals(1, JSON.readTree(imported.body()).path("data").path("success").asInt(), imported.body());
+            assertEquals(uid, jdbc.queryForObject("SELECT owner_id FROM meta_" + code + " WHERE name = 'imported'",
+                    Long.class));
             jdbc.update("INSERT INTO meta_" + code + "(name, owner_id, deleted) VALUES ('other', 999999, 0)");
             Answer list = post("/admin/meta-table/" + code + "/data", token, Map.of("pageSize", 20));
             assertSuccess(list);
             JsonNode rows = JSON.readTree(list.body()).path("data").path("list");
-            assertEquals(1, rows.size(), list.body());
-            assertEquals("mine", rows.get(0).path("name").asString());
+            assertEquals(2, rows.size(), list.body());
             if (hidden) {
                 assertFalse(rows.get(0).has("owner_id"), list.body());
                 Answer explicit = post("/admin/meta-table/" + code + "/data/create", token,
                         Map.of("name", "blocked", "owner_id", Objects.requireNonNull(uid)));
                 assertBusinessError(explicit);
                 assertTrue(messageOf(explicit).contains("已隐藏"), explicit.body());
+                Answer explicitImport = importCsv(code, token, "name,owner_id\nblocked," + uid + "\n");
+                assertSuccess(explicitImport);
+                assertEquals(1, JSON.readTree(explicitImport.body()).path("data").path("failed").asInt(), explicitImport
+                        .body());
             }
         }
+    }
+
+    @Test
+    void hiddenNonNullFieldWithoutDefaultRejectsBeforeCreatingPhysicalTable() {
+        String token = loginUser("rv_hidden_design", 1, List.of("meta-table:design"));
+        Map<String, Object> hidden = columnPayload("secret", "内部字段", "STRING");
+        hidden.put("nullable", false);
+        hidden.put("hidden", true);
+
+        Answer answer = post("/admin/meta-table/create", token,
+                Map.of("tableCode", "rv_invalid_hidden", "tableName", "invalid", "columns", List.of(hidden)));
+
+        assertBusinessError(answer);
+        assertTrue(messageOf(answer).contains("secret"), answer.body());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pg_tables WHERE tablename = 'meta_rv_invalid_hidden'",
+                Integer.class));
+    }
+
+    @Test
+    void csvHttpRoundTripPreservesFormulaPrefixesLiteralApostrophesAndWhitespace() {
+        createTable("rv_csv_text", List.of(stringCol("name", 64)));
+        String token = loginUser("rv_csv_text_user", 1, List.of("rv_csv_text:export", "rv_csv_text:import"));
+        List<String> values = List.of("@handle", "=1+1", "+formula", "-formula", "'@literal", "'plain", "''twice",
+                "  whitespace  ", "-12.50", "comma,quote\"");
+        for (String value : values) {
+            jdbc.update("INSERT INTO meta_rv_csv_text(name, deleted) VALUES (?, 0)", value);
+        }
+        Answer exported = get("/admin/meta-table/rv_csv_text/export", token);
+        assertEquals(200, exported.status(), exported.body());
+        jdbc.update("DELETE FROM meta_rv_csv_text");
+
+        Answer imported = importCsv("rv_csv_text", token, exported.body());
+
+        assertSuccess(imported);
+        assertEquals(values.size(), JSON.readTree(imported.body()).path("data").path("success").asInt(), imported.body());
+        assertEquals(values, jdbc.queryForList("SELECT name FROM meta_rv_csv_text ORDER BY id", String.class));
     }
 
     private void assertExcelReferenceDisplays(String token, boolean ownVisible) throws Exception {
