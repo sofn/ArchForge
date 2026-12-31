@@ -46,13 +46,14 @@ class MetaTableDataImporterTest {
     private MetaTableDataImporter importer;
     private MetaTableValidator validator;
     private MetaTableReferencePolicy referencePolicy;
+    private MetaDataScopeFilter scope;
 
     @BeforeEach
     void setUp() {
         jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         registry = mock(MetaDefinitionRegistry.class);
         properties = new MetaTableTransferProperties();
-        MetaDataScopeFilter scope = mock(MetaDataScopeFilter.class);
+        scope = mock(MetaDataScopeFilter.class);
         when(scope.buildClause(any(), anyString(), any(MapSqlParameterSource.class), anyString())).thenReturn("");
         referencePolicy = new MetaTableReferencePolicy(registry, jdbcTemplate, scope);
         validator = new MetaTableValidator(referencePolicy);
@@ -185,7 +186,41 @@ class MetaTableDataImporterTest {
 
         assertEquals(3, response.getSuccess());
         verify(registry, times(1)).findByPhysicalTable("meta_target");
+        verify(scope, times(1)).buildClause(any(), eq("ref"), any(MapSqlParameterSource.class), eq("refds_"));
         verify(jdbcTemplate, times(3)).queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class));
+    }
+
+    @Test
+    void referenceQueryScopeIsCompiledPerImportAndValuesRemainBound() {
+        when(jdbcTemplate.queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class))).thenReturn(1);
+        java.util.concurrent.atomic.AtomicLong user = new java.util.concurrent.atomic.AtomicLong(42L);
+        when(scope.buildClause(any(), eq("ref"), any(MapSqlParameterSource.class), eq("refds_"))).thenAnswer(call -> {
+            MapSqlParameterSource params = call.getArgument(2);
+            params.addValue("refds_dsUid", user.get());
+            return " AND ref.owner_id = :refds_dsUid";
+        });
+        assertEquals(2, importCsv(refColumns(), "ref,name\n7,a\n7,b\n").getSuccess());
+        user.set(99L);
+        assertEquals(1, importCsv(refColumns(), "ref,name\n7,c\n").getSuccess());
+
+        ArgumentCaptor<SqlParameterSource> params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        verify(jdbcTemplate, times(2)).queryForObject(anyString(), params.capture(), eq(Integer.class));
+        assertEquals(42L, params.getAllValues().get(0).getValue("refds_dsUid"));
+        assertEquals(99L, params.getAllValues().get(1).getValue("refds_dsUid"));
+        assertEquals(7L, params.getAllValues().get(0).getValue("id"));
+        verify(scope, times(2)).buildClause(any(), eq("ref"), any(MapSqlParameterSource.class), eq("refds_"));
+    }
+
+    @Test
+    void invalidReferenceIdentifiersNeverReachTheDefinitionRegistryOrJdbc() {
+        List<MetaColumn> columns = refColumns();
+        columns.getFirst().setReferenceTable("meta_target; DROP TABLE target");
+
+        ImportResponse response = importCsv(columns, "ref,name\n7,a\n");
+
+        assertEquals(1, response.getFailed());
+        verify(registry, times(0)).findByPhysicalTable(anyString());
+        verify(jdbcTemplate, times(0)).queryForObject(anyString(), any(SqlParameterSource.class), eq(Integer.class));
     }
 
     @Test

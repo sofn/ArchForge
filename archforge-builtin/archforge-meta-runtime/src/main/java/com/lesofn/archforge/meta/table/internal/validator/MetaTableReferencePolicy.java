@@ -9,6 +9,7 @@ import com.lesofn.archforge.meta.table.internal.util.DisplayExpression;
 import com.lesofn.archforge.meta.table.internal.util.SqlIdentifier;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -19,7 +20,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class MetaTableReferencePolicy {
 
-    public record ReferenceTarget(String physicalTable, String referenceColumn, List<MetaColumn> columns) {
+    /** Immutable query and scope snapshot for one resolved target in one caller's request. */
+    public static final class ReferenceTarget {
+        private final List<MetaColumn> columns;
+        private final String countSql;
+        private final Map<String, Object> scopeValues;
+
+        private ReferenceTarget(List<MetaColumn> columns, String countSql, Map<String, Object> scopeValues) {
+            this.columns = columns;
+            this.countSql = countSql;
+            this.scopeValues = Map.copyOf(scopeValues);
+        }
     }
 
     private final MetaDefinitionRegistry registry;
@@ -48,27 +59,32 @@ public class MetaTableReferencePolicy {
             return Optional.empty();
         }
         return registry.findByPhysicalTable(table).filter(target -> target.table().isEnabled())
-                .map(target -> new ReferenceTarget(table, referenceColumn, target.columns()));
+                .map(target -> compile(table, referenceColumn, target.columns()));
     }
 
     public void validate(MetaColumn column, long id, Optional<ReferenceTarget> resolved) {
         ReferenceTarget target = resolved.orElseThrow(
                 () -> new MetaTableException(MetaTableErrorCode.META_REFERENCE_CONFIG_INVALID, column.getColumnName() +
                         " 关联目标未登记、未启用或配置非法: " + column.getReferenceTable()));
-        MapSqlParameterSource params = new MapSqlParameterSource("id", id);
-        String scope = dataScopeFilter.buildClause(target.columns(), "ref", params, "refds_");
-        String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(target.physicalTable()) + " ref WHERE ref." +
-                SqlIdentifier.quote(target.referenceColumn()) + " = :id AND ref.deleted = 0" + scope;
-        Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
+        MapSqlParameterSource params = new MapSqlParameterSource().addValues(target.scopeValues).addValue("id", id);
+        Integer count = jdbcTemplate.queryForObject(target.countSql, params, Integer.class);
         if (count == null || count == 0) {
             throw new MetaTableException(MetaTableErrorCode.META_COLUMN_VALUE_INVALID, column.getColumnName() +
                     " 引用的记录不存在、已删除或不在数据范围内: " + id);
         }
     }
 
+    private ReferenceTarget compile(String table, String referenceColumn, List<MetaColumn> columns) {
+        MapSqlParameterSource scopeParams = new MapSqlParameterSource();
+        String scope = dataScopeFilter.buildClause(columns, "ref", scopeParams, "refds_");
+        String sql = "SELECT COUNT(*) FROM " + SqlIdentifier.quote(table) + " ref WHERE ref." +
+                SqlIdentifier.quote(referenceColumn) + " = :id AND ref.deleted = 0" + scope;
+        return new ReferenceTarget(columns, sql, scopeParams.getValues());
+    }
+
     public String joinScope(MetaColumn column, String alias, MapSqlParameterSource params) {
-        return resolve(column).filter(target -> !referencesHiddenColumn(column, target.columns()))
-                .map(target -> dataScopeFilter.buildClause(target.columns(), alias, params,
+        return resolve(column).filter(target -> !referencesHiddenColumn(column, target.columns))
+                .map(target -> dataScopeFilter.buildClause(target.columns, alias, params,
                         "dsr_" + column.getColumnCode() + "_"))
                 .orElse(" AND 1 = 0");
     }
