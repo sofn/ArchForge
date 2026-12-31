@@ -34,6 +34,11 @@ import org.springframework.web.client.RestClient;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @Tag("slow")
 class RestClientIntegrationTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
 
     @LocalServerPort
     int port;
@@ -104,7 +109,8 @@ class RestClientIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Order(1)
     void login() {
-        Map<String, Object> response = post("/admin/auth/login", Map.of("username", "admin", "password", "admin123"));
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
+        Map<String, Object> response = post("/admin/auth/login", Map.of("username", "admin", "password", FIXTURE_PASSWORD));
         assertEquals(0, response.get("code"));
         @SuppressWarnings("unchecked")
         Map<String, Object> data = dataOf(response);

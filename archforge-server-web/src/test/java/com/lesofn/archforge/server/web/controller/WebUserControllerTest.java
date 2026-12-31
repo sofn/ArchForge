@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.lesofn.archforge.infrastructure.auth.LoginContext;
+import com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy;
+import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.user.api.domain.SysUser;
 import com.lesofn.archforge.user.api.service.SysUserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,13 +35,16 @@ class WebUserControllerTest {
     @Mock
     private PasswordEncoder passwordEncoderPort;
 
+    @Mock
+    private com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker revoker;
+    @Mock
+    private com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator coordinator;
+    private WebUserController controller;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        WebUserController controller = new WebUserController(sysUserService, passwordEncoderPort, org.mockito.Mockito.mock(
-                com.lesofn.archforge.infrastructure.auth.service.UserSessionRevoker.class), org.mockito.Mockito.mock(
-                        com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator.class));
+        controller = new WebUserController(sysUserService, passwordEncoderPort, revoker, coordinator, new PasswordLifecyclePolicy(new ArchForgeProperties()));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         LoginContext.setWebUser(7L, "alice");
     }
@@ -78,6 +83,27 @@ class WebUserControllerTest {
                 .content("{\"nickname\":\"New name\",\"avatar\":\"javascript:alert(1)\"}"))
                 .andExpect(status().isBadRequest());
         verify(sysUserService, never()).updateOwnProfile(any(), any(), any());
+    }
+
+    @Test
+    void unchangedPasswordCannotWriteOrRevoke() {
+        SysUser user = new SysUser();
+        user.setUserId(7L);
+        user.prepareForCreate("encoded-current");
+        when(sysUserService.findById(7L)).thenReturn(Optional.of(user));
+        when(passwordEncoderPort.matches("Old-Passw0rd", "encoded-current")).thenReturn(true);
+        when(coordinator.withUserLock(any(), any())).thenAnswer(invocation -> {
+            java.util.function.Supplier<?> action = invocation.getArgument(1);
+            return action.get();
+        });
+        com.lesofn.archforge.server.web.dto.WebChangePasswordRequest request = new com.lesofn.archforge.server.web.dto.WebChangePasswordRequest();
+        request.setOldPassword("Old-Passw0rd");
+        request.setNewPassword("Old-Passw0rd");
+        request.setConfirmPassword("Old-Passw0rd");
+        org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.server.web.errors.WebAuthException.class,
+                () -> controller.changePassword(request));
+        verify(sysUserService, never()).updatePassword(any(), any());
+        verify(revoker, never()).revokeAll(any());
     }
 
 }

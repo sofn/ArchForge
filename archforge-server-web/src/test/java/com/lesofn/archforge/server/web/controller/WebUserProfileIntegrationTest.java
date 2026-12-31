@@ -29,7 +29,7 @@ class WebUserProfileIntegrationTest extends AbstractWebIntegrationTest {
         user.setUsername(username);
         user.setNickname("Before");
         user.setEmail(username + "@example.com");
-        user.prepareForCreate(encoder.encode("Old-Passw0rd"));
+        user.changePassword(encoder.encode("Old-Passw0rd"));
         users.create(user);
         String password = user.getPassword();
         JsonNode login = JSON.readTree(restClient().post().uri("/web/login").contentType(MediaType.APPLICATION_JSON)

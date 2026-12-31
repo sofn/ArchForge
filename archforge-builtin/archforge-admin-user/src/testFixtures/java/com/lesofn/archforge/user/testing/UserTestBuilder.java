@@ -39,7 +39,7 @@ public final class UserTestBuilder {
 
     /** The value must already be encoded; builders never encode passwords themselves. */
     public UserTestBuilder withEncodedPassword(String encodedPassword) {
-        user.setPassword(encodedPassword);
+        user.changePassword(encodedPassword);
         return this;
     }
 
@@ -97,7 +97,7 @@ public final class UserTestBuilder {
             user.setNickname("用户" + seq);
         }
         if (user.getPassword() == null) {
-            user.setPassword("{noop}password-" + seq);
+            user.changePassword("{noop}password-" + seq);
         }
         if (user.getStatus() == null) {
             user.setStatus(UserStatusEnum.NORMAL.getValue());

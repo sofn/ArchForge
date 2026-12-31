@@ -184,6 +184,7 @@ dependencies {
         exclude(group = "org.springframework.boot", module = "spring-boot-starter-logging")
     }
     api("org.springframework.security:spring-security-crypto")
+    implementation("com.eatthepath:java-otp")
     
     // 添加log4j2依赖
     api("org.springframework.boot:spring-boot-starter-log4j2") {

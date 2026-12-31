@@ -134,7 +134,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
         record.setUserAgent(request.getHeader("User-Agent"));
         record.setIp(realIp(request));
         Object errorUri = original.getAttribute(ERROR_URI_ATTRIBUTE);
-        record.setApi(errorUri instanceof String uri ? uri : path);
+        String api = errorUri instanceof String uri ? uri : path;
+        record.setApi(api);
 
         if (request instanceof RequestLogRequestWrapper wrapper) {
             if (wrapper.isOverflowed()) {
@@ -166,6 +167,12 @@ public class RequestLogFilter extends OncePerRequestFilter {
             record.setWriteBody(false);
         }
         enrichers.orderedStream().forEach(enricher -> enricher.enrich(record, request));
+        if (properties.getOmitPayloadPaths().stream().anyMatch(pattern -> pathMatcher.match(pattern, api))) {
+            record.setParameters(Map.of());
+            record.setPayload("[sensitive API payload omitted]");
+            record.setResponse("[sensitive API payload omitted]");
+            record.setWriteBody(false);
+        }
         sink.accept(record);
     }
 

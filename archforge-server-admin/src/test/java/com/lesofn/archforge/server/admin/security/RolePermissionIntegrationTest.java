@@ -54,7 +54,7 @@ class RolePermissionIntegrationTest extends AbstractIntegrationTest {
         viewer.setNickname("viewer");
         viewer.setEmail("user.viewer@example.com");
         viewer.assignRole(java.util.Objects.requireNonNull(roleId));
-        viewer.prepareForCreate(passwordEncoder.encode("Viewer-Passw0rd"));
+        viewer.changePassword(passwordEncoder.encode("Viewer-Passw0rd"));
         sysUserService.create(viewer);
 
         JsonNode login = OBJECT_MAPPER.readTree(post("/admin/auth/login", null,

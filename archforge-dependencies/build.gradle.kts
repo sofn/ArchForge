@@ -48,6 +48,8 @@ dependencies {
         // Sa-Token
         api("cn.dev33:sa-token-spring-boot3-starter:1.46.0")
         api("cn.dev33:sa-token-redis-jackson:1.46.0")
+        // RFC 6238 implementation; no runtime transitive dependencies.
+        api("com.eatthepath:java-otp:0.4.0")
         
         // 其他
         api("com.google.code.findbugs:annotations:3.0.1")

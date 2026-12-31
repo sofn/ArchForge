@@ -151,7 +151,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     @Override
     public void resetPassword(Long userId, String newPassword) {
-        updateIfPresent(userId, user -> user.changePassword(newPassword));
+        updateIfPresent(userId, user -> user.resetPassword(newPassword));
     }
 
     @Override

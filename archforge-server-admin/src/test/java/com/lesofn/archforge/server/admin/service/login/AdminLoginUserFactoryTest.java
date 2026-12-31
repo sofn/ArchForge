@@ -42,6 +42,10 @@ class AdminLoginUserFactoryTest {
     @Mock
     private SysRoleService roleService;
 
+    @Mock
+    @SuppressWarnings("UnusedVariable") // constructor-injected by Mockito
+    private com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy passwordLifecyclePolicy;
+
     @Spy
     @SuppressWarnings("UnusedVariable") // injected into AdminLoginUserFactory by Mockito @InjectMocks
     private ArchForgeProperties appForgeConfig = new ArchForgeProperties();

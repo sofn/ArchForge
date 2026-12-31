@@ -45,6 +45,12 @@ class AdminHandlerPermissionCoverageTest {
             Map.entry("LoginController#getConfig", "login page bootstrap, login-free"),
             Map.entry("LoginController#getCaptchaImg", "login page, login-free"),
             Map.entry("LoginController#login", "login-free"),
+            Map.entry("LoginController#verifyTotp", "password-authenticated, bounded one-use TOTP challenge"),
+            Map.entry("TotpController#status", "the caller's own MFA status, explicit admin login"),
+            Map.entry("TotpController#setup", "the caller's own MFA enrollment with password reauthentication"),
+            Map.entry("TotpController#confirm", "confirms the caller's recent enrollment and new TOTP"),
+            Map.entry("TotpController#disable", "the caller's own MFA with password and second-factor reauthentication"),
+            Map.entry("TotpController#rotateRecoveryCodes", "the caller's recovery codes with both-factor reauthentication"),
             Map.entry("LoginController#logout", "ends the caller's own session"),
             Map.entry("LoginController#refreshToken", "login-free token refresh"),
             Map.entry("LoginController#getLoginUserInfo", "the caller's own profile and permissions"),
@@ -62,9 +68,13 @@ class AdminHandlerPermissionCoverageTest {
                     continue;
                 }
                 String key = controller.getSimpleName() + "#" + method.getName();
-                if (key.equals("UserController#changeOwnPassword") && !AnnotatedElementUtils.hasAnnotation(
-                        method, SaCheckLogin.class)) {
-                    unguarded.add(key + " lacks the required login check");
+                if (Set.of("UserController#changeOwnPassword", "TotpController#status", "TotpController#setup",
+                        "TotpController#confirm", "TotpController#disable", "TotpController#rotateRecoveryCodes").contains(
+                                key)) {
+                    SaCheckLogin login = AnnotatedElementUtils.findMergedAnnotation(method, SaCheckLogin.class);
+                    if (login == null || !StpAdminUtil.TYPE.equals(login.type())) {
+                        unguarded.add(key + " lacks the required Admin login check");
+                    }
                 }
                 if (!classGuarded && !AnnotatedElementUtils.hasAnnotation(method, SaCheckPermission.class) &&
                         !usesRuntimePermission(controller, method) && !EXEMPT.containsKey(key)) {

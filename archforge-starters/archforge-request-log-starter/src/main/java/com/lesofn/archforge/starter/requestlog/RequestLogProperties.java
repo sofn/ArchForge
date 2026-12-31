@@ -24,6 +24,9 @@ public class RequestLogProperties {
     /** 是否记录响应体（默认安全关闭；dev 环境可显式开启，仅 content-type 含 application/json 时写入日志）。 */
     private boolean includeResponsePayload = false;
 
+    /** Sensitive APIs retain request metadata but never log parameters or bodies, even with payload capture enabled. */
+    private List<String> omitPayloadPaths = List.of();
+
     /** 单条日志最大长度；超过则降级为摘要行（不打印参数与响应体）。 */
     private int maxPayloadLength = 2048;
 

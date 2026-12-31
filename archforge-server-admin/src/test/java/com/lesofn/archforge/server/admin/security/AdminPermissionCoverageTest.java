@@ -34,10 +34,12 @@ class AdminPermissionCoverageTest {
     private static final Set<String> WITHOUT_PERMISSION = Set.of(
             // before login
             "LoginController#getConfig", "LoginController#getCaptchaImg", "LoginController#login",
-            "LoginController#refreshToken",
+            "LoginController#refreshToken", "LoginController#verifyTotp",
             // any logged-in account, about itself (@SaCheckLogin)
             "LoginController#logout", "LoginController#getLoginUserInfo", "LoginController#getRouters",
             "LoginController#getAsyncRoutes", "UserController#changeOwnPassword",
+            "TotpController#status", "TotpController#setup", "TotpController#confirm", "TotpController#disable",
+            "TotpController#rotateRecoveryCodes",
             // any logged-in account (protected by AdminSaTokenConfig / WebAuthInterceptor)
             "IdempotentTokenController#token");
 
@@ -74,7 +76,9 @@ class AdminPermissionCoverageTest {
     void selfServiceExceptionsAlwaysRequireAdminLogin() throws ClassNotFoundException {
         Set<String> missing = new TreeSet<>();
         Set<String> loggedIn = Set.of("LoginController#logout", "LoginController#getLoginUserInfo",
-                "LoginController#getRouters", "LoginController#getAsyncRoutes", "UserController#changeOwnPassword");
+                "LoginController#getRouters", "LoginController#getAsyncRoutes", "UserController#changeOwnPassword",
+                "TotpController#status", "TotpController#setup", "TotpController#confirm", "TotpController#disable",
+                "TotpController#rotateRecoveryCodes");
         for (Class<?> controller : controllers()) {
             for (Method method : controller.getDeclaredMethods()) {
                 String name = controller.getSimpleName() + "#" + method.getName();

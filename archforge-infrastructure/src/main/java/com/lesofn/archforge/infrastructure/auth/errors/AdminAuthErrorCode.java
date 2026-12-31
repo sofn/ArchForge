@@ -48,6 +48,11 @@ public enum AdminAuthErrorCode implements ErrorCode {
     LOGIN_ERROR(32, "登录失败"),
     E_LOGIN_ACCOUNT_LOCKED(33, "账户已锁定，请 {} 分钟后重试"),
     E_PASSWORD_POLICY_VIOLATION(34, "密码不符合安全策略"),
+    PASSWORD_CHANGE_REQUIRED(35, "请先修改密码"),
+    TOTP_UNAVAILABLE(36, "双重验证未启用"),
+    TOTP_INVALID(37, "验证码无效或已使用"),
+    TOTP_CHALLENGE_INVALID(38, "验证挑战无效或已过期"),
+    TOTP_REAUTHENTICATION_REQUIRED(39, "请重新验证当前密码"),
     ;
 
     private final int nodeNum;

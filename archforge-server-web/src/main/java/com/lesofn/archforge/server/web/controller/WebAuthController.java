@@ -53,6 +53,7 @@ public class WebAuthController {
     private final UserSessionRevoker userSessionRevoker;
     private final VerificationCodeService verificationCodeService;
     private final RegistrationPolicy registrationPolicy;
+    private final com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy passwordLifecyclePolicy;
 
     @PostMapping("/login")
     @RateLimit(key = "web-login", time = 60, maxCount = 5, limitType = RateLimit.LimitType.IP)
@@ -77,6 +78,9 @@ public class WebAuthController {
                     .orElseThrow(() -> new AdminUserException(GENERIC_LOGIN_FAILURE));
             if (!user.canLogin()) {
                 throw new AdminUserException(GENERIC_LOGIN_FAILURE);
+            }
+            if (passwordLifecyclePolicy.requiresChange(user.isPasswordChangeRequired(), user.getPasswordChangedAt())) {
+                throw new WebAuthException(WebAuthErrorCode.PASSWORD_CHANGE_REQUIRED);
             }
             return issueTokens(user);
         });
@@ -233,6 +237,8 @@ public class WebAuthController {
                         .toLocalDateTime());
 
         return WebLoginResponse.builder()
+                .passwordChangeRequired(passwordLifecyclePolicy.requiresChange(user.isPasswordChangeRequired(),
+                        user.getPasswordChangedAt()))
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .nickname(user.getNickname())

@@ -33,6 +33,8 @@ public interface AdminUserConvertor {
     @Mapping(target = "roleId", ignore = true)
     @Mapping(target = "userType", ignore = true)
     @Mapping(target = "password", ignore = true)
+    @Mapping(target = "passwordChangeRequired", ignore = true)
+    @Mapping(target = "passwordChangedAt", ignore = true)
     @Mapping(target = "avatar", ignore = true)
     @Mapping(target = "loginIp", ignore = true)
     @Mapping(target = "loginDate", ignore = true)

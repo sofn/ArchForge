@@ -23,6 +23,7 @@ public class UserSessionRevoker {
     /** Admin refresh tokens use a separate indexed namespace; legacy tokens are intentionally rejected. */
     public static final String ADMIN_REFRESH_TOKEN_KEY_PREFIX = "admin-refresh-token:";
     public static final String ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX = "admin-refresh-tokens:";
+    public static final String ADMIN_REFRESH_SECURITY_KEY_PREFIX = "admin-refresh-security:";
 
     private final StringRedisTemplate redisTemplate;
     private final SessionTokenCoordinator coordinator;
@@ -46,7 +47,12 @@ public class UserSessionRevoker {
     private void revokeRefreshTokens(Long userId, String tokenPrefix, String indexPrefix) {
         Set<String> tokens = redisTemplate.opsForSet().members(indexPrefix + userId);
         if (tokens != null) {
-            tokens.forEach(token -> redisTemplate.delete(tokenPrefix + token));
+            tokens.forEach(token -> {
+                redisTemplate.delete(tokenPrefix + token);
+                if (ADMIN_REFRESH_TOKEN_KEY_PREFIX.equals(tokenPrefix)) {
+                    redisTemplate.delete(ADMIN_REFRESH_SECURITY_KEY_PREFIX + token);
+                }
+            });
         }
         redisTemplate.delete(indexPrefix + userId);
     }

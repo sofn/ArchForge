@@ -67,6 +67,8 @@ sa-token:
   is-read-cookie: false
 
 arch-forge:
+  login:
+    password-expiry-days: ${PASSWORD_EXPIRY_DAYS:0}
   mock-auth:
     enabled: false
   cache:

@@ -144,7 +144,7 @@ class MetaTablePermissionsIntegrationTest extends AbstractIntegrationTest {
         user.setNickname(username);
         user.setEmail(username + "@example.com");
         user.assignRole(Objects.requireNonNull(role));
-        user.prepareForCreate(passwordEncoder.encode(PASSWORD));
+        user.changePassword(passwordEncoder.encode(PASSWORD));
         users.create(user);
         Answer login = post("/admin/auth/login", null, Map.of("username", username, "password", PASSWORD));
         assertSuccess(login);

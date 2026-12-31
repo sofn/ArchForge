@@ -53,6 +53,7 @@ class UserSessionRevokerTest {
 
         verify(redis).delete(UserSessionRevoker.WEB_REFRESH_TOKEN_KEY_PREFIX + "web");
         verify(redis).delete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "admin");
+        verify(redis).delete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "admin");
         verify(redis).delete(UserSessionRevoker.WEB_USER_REFRESH_TOKENS_KEY_PREFIX + "7");
         verify(redis).delete(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + "7");
     }

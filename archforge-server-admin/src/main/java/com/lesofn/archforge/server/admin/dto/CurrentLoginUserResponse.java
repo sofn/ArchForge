@@ -11,6 +11,7 @@ import lombok.Data;
 @Data
 @SuppressWarnings("NullAway.Init")
 public class CurrentLoginUserResponse {
+    private boolean passwordChangeRequired;
     /** 当前登录用户信息 */
     private UserResponse userInfo;
 

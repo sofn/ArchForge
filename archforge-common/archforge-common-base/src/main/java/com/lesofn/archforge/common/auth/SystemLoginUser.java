@@ -21,6 +21,8 @@ public class SystemLoginUser extends BaseLoginUser {
 
     private boolean isAdmin;
 
+    private boolean passwordChangeRequired;
+
     private @Nullable Long deptId;
 
     private @Nullable RoleInfo roleInfo;

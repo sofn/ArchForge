@@ -26,6 +26,7 @@ public class TokenService {
     private final ArchForgeProperties properties;
     private final SessionTokenCoordinator coordinator;
     private final AdminLoginUserFactory adminLoginUserFactory;
+    private final com.lesofn.archforge.server.admin.service.user.TotpService totpService;
 
     public String createTokenAndPutUserInCache(SystemLoginUser loginUser) {
         loginUser.setPassword(null);
@@ -39,8 +40,11 @@ public class TokenService {
         String refreshToken = UUID.randomUUID().toString().replace("-", "");
         Duration lifetime = Duration.ofSeconds(properties.getToken().getRefreshTimeout());
         Long userId = loginUser.getUserId();
+        String securityStamp = totpService.securityStamp(userId);
         redisTemplate.opsForValue().set(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + refreshToken,
                 String.valueOf(userId), lifetime);
+        redisTemplate.opsForValue().set(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + refreshToken,
+                securityStamp, lifetime);
         redisTemplate.opsForSet().add(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
         redisTemplate.expire(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, lifetime);
         return refreshToken;
@@ -53,8 +57,13 @@ public class TokenService {
         if (userId == null) {
             return null;
         }
+        String securityStamp = redisTemplate.opsForValue().getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX +
+                refreshToken);
         redisTemplate.opsForSet().remove(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
         try {
+            if (securityStamp == null || !securityStamp.equals(totpService.securityStamp(Long.parseLong(userId)))) {
+                return null;
+            }
             return adminLoginUserFactory.loadByUserId(Long.parseLong(userId));
         } catch (Exception e) {
             log.warn("Failed to reload login user for refresh token, userId={}", userId, e);
@@ -65,6 +74,7 @@ public class TokenService {
     public void removeRefreshToken(String refreshToken) {
         String userId = redisTemplate.opsForValue().getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX +
                 refreshToken);
+        redisTemplate.delete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + refreshToken);
         if (userId != null) {
             redisTemplate.opsForSet().remove(UserSessionRevoker.ADMIN_USER_REFRESH_TOKENS_KEY_PREFIX + userId, refreshToken);
         }
@@ -86,6 +96,9 @@ public class TokenService {
             SystemLoginUser user = getLoginUserByRefreshToken(refreshToken);
             if (user == null) {
                 throw new AdminAuthException(AdminAuthErrorCode.TOKEN_INVALID);
+            }
+            if (user.isPasswordChangeRequired()) {
+                throw new AdminAuthException(AdminAuthErrorCode.PASSWORD_CHANGE_REQUIRED);
             }
             return new TokenPair(createTokenAndPutUserInCache(user), createRefreshToken(user));
         });

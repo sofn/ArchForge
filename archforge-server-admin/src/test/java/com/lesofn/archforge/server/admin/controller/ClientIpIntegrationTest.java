@@ -30,6 +30,11 @@ import org.springframework.web.client.RestClient;
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Tag("slow")
 class ClientIpIntegrationTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
 
     private static final String FORGED = "6.6.6.6";
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -93,7 +98,8 @@ class ClientIpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String login() throws Exception {
-        Map<String, Object> response = post("/admin/auth/login", Map.of("username", "admin", "password", "admin123"),
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
+        Map<String, Object> response = post("/admin/auth/login", Map.of("username", "admin", "password", FIXTURE_PASSWORD),
                 null);
         assertEquals(0, ((Number) Objects.requireNonNull(response.get("code"))).intValue(), response.toString());
         @SuppressWarnings("unchecked")

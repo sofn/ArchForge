@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -23,10 +24,15 @@ import tools.jackson.databind.json.JsonMapper;
 class WebAuthInterceptorTest {
 
     private WebAuthInterceptor interceptor;
+    private final com.lesofn.archforge.user.api.service.SysUserService users = mock(
+            com.lesofn.archforge.user.api.service.SysUserService.class);
 
     @BeforeEach
     void setUp() {
-        interceptor = new WebAuthInterceptor(JsonMapper.builder().build());
+        interceptor = new WebAuthInterceptor(JsonMapper.builder()
+                .build(), users, new com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy(new com.lesofn.archforge.infrastructure.config.ArchForgeProperties()));
+        when(users.findById(42L)).thenReturn(java.util.Optional.of(new com.lesofn.archforge.user.api.domain.SysUser()
+                .setUserId(42L).setStatus(1).setPasswordChangeRequired(false)));
     }
 
     @AfterEach
@@ -100,5 +106,32 @@ class WebAuthInterceptorTest {
         assertEquals("alice", LoginContext.getWebUsername());
         interceptor.afterCompletion(new MockHttpServletRequest(), new MockHttpServletResponse(), new Object(), null);
         assertNull(LoginContext.getWebUserId());
+    }
+
+    @Test
+    void restrictedAuthenticatedSessionCannotUsePublicReadsOrProfileWrites() throws Exception {
+        when(users.findById(42L)).thenReturn(java.util.Optional.of(new com.lesofn.archforge.user.api.domain.SysUser()
+                .setUserId(42L).setStatus(1).setPasswordChangeRequired(true)));
+        SaSession session = mock(SaSession.class);
+        try (MockedStatic<StpWebUtil> stp = mockStatic(StpWebUtil.class)) {
+            stp.when(StpWebUtil::isLogin).thenReturn(true);
+            stp.when(StpWebUtil::getLoginIdAsLong).thenReturn(42L);
+            stp.when(StpWebUtil::getSession).thenReturn(session);
+            for (String path : java.util.List.of("/web/articles", "/web/categories", "/web/file/99",
+                    "/web/articles/me", "/web/user/profile/extra")) {
+                assertThrows(com.lesofn.archforge.server.web.errors.WebAuthException.class,
+                        () -> interceptor.preHandle(new MockHttpServletRequest("GET", path),
+                                new MockHttpServletResponse(), new Object()));
+            }
+            assertThrows(com.lesofn.archforge.server.web.errors.WebAuthException.class,
+                    () -> interceptor.preHandle(new MockHttpServletRequest("PUT", "/web/user/profile"),
+                            new MockHttpServletResponse(), new Object()));
+            assertTrue(interceptor.preHandle(new MockHttpServletRequest("GET", "/web/user/profile"),
+                    new MockHttpServletResponse(), new Object()));
+            assertTrue(interceptor.preHandle(new MockHttpServletRequest("POST", "/web/user/change-password"),
+                    new MockHttpServletResponse(), new Object()));
+            assertTrue(interceptor.preHandle(new MockHttpServletRequest("POST", "/web/logout"),
+                    new MockHttpServletResponse(), new Object()));
+        }
     }
 }

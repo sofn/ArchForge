@@ -32,6 +32,11 @@ import org.springframework.web.client.RestClient;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @Tag("slow")
 class SchedulerJobIntegrationTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
 
     @LocalServerPort
     int port;
@@ -44,11 +49,12 @@ class SchedulerJobIntegrationTest extends AbstractIntegrationTest {
     @BeforeAll
     @SuppressWarnings("unchecked")
     void setup() throws Exception {
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
         rest = RestClient.builder().baseUrl("http://localhost:" + port).build();
         String resp = rest.post()
                 .uri("/admin/auth/login")
                 .header("Content-Type", "application/json")
-                .body(Map.of("username", "admin", "password", "admin123"))
+                .body(Map.of("username", "admin", "password", FIXTURE_PASSWORD))
                 .retrieve()
                 .body(String.class);
         Map<String, Object> body = M.readValue(resp, Map.class);

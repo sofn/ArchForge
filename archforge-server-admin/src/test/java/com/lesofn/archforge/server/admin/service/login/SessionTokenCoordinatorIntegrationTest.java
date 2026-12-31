@@ -34,10 +34,14 @@ class SessionTokenCoordinatorIntegrationTest extends AbstractIntegrationTest {
     private UserSessionRevoker revoker;
     @Autowired
     private StringRedisTemplate redis;
+    @Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService users;
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder encoder;
 
     @Test
     void realRefreshWaitingBehindRevocationCannotMintReplacementTokens() throws Exception {
-        Long userId = 800_000L + Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000L);
+        Long userId = persistedUserId("refresh");
         SystemLoginUser user = new SystemLoginUser(userId, false, "refresh-fixture", null, null, null);
         String refresh = tokens.createRefreshToken(user);
         CountDownLatch attempted = new CountDownLatch(1);
@@ -74,7 +78,7 @@ class SessionTokenCoordinatorIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void revocationWaitsForAnInFlightIssuerAndRemovesItsRefreshToken() throws Exception {
-        Long userId = 900_000L + Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000L);
+        Long userId = persistedUserId("lock");
         SystemLoginUser user = new SystemLoginUser(userId, false, "lock-fixture", null, null, null);
         CountDownLatch issued = new CountDownLatch(1);
         CountDownLatch finishIssuance = new CountDownLatch(1);
@@ -107,6 +111,14 @@ class SessionTokenCoordinatorIntegrationTest extends AbstractIntegrationTest {
             finishIssuance.countDown();
             revoker.revokeAll(userId);
         }
+    }
+
+    private Long persistedUserId(String prefix) {
+        com.lesofn.archforge.user.api.domain.SysUser persisted = new com.lesofn.archforge.user.api.domain.SysUser();
+        persisted.setUsername(prefix + "." + UUID.randomUUID().toString().substring(0, 8));
+        persisted.setNickname("Lock fixture");
+        persisted.changePassword(encoder.encode("Fixture-Passw0rd"));
+        return users.create(persisted).getUserId();
     }
 
     private static void await(CountDownLatch latch) {

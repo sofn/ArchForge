@@ -31,6 +31,11 @@ Duplicates fail at startup (`错误码重复`).
 
 `SecurityErrorCode` shares `ADMIN_AUTH` and starts `nodeNum` at `40` so it does not collide with `AdminAuthErrorCode`.
 
+Account lifecycle/TOTP use Admin nodes 35–39: password change required (10135), unavailable TOTP (10136), invalid or
+replayed factor (10137), invalid/expired challenge (10138), and password reauthentication required (10139).
+Web lifecycle uses `WEB_AUTH` node 9 (10609); unchanged passwords use node 10 (10610).
+Admin rejects an unchanged password as password-policy violation (10134).
+
 ### Modules with their own `ProjectModule`
 
 A generated business module carries `<Entity>ProjectModule` instead of an `ArchForgeProjectModule` constant. Codes

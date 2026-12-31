@@ -20,6 +20,8 @@ import com.lesofn.archforge.server.web.dto.WebSendVerificationCodeRequest;
 import com.lesofn.archforge.server.web.dto.WebLoginRequest;
 import com.lesofn.archforge.server.web.service.VerificationCodeService;
 import com.lesofn.archforge.server.web.service.WebRefreshTokenService;
+import com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy;
+import com.lesofn.archforge.infrastructure.config.ArchForgeProperties;
 import com.lesofn.archforge.user.api.domain.SysUser;
 import com.lesofn.archforge.user.api.errors.AdminUserException;
 import com.lesofn.archforge.user.api.service.SysUserService;
@@ -64,7 +66,7 @@ class WebAuthControllerTest {
             return action.get();
         });
         controller = new WebAuthController(sysUserService, passwordEncoderPort, webRefreshTokenService, mock(
-                UserSessionRevoker.class), verificationCodeService, registrationPolicy);
+                UserSessionRevoker.class), verificationCodeService, registrationPolicy, new PasswordLifecyclePolicy(new ArchForgeProperties()));
     }
 
     @Test

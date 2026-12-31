@@ -844,6 +844,8 @@ components:
       type: "object"
     CurrentLoginUserResponse:
       properties:
+        passwordChangeRequired:
+          type: "boolean"
         permissions:
           items:
             type: "string"
@@ -1265,10 +1267,14 @@ components:
           type: "string"
         avatar:
           type: "string"
+        challengeId:
+          type: "string"
         expires:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         permissions:
           items:
             type: "string"
@@ -1279,6 +1285,8 @@ components:
           items:
             type: "string"
           type: "array"
+        totpRequired:
+          type: "boolean"
         username:
           type: "string"
       type: "object"
@@ -2410,6 +2418,88 @@ components:
       - "title"
       - "version"
       type: "object"
+    TotpConfirmRequest:
+      properties:
+        code:
+          minLength: 1
+          pattern: "[0-9]{6}"
+          type: "string"
+        enrollmentId:
+          minLength: 1
+          pattern: "[a-f0-9]{32}"
+          type: "string"
+      required:
+      - "code"
+      - "enrollmentId"
+      type: "object"
+    TotpReauthenticationRequest:
+      properties:
+        code:
+          pattern: "[0-9]{6}"
+          type: "string"
+        password:
+          maxLength: 4096
+          minLength: 0
+          type: "string"
+        recoveryCode:
+          pattern: "[A-Za-z0-9_-]{24}"
+          type: "string"
+      required:
+      - "password"
+      type: "object"
+    TotpRecoveryCodesResponse:
+      properties:
+        recoveryCodes:
+          items:
+            type: "string"
+          type: "array"
+      type: "object"
+    TotpSetupRequest:
+      properties:
+        password:
+          maxLength: 4096
+          minLength: 0
+          type: "string"
+      required:
+      - "password"
+      type: "object"
+    TotpSetupResponse:
+      properties:
+        enrollmentId:
+          type: "string"
+        expiresIn:
+          format: "int32"
+          type: "integer"
+        otpauthUri:
+          type: "string"
+        secret:
+          type: "string"
+      type: "object"
+    TotpStatusResponse:
+      properties:
+        available:
+          type: "boolean"
+        enabled:
+          type: "boolean"
+        recoveryCodeCount:
+          format: "int32"
+          type: "integer"
+      type: "object"
+    TotpVerifyRequest:
+      properties:
+        challengeId:
+          minLength: 1
+          pattern: "[a-f0-9]{32}"
+          type: "string"
+        code:
+          pattern: "[0-9]{6}"
+          type: "string"
+        recoveryCode:
+          pattern: "[A-Za-z0-9_-]{24}"
+          type: "string"
+      required:
+      - "challengeId"
+      type: "object"
     TransitionDTO:
       properties:
         enterTransition:
@@ -2806,6 +2896,8 @@ components:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         refreshToken:
           type: "string"
         tokenName:
@@ -2936,6 +3028,8 @@ components:
           type: "string"
         nickname:
           type: "string"
+        passwordChangeRequired:
+          type: "boolean"
         userId:
           format: "int64"
           type: "integer"
@@ -3114,6 +3208,27 @@ paths:
         "4XX":
           $ref: "#/components/responses/Error"
       summary: "刷新令牌"
+      tags:
+      - "登录API"
+  /admin/auth/totp/verify:
+    post:
+      operationId: "verifyTotp"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpVerifyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "完成管理员双重验证"
       tags:
       - "登录API"
   /admin/chat/config:
@@ -5780,6 +5895,105 @@ paths:
       summary: "更新用户状态"
       tags:
       - "用户管理"
+  /admin/user/totp:
+    get:
+      operationId: "status"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpStatusResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Status"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/confirm:
+    post:
+      operationId: "confirm"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpConfirmRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpRecoveryCodesResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Confirm"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/disable:
+    post:
+      operationId: "disable"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpReauthenticationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: "boolean"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Disable"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/recovery-codes:
+    post:
+      operationId: "rotateRecoveryCodes"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpReauthenticationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpRecoveryCodesResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Rotate recovery codes"
+      tags:
+      - "totp-controller"
+  /admin/user/totp/setup:
+    post:
+      operationId: "setup"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpSetupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpSetupResponse"
+          description: "OK"
+        "4XX":
+          $ref: "#/components/responses/Error"
+      summary: "Setup"
+      tags:
+      - "totp-controller"
   /admin/user/update:
     put:
       operationId: "updateUser"

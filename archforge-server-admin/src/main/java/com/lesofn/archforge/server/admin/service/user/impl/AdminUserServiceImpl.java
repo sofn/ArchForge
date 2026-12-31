@@ -219,7 +219,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 throw new AdminAuthException(AdminAuthErrorCode.USERNAME_PASSWORD_ERROR);
             }
             if (!newPassword.equals(confirmation) || !OWN_PASSWORD.matcher(newPassword).matches() || newPassword.getBytes(
-                    StandardCharsets.UTF_8).length > 72) {
+                    StandardCharsets.UTF_8).length > 72 || passwordEncoder.matches(newPassword, user.getPassword())) {
                 throw new AdminAuthException(AdminAuthErrorCode.E_PASSWORD_POLICY_VIOLATION);
             }
             sysUserService.updatePassword(userId, passwordEncoder.encode(newPassword));

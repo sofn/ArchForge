@@ -32,6 +32,11 @@ import org.springframework.web.client.RestClient;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Tag("slow")
 class UserExportIntegrationTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
 
     @LocalServerPort
     int port;
@@ -43,12 +48,13 @@ class UserExportIntegrationTest extends AbstractIntegrationTest {
     @BeforeAll
     @SuppressWarnings("unchecked")
     void setup() {
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
         restClient = RestClient.builder().baseUrl("http://localhost:" + port).build();
         String resp = restClient
                 .post()
                 .uri("/admin/auth/login")
                 .header("Content-Type", "application/json")
-                .body(Map.of("username", "admin", "password", "admin123"))
+                .body(Map.of("username", "admin", "password", FIXTURE_PASSWORD))
                 .retrieve()
                 .body(String.class);
         try {

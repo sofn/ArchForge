@@ -48,6 +48,11 @@ class TokenServiceTest {
     @Mock
     private AdminLoginUserFactory adminLoginUserFactory;
 
+    @Mock
+    private com.lesofn.archforge.server.admin.service.user.TotpService totpService;
+    @Mock
+    private com.lesofn.archforge.infrastructure.auth.service.SessionTokenCoordinator coordinator;
+
     @InjectMocks
     private TokenService tokenService;
 
@@ -62,6 +67,12 @@ class TokenServiceTest {
         when(redisTemplate.opsForValue()).thenReturn(values);
         when(redisTemplate.opsForSet()).thenReturn(sets);
         when(properties.getToken()).thenReturn(new ArchForgeProperties.Token());
+        when(totpService.securityStamp(1L)).thenReturn("current-state");
+        when(coordinator.withUserLock(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenAnswer(
+                call -> {
+                    java.util.function.Supplier<?> action = call.getArgument(1);
+                    return action.get();
+                });
     }
 
     @AfterEach
@@ -101,6 +112,7 @@ class TokenServiceTest {
     void getLoginUserByRefreshTokenReloadsUser() {
         SystemLoginUser user = new SystemLoginUser(1L, false, "admin", "pass", RoleInfo.EMPTY_ROLE, 1L);
         when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1");
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
         when(adminLoginUserFactory.loadByUserId(1L)).thenReturn(user);
 
         SystemLoginUser result = java.util.Objects.requireNonNull(tokenService.getLoginUserByRefreshToken("refresh"));
@@ -113,6 +125,29 @@ class TokenServiceTest {
     void getLoginUserByRefreshTokenMissingReturnsNull() {
         when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn(null);
         assertNull(tokenService.getLoginUserByRefreshToken("refresh"));
+    }
+
+    @Test
+    void refreshRejectsMissingOrChangedSecurityStateAndRequiredPasswordChange() {
+        when(values.get(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1");
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_TOKEN_KEY_PREFIX + "refresh")).thenReturn("1");
+        org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
+                () -> tokenService.rotateRefreshToken("refresh"));
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("old-state");
+        org.junit.jupiter.api.Assertions.assertThrows(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
+                () -> tokenService.rotateRefreshToken("refresh"));
+        when(values.getAndDelete(UserSessionRevoker.ADMIN_REFRESH_SECURITY_KEY_PREFIX + "refresh")).thenReturn("current-state");
+        SystemLoginUser restricted = new SystemLoginUser(1L, false, "admin", null, RoleInfo.EMPTY_ROLE, 1L);
+        restricted.setPasswordChangeRequired(true);
+        when(adminLoginUserFactory.loadByUserId(1L)).thenReturn(restricted);
+        com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException error = org.junit.jupiter.api.Assertions
+                .assertThrows(
+                        com.lesofn.archforge.infrastructure.auth.errors.AdminAuthException.class,
+                        () -> tokenService.rotateRefreshToken("refresh"));
+        assertEquals(com.lesofn.archforge.infrastructure.auth.errors.AdminAuthErrorCode.PASSWORD_CHANGE_REQUIRED.getCode(),
+                error.getErrorInfo().getCode());
+        verify(sets, org.mockito.Mockito.never()).add(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers
+                .anyString());
     }
 
     @Test

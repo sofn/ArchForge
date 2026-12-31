@@ -23,6 +23,12 @@ import tools.jackson.databind.JsonNode;
         properties = "arch-forge.designer.enabled=false")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MetaTableProductionReadTest extends AbstractIntegrationTest {
+    private static final String FIXTURE_PASSWORD = "Fixture-7!" + java.util.UUID.randomUUID();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lesofn.archforge.user.api.service.SysUserService fixtureUsers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder fixtureEncoder;
+
     @LocalServerPort
     private int port;
     @Autowired
@@ -31,11 +37,12 @@ class MetaTableProductionReadTest extends AbstractIntegrationTest {
 
     @Test
     void runtimeReadsEnabledDefinitionsWithDesignerDisabled() throws Exception {
+        fixtureUsers.updatePassword(1L, fixtureEncoder.encode(FIXTURE_PASSWORD));
         jdbc.update("INSERT INTO sys_meta_table(table_code,table_name,status,deleted) VALUES " +
                 "('prod_read_enabled','Enabled',1,0),('prod_read_disabled','Disabled',0,0),('prod_read_deleted','Deleted',1,1)");
         jdbc.update("INSERT INTO sys_meta_table_column(table_id,column_code,column_name,data_type) " +
                 "SELECT id,'name','Name','STRING' FROM sys_meta_table WHERE table_code='prod_read_enabled'");
-        Answer login = post("/admin/auth/login", null, Map.of("username", "admin", "password", "admin123"));
+        Answer login = post("/admin/auth/login", null, Map.of("username", "admin", "password", FIXTURE_PASSWORD));
         String token = JSON.readTree(login.body()).get("data").get("accessToken").asString();
         Answer list = post("/admin/meta-table", token, Map.of("keyword", "prod_read", "pageSize", 100000));
         JsonNode data = JSON.readTree(list.body()).get("data");

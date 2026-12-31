@@ -76,6 +76,22 @@ Read the entry for the area you are about to touch. Newest first. Each entry lin
 
 ## Auth and sessions
 
+- **Both realms enforce password lifecycle on the server.** New accounts and administrator resets require a
+  password change; V31 marks the historical seed credential and preserves ordinary existing accounts. Set
+  `PASSWORD_EXPIRY_DAYS` / `arch-forge.login.password-expiry-days` (default `0`) to enable expiry. Restricted
+  sessions only read their own identity, change password, or logout; refresh and business APIs are denied.
+  Login/profile responses expose `passwordChangeRequired`; successful change signs out both realms.
+  Submitting the current password as the new password is rejected and leaves the restriction in place.
+- **Optional Admin TOTP changes the login response.** With `ADMIN_TOTP_ENABLED=true`, enrollment requires a separate
+  base64-encoded 32-byte `TOTP_MASTER_KEY`; startup fails if it is missing or invalid. Password success for an
+  enrolled account returns `totpRequired=true` and `challengeId`, with null token fields. Complete the five-minute,
+  five-attempt challenge at POST `/admin/auth/totp/verify` with one TOTP or recovery code. Settings require current
+  password reauthentication and one-use factors. Confirmation, disable and recovery rotation sign out both realms.
+  Recovery codes appear only once; retain them securely. See [ADR-0023](adr/0023-capability-scope-and-account-safety.md).
+- **Admin refresh now carries a credential/MFA state stamp.** Tokens issued without that state, or before a
+  credential or MFA security change, are rejected. Sign in again after upgrading. TOTP request/response bodies and
+  parameters are omitted from request logs even when dev body capture is enabled.
+
 - **Admin refresh tokens now rotate in an indexed namespace.** Existing `refresh_token:*` tokens are rejected
   after upgrading; sign in again. Password changes revoke Admin and Web access and refresh tokens under a shared
   per-user distributed lock, so an in-flight refresh cannot issue a surviving replacement after revocation.

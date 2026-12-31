@@ -46,9 +46,27 @@ class AdminPublicPathConsistencyTest {
     void sensitiveAuthEndpointsStayBehindLogin() {
         // these resolve the caller from the session or write to Redis — they must never be on the public list
         for (String path : List.of("/admin/auth/logout", "/admin/auth/getLoginUserInfo", "/admin/auth/getRouters",
-                "/admin/auth/get-async-routes", "/admin/idempotent/token")) {
+                "/admin/auth/get-async-routes", "/admin/idempotent/token", "/admin/user/totp", "/admin/user/totp/setup",
+                "/admin/user/totp/confirm", "/admin/user/totp/disable", "/admin/user/totp/recovery-codes")) {
             assertFalse(AdminSaTokenConfig.PUBLIC_PATHS.contains(path), path);
         }
+    }
+
+    @Test
+    void totpVerificationIsAnExactRateLimitedPostOnly() throws NoSuchMethodException {
+        Method method = LoginController.class.getDeclaredMethod("verifyTotp",
+                com.lesofn.archforge.server.admin.dto.request.TotpVerifyRequest.class);
+        RequestMapping mapping = Objects.requireNonNull(AnnotatedElementUtils.findMergedAnnotation(method,
+                RequestMapping.class));
+        assertEquals(List.of(org.springframework.web.bind.annotation.RequestMethod.POST), List.of(mapping.method()));
+        assertEquals(List.of("/totp/verify"), List.of(mapping.path()));
+        com.lesofn.archforge.infrastructure.annotation.RateLimit rate = Objects.requireNonNull(
+                AnnotatedElementUtils.findMergedAnnotation(method,
+                        com.lesofn.archforge.infrastructure.annotation.RateLimit.class));
+        assertEquals(com.lesofn.archforge.infrastructure.annotation.RateLimit.LimitType.IP, rate.limitType());
+        assertEquals(5, rate.maxCount());
+        assertEquals(List.of("/admin/auth/totp/verify"), AdminSaTokenConfig.PUBLIC_PATHS.stream()
+                .filter(path -> path.contains("totp")).toList());
     }
 
     private static Set<String> loginControllerPaths() {

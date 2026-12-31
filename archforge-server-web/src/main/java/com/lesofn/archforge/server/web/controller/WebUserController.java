@@ -27,12 +27,15 @@ public class WebUserController {
     private final PasswordEncoder passwordEncoderPort;
     private final UserSessionRevoker userSessionRevoker;
     private final SessionTokenCoordinator coordinator;
+    private final com.lesofn.archforge.infrastructure.auth.PasswordLifecyclePolicy passwordLifecyclePolicy;
 
     @GetMapping("/profile")
     public WebUserProfileResponse profile() {
         SysUser user = sysUserService.findById(java.util.Objects.requireNonNull(LoginContext.getWebUserId()))
                 .orElseThrow(() -> new com.lesofn.archforge.user.api.errors.AdminUserException("用户不存在"));
         return WebUserProfileResponse.builder()
+                .passwordChangeRequired(passwordLifecyclePolicy.requiresChange(user.isPasswordChangeRequired(),
+                        user.getPasswordChangedAt()))
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .nickname(user.getNickname())
@@ -57,6 +60,9 @@ public class WebUserController {
                     .orElseThrow(() -> new com.lesofn.archforge.user.api.errors.AdminUserException("用户不存在"));
             if (!passwordEncoderPort.matches(request.getOldPassword(), user.getPassword())) {
                 throw new com.lesofn.archforge.user.api.errors.AdminUserException("旧密码错误");
+            }
+            if (passwordEncoderPort.matches(request.getNewPassword(), user.getPassword())) {
+                throw new com.lesofn.archforge.server.web.errors.WebAuthException(com.lesofn.archforge.server.web.errors.WebAuthErrorCode.PASSWORD_UNCHANGED);
             }
             String encoded = passwordEncoderPort.encode(request.getNewPassword());
             sysUserService.updatePassword(user.getUserId(), encoded);

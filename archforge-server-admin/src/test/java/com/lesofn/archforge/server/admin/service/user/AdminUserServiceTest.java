@@ -262,6 +262,20 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void unchangedPasswordCannotWriteOrRevoke() {
+        UserChangePasswordRequest request = passwordRequest();
+        when(sysUserService.findById(7L)).thenReturn(Optional.of(UserTestBuilder.aUser().withEncodedPassword("old").build()));
+        when(loginService.decryptPassword(any())).thenReturn("Old-Passw0rd");
+        when(passwordEncoder.matches("Old-Passw0rd", "old")).thenReturn(true);
+        try (MockedStatic<LoginContext> context = mockStatic(LoginContext.class)) {
+            context.when(LoginContext::getAdminUserId).thenReturn(7L);
+            assertThrows(AdminAuthException.class, () -> service.changeOwnPassword(request));
+        }
+        verify(sysUserService, never()).updatePassword(any(), any());
+        verify(userSessionRevoker, never()).revokeAll(any());
+    }
+
+    @Test
     void wrongOldPasswordCannotWriteOrRevoke() {
         UserChangePasswordRequest request = passwordRequest();
         when(sysUserService.findById(7L)).thenReturn(Optional.of(UserTestBuilder.aUser().withEncodedPassword("old").build()));
