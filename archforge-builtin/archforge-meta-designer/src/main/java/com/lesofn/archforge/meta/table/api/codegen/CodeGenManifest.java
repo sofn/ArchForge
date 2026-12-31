@@ -78,7 +78,7 @@ public record CodeGenManifest(String generator, Map<String, String> files) {
 
     /** Non-Java files retain every byte; their whitespace can be meaningful to SQL, Markdown or frontend code. */
     public static String fingerprint(Path file, String content) {
-        return file.getFileName().toString().endsWith(".java")
+        return Objects.requireNonNull(file.getFileName(), "Expected a file path").toString().endsWith(".java")
                 ? fingerprint(content)
                 : "raw-v2:" + digest(content);
     }

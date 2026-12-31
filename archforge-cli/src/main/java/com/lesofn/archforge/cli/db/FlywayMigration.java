@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -46,15 +47,15 @@ public final class FlywayMigration {
                 "archforge-common/archforge-common-jpa/src/main/resources/db/migration/__root")));
         try (Stream<Path> projects = Files.list(root)) {
             for (Path project : projects.filter(Files::isDirectory)
-                    .filter(path -> path.getFileName().toString().startsWith("archforge-module-"))
-                    .sorted(Comparator.comparing(path -> path.getFileName().toString())).toList()) {
+                    .filter(path -> fileName(path).startsWith("archforge-module-"))
+                    .sorted(Comparator.comparing(FlywayMigration::fileName)).toList()) {
                 Path migrations = project.resolve("src/main/resources/db/migration");
                 if (!Files.isDirectory(migrations)) {
                     continue;
                 }
                 try (Stream<Path> directories = Files.list(migrations)) {
                     for (Path directory : directories.filter(Files::isDirectory).sorted().toList()) {
-                        modules.add(module(root, directory.getFileName().toString(), directory));
+                        modules.add(module(root, fileName(directory), directory));
                     }
                 }
             }
@@ -65,12 +66,16 @@ public final class FlywayMigration {
         return new Preview("all", GRADLE_TASK, false, List.copyOf(modules));
     }
 
+    private static String fileName(Path path) {
+        return Objects.requireNonNull(path.getFileName(), "Expected a child path with a file name").toString();
+    }
+
     private static ModulePlan module(Path root, String name, Path directory) {
         List<String> files = new ArrayList<>();
         if (Files.isDirectory(directory)) {
             try (Stream<Path> migrations = Files.list(directory)) {
                 files = migrations.filter(Files::isRegularFile)
-                        .filter(path -> path.getFileName().toString().endsWith(".sql"))
+                        .filter(path -> fileName(path).endsWith(".sql"))
                         .map(path -> root.relativize(path).toString().replace('\\', '/')).sorted().toList();
             } catch (IOException e) {
                 throw new IllegalStateException("Cannot read migrations for " + name, e);
