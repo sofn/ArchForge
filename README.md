@@ -28,7 +28,7 @@ This repository is the **backend** of the four-repo ArchForge project. It builds
 - **Java 25 + virtual threads**, optional GraalVM native image (~100 ms start)
 - **DDD modules** guarded by Spring Modulith verification and fail-fast ArchUnit rules
 - **Meta-table engine** — low-code tables with schema evolution, code generation, and REFERENCE fields
-- **ChatAI module** — bring your own LLM (OpenAI/Anthropic compatible); each reply arrives as one SSE event (not token by token), sessions are kept in Redis
+- **ChatAI module** — bring your own LLM (OpenAI/Anthropic compatible); provider deltas stream incrementally over SSE with upstream cancellation on completion/error/disconnect, sessions are kept in Redis
 - **Permission matrix, data scope, db-scheduler clustering, operation/login logs** out of the box
 - **Developer CLI** — `./archforge` bootstraps env secrets, docker infra, DB backups, AI skills, MCP
 
